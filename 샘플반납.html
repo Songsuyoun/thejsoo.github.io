@@ -505,10 +505,13 @@ function renderList() {
     html += '<button class="btn-kakao" onclick="openKakao(\'' + esc(vendor) + '\')">💬 카톡 멘트</button>';
     html += '</div>';
 
-    // ── 상품명 기준 서브 그룹핑 (기본명 = 슬래시 앞) ──
+    // ── 상품명 기준 서브 그룹핑 (슬래시 있는 행만 그룹, 없는 행은 단독) ──
     var productGroups = {};
     items.forEach(function(item) {
-      var base = getBaseName(item['상품명']);
+      var name = String(item['상품명'] || '');
+      var hasSlash = name.indexOf('/') > 0;
+      // 슬래시가 있을 때만 baseName으로 그룹핑, 없으면 고유 키로 단독 처리
+      var base = hasSlash ? getBaseName(name) : ('__solo__' + name);
       if (!productGroups[base]) productGroups[base] = [];
       productGroups[base].push(item);
     });
@@ -518,7 +521,9 @@ function renderList() {
     Object.keys(productGroups).forEach(function(baseName) {
       var pItems = productGroups[baseName];
       if (!pItems || !pItems.length) return;
-      var isMulti = pItems.length > 1; // 컬러가 2개 이상일 때만 그룹 헤더 표시
+      var isSolo = baseName.indexOf('__solo__') === 0; // 슬래시 없는 단독 행
+      var isMulti = !isSolo && pItems.length > 1; // 슬래시 있는 2개 이상일 때만 그룹
+      var displayBaseName = isSolo ? baseName.substring('__solo__'.length) : baseName;
       var groupKey = vendor + '||' + baseName;
       var groupAllChecked = pItems.every(function(r) { return r.checked; });
 
@@ -538,12 +543,12 @@ function renderList() {
         }).join('');
 
         // 그룹 헤더 카드
-        html += '<div class="product-group-header ' + groupUrgency + '" onclick="toggleProductGroup(\'' + esc(vendor) + '\', \'' + esc(baseName) + '\')">';
+        html += '<div class="product-group-header ' + groupUrgency + '" onclick="toggleProductGroup(\'' + esc(vendor) + '\', \'' + esc(displayBaseName) + '\')">';
         html += '<div class="card-inner">';
         // 그룹 전체 체크박스
         html += '<div class="card-check' + (groupAllChecked ? ' on' : '') + '" id="gchk-' + groupKey + '">' + (groupAllChecked ? '✓' : '') + '</div>';
         html += '<div class="card-info">';
-        html += '<div class="card-name">' + esc(baseName) + ' <span style="font-size:11px;color:var(--gray-400);font-weight:400;">· ' + pItems.length + '컬러</span></div>';
+        html += '<div class="card-name">' + esc(displayBaseName) + ' <span style="font-size:11px;color:var(--gray-400);font-weight:400;">· ' + pItems.length + '컬러</span></div>';
         html += '<div class="card-meta-row" style="margin-top:4px;">' + colorTags + '</div>';
         html += '</div>';
         html += '<span style="font-size:11px;color:rgba(255,255,255,0.5);padding-right:4px;">전체선택</span>';
