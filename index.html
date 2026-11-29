@@ -181,6 +181,17 @@
     .card.disabled { cursor: default; opacity: 0.55; }
     .card.disabled:hover { border-color: var(--border); box-shadow: none; transform: none; }
 
+
+    /* ── 매뉴얼 (접기) ── */
+    .manual { margin-top: 3rem; }
+    .manual summary { cursor: pointer; list-style: none; user-select: none; }
+    .manual summary::-webkit-details-marker { display: none; }
+    .manual summary .num { background: transparent; font-size: 15px; width: auto; }
+    .manual summary .count { font-size: 11px; font-weight: 700; color: var(--text-secondary); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
+    .manual summary::before { content: '▸'; font-size: 11px; color: var(--text-muted); transition: transform 0.15s; }
+    .manual[open] summary::before { transform: rotate(90deg); }
+    .manual .grid { margin-top: 4px; }
+
     .empty {
       display: none;
       text-align: center;
@@ -264,7 +275,7 @@
         <span class="top"><span class="icon">📅</span><span class="label">상품 업데이트 보드</span></span>
       </a>
       <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/%EC%82%AC%EC%9D%B4%EC%A6%88_%EC%B8%A1%EC%A0%95_%EC%9E%85%EB%A0%A5.html" target="_blank">
-        <span class="top"><span class="icon">📏</span><span class="label">사이즈 측정 입력</span></span>
+        <span class="top"><span class="icon">📏</span><span class="label">사이즈 측정</span></span>
       </a>
       <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/샘플반납.html" target="_blank">
         <span class="top"><span class="icon">↩️</span><span class="label">샘플 반납</span></span>
@@ -302,7 +313,7 @@
         <span class="top"><span class="icon">👗</span><span class="label">카페24 코디 상품 등록</span></span>
       </a>
       <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/카페24_사이즈코드_생성기.html" target="_blank">
-        <span class="top"><span class="icon">📐</span><span class="label">카페24 사이즈 코드</span></span>
+        <span class="top"><span class="icon">📐</span><span class="label">사이즈 코드 생성기</span></span>
       </a>
       <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/%EB%A7%88%EC%BC%93%ED%94%8C%EB%9F%AC%EC%8A%A4.html" target="_blank">
         <span class="top"><span class="icon">🛍️</span><span class="label">마켓플러스</span></span>
@@ -310,30 +321,29 @@
     </div>
   </div>
 
-  <!-- ⑤ 세일 -->
-  <div class="section" style="--accent:#d4a45a">
-    <div class="section-label"><span class="num">5</span>세일</div>
-    <div class="grid">
-      <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/%EC%84%B8%EC%9D%BC_%EC%B9%B4%ED%8E%9824%EC%9D%BC%EA%B4%84%EC%B2%98%EB%A6%AC_%EB%A9%94%EB%89%B4%EC%96%BC.html" target="_blank">
-        <span class="tag">매뉴얼</span>
-        <span class="top"><span class="icon">🏷️</span><span class="label">세일 카페24 일괄처리</span></span>
-      </a>
-    </div>
-  </div>
-
-  <!-- ⑥ 입고·재고 -->
+  <!-- ⑤ 입고 -->
   <div class="section" style="--accent:#b57ac8">
-    <div class="section-label"><span class="num">6</span>입고·재고</div>
+    <div class="section-label"><span class="num">5</span>입고</div>
     <div class="grid">
       <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/가입고_엑셀_생성기.html" target="_blank">
         <span class="top"><span class="icon">📊</span><span class="label">가입고 엑셀 생성기</span></span>
       </a>
+      <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/물류_작업자별_분배.html" target="_blank">
+        <span class="top"><span class="icon">📦</span><span class="label">① 입고 분배 (관리자)</span></span>
+      </a>
       <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/%EC%9E%85%EA%B3%A0%EA%B2%80%EC%88%98_staff.html" target="_blank">
-        <span class="top"><span class="icon">🔍</span><span class="label">상품 입고 검수 (작업자)</span></span>
+        <span class="top"><span class="icon">🔍</span><span class="label">② 입고 검수 (작업자)</span></span>
       </a>
       <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/%EC%9E%85%EA%B3%A0%EA%B2%80%EC%88%98_admin.html" target="_blank">
-        <span class="top"><span class="icon">🗂️</span><span class="label">상품 입고 검수 (관리자)</span></span>
+        <span class="top"><span class="icon">🗂️</span><span class="label">③ 검수 마무리 (관리자)</span></span>
       </a>
+    </div>
+  </div>
+
+  <!-- ⑥ 재고 -->
+  <div class="section" style="--accent:#9a7ac8">
+    <div class="section-label"><span class="num">6</span>재고</div>
+    <div class="grid">
       <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/%EB%94%94%ED%99%80%EB%A6%AD_%EC%9E%AC%EA%B3%A0%EC%97%85%EB%8D%B0%EC%9D%B4%ED%8A%B8_%EB%8F%84%EA%B5%AC.html" target="_blank">
         <span class="top"><span class="icon">🔄</span><span class="label">디홀릭 재고 업데이트</span></span>
       </a>
@@ -343,30 +353,21 @@
     </div>
   </div>
 
-  <!-- ⑦ 물류 -->
-  <div class="section" style="--accent:#8a9bb0">
-    <div class="section-label"><span class="num">7</span>물류</div>
+  <!-- 매뉴얼 (접어 둠) -->
+  <details class="section manual" id="manual" style="--accent:#9a9a9a">
+    <summary class="section-label"><span class="num">📖</span>매뉴얼 <span class="count">3</span></summary>
     <div class="grid">
-      <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/물류_작업자별_분배.html" target="_blank">
-        <span class="top"><span class="icon">📦</span><span class="label">물류 작업자 수량 분배기</span></span>
+      <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/%EC%84%B8%EC%9D%BC_%EC%B9%B4%ED%8E%9824%EC%9D%BC%EA%B4%84%EC%B2%98%EB%A6%AC_%EB%A9%94%EB%89%B4%EC%96%BC.html" target="_blank">
+        <span class="top"><span class="icon">🏷️</span><span class="label">세일 카페24 일괄처리</span></span>
       </a>
       <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/%ED%83%80%EC%98%A4%EB%B0%94%EC%98%A4_%EB%BD%81%EB%BD%81%EC%9D%B4%EA%B5%AC%EB%A7%A4.html" target="_blank">
-        <span class="tag">매뉴얼</span>
         <span class="top"><span class="icon">🫧</span><span class="label">타오바오 뽁뽁이 구매</span></span>
       </a>
-    </div>
-  </div>
-
-  <!-- ⑧ CS -->
-  <div class="section" style="--accent:#7a7ac8">
-    <div class="section-label"><span class="num">8</span>CS</div>
-    <div class="grid">
       <a class="card" href="https://songsuyoun.github.io/thejsoo.github.io/%ED%83%80%EC%82%AC%EC%9D%B4%ED%8A%B8_%EB%B0%98%ED%92%88%EA%B5%90%ED%99%98_%EB%A7%A4%EB%89%B4%EC%96%BC.html" target="_blank">
-        <span class="tag">매뉴얼</span>
         <span class="top"><span class="icon">🔁</span><span class="label">반품·교환</span></span>
       </a>
     </div>
-  </div>
+  </details>
 
   <p class="empty" id="empty">찾는 도구가 없어요. 다른 단어로 검색해 보세요.</p>
 
@@ -408,6 +409,10 @@
       sec.style.display = visibleInSection ? '' : 'none';
       shown += visibleInSection;
     });
+
+    const manual = document.getElementById('manual');
+    if (q) { if (!manual.dataset.prev) manual.dataset.prev = manual.open ? '1' : '0'; manual.open = true; }
+    else if (manual.dataset.prev) { manual.open = manual.dataset.prev === '1'; delete manual.dataset.prev; }
 
     const attendMatch = !q || (attend.dataset.search + attend.textContent).replace(/\s+/g, '').toLowerCase().includes(q);
     attend.style.display = attendMatch ? '' : 'none';
