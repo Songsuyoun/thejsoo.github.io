@@ -225,9 +225,24 @@ body { font-family:'Noto Sans KR',sans-serif; background:var(--bg); min-height:1
           <button class="memo-type-btn" id="typeBtnOff"   onclick="selectMemoType('OFF')">🏖️ OFF</button>
         </div>
         <div id="memoTimeRow" style="display:none;">
-          <select class="memo-input" id="memoTime" onchange="checkMemoReady()">
-            <option value="">시간 선택</option>
-          </select>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select class="memo-input" id="memoTimeMeridiem" onchange="updateMemoTime()" style="flex:0 0 70px;">
+              <option value="AM">오전</option>
+              <option value="PM">오후</option>
+            </select>
+            <select class="memo-input" id="memoTimeHour" onchange="updateMemoTime()" style="flex:1;">
+              <option value="">시</option>
+            </select>
+            <select class="memo-input" id="memoTimeMin" onchange="updateMemoTime()" style="flex:1;">
+              <option value="00">00분</option>
+              <option value="10">10분</option>
+              <option value="20">20분</option>
+              <option value="30">30분</option>
+              <option value="40">40분</option>
+              <option value="50">50분</option>
+            </select>
+          </div>
+          <input type="hidden" id="memoTime">
           <div style="font-size:12px;color:var(--text3);padding-left:4px;margin-top:4px;" id="memoTimeLabel">예상 출근 시간을 입력하세요</div>
         </div>
         <button class="memo-submit" id="memoSubmitBtn" onclick="submitMemo()" disabled>등록하기</button>
@@ -630,51 +645,64 @@ function renderMonthly(data) {
   const typeClass = { '조기출근':'early', '늦은출근':'late', 'OFF':'off' };
   const typeEmoji = { '조기출근':'🌅', '늦은출근':'🕐', 'OFF':'🏖️' };
 
-  // 메모가 하나라도 있는 직원만 표시 (없으면 전원 표시)
-  const hasAny = STAFF.some(s => byName[s.name].length > 0);
+  // 메모가 있는 직원만 표시
+  const staffWithMemo = STAFF.filter(s => (byName[s.name] || []).length > 0);
+
+  if (staffWithMemo.length === 0) {
+    grid.className = 'monthly-list';
+    grid.innerHTML = `<div class="monthly-loading">이번 달 근태 메모가 없어요</div>`;
+    return;
+  }
 
   grid.className = 'monthly-list';
-  grid.innerHTML = STAFF.map(s => {
+  grid.innerHTML = staffWithMemo.map(s => {
     const memos = byName[s.name] || [];
-    if (hasAny && memos.length === 0) return ''; // 메모 없는 직원 숨김
-
-    const badges = memos.length > 0
-      ? memos.sort((a,b) => a.date.localeCompare(b.date)).map(m => {
-          const day = m.date.split('-')[2];
-          const cls = typeClass[m.type] || 'off';
-          const em  = typeEmoji[m.type] || '';
-          const timeStr = m.time ? ` ${m.time}` : '';
-          return `<span class="monthly-day-badge monthly-day-badge-${cls}" title="${m.date}">${em} ${Number(day)}일${timeStr}</span>`;
-        }).join('')
-      : `<span class="monthly-empty">메모 없음</span>`;
+    const badges = memos.sort((a,b) => a.date.localeCompare(b.date)).map(m => {
+      const day = m.date.split('-')[2];
+      const cls = typeClass[m.type] || 'off';
+      const em  = typeEmoji[m.type] || '';
+      const timeStr = m.time ? ` ${m.time}` : '';
+      return `<span class="monthly-day-badge monthly-day-badge-${cls}" title="${m.date}">${em} ${Number(day)}일${timeStr}</span>`;
+    }).join('');
 
     return `
       <div class="monthly-row">
         <span class="monthly-name">${s.name}</span>
         <div class="monthly-badges">${badges}</div>
       </div>`;
-  }).filter(Boolean).join('') || `<div class="monthly-loading">이번 달 근태 메모가 없어요</div>`;
+  }).join('');
 }
 
-// ── 시간 선택 옵션 생성 (10분 단위) ──
+// ── 시간 선택 옵션 생성 ──
 function buildTimeOptions(type) {
-  const sel = document.getElementById('memoTime');
-  const prev = sel.value;
-  sel.innerHTML = '<option value="">시간 선택</option>';
-  // 조기출근: 06:00~09:50, 늦은출근: 10:00~14:50
-  const startH = type === '조기출근' ? 6  : 10;
-  const endH   = type === '조기출근' ? 9  : 14;
-  for (let h = startH; h <= endH; h++) {
-    for (let m = 0; m < 60; m += 10) {
-      if (h === endH && m > 50) break;
-      const val = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
-      const opt = document.createElement('option');
-      opt.value = val;
-      opt.textContent = val;
-      if (val === prev) opt.selected = true;
-      sel.appendChild(opt);
-    }
-  }
+  const hourSel = document.getElementById('memoTimeHour');
+  hourSel.innerHTML = '<option value="">시</option>';
+  // 조기출근: 오전 6~9시, 늦은출근: 오전 10~12 + 오후 1~3시
+  const hours = type === '조기출근'
+    ? [6,7,8,9]
+    : [10,11,12,1,2,3];
+  hours.forEach(h => {
+    const opt = document.createElement('option');
+    opt.value = h;
+    opt.textContent = `${h}시`;
+    hourSel.appendChild(opt);
+  });
+  // 오전/오후 초기값
+  document.getElementById('memoTimeMeridiem').value = type === '조기출근' ? 'AM' : 'AM';
+  document.getElementById('memoTimeMin').value = '00';
+  document.getElementById('memoTime').value = '';
+}
+
+function updateMemoTime() {
+  const meridiem = document.getElementById('memoTimeMeridiem').value;
+  const hour = document.getElementById('memoTimeHour').value;
+  const min  = document.getElementById('memoTimeMin').value;
+  if (!hour) { document.getElementById('memoTime').value = ''; checkMemoReady(); return; }
+  let h = parseInt(hour);
+  if (meridiem === 'PM' && h !== 12) h += 12;
+  if (meridiem === 'AM' && h === 12) h = 0;
+  document.getElementById('memoTime').value = `${String(h).padStart(2,'0')}:${min}`;
+  checkMemoReady();
 }
 
 // ── 근태 메모 등록 ──
@@ -700,6 +728,8 @@ function selectMemoType(type) {
     type === '조기출근' ? '🌅 예상 조기출근 시간을 입력하세요' : '🕐 예상 늦은출근 시간을 입력하세요';
   if (!needTime) {
     document.getElementById('memoTime').value = '';
+    document.getElementById('memoTimeHour').value = '';
+    document.getElementById('memoTimeMin').value = '00';
   } else {
     buildTimeOptions(type);
   }
