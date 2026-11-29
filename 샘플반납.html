@@ -392,9 +392,10 @@ function setFilter(f) {
 
 // ── 상품명에서 기본명 추출 (슬래시 앞 부분, 없으면 전체)
 function getBaseName(name) {
-  if (!name) return '';
-  var idx = name.indexOf('/');
-  return idx > 0 ? name.substring(0, idx).trim() : name.trim();
+  if (name === null || name === undefined) return '';
+  var s = String(name);
+  var idx = s.indexOf('/');
+  return idx > 0 ? s.substring(0, idx).trim() : s.trim();
 }
 
 // ── 상품 그룹 토글 (그룹 헤더 체크박스) ──
@@ -529,7 +530,7 @@ function renderList() {
       if (isMulti) {
         // 컬러 태그 목록
         var colorTags = pItems.map(function(item) {
-          var fullName = item['상품명'];
+          var fullName = String(item['상품명'] || '');
           var slashIdx = fullName.indexOf('/');
           var colorPart = slashIdx > 0 ? fullName.substring(slashIdx + 1).trim() : '';
           var tagClass = 'color-tag ' + item.urgency;
