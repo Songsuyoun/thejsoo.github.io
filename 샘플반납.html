@@ -339,9 +339,11 @@ async function loadItems() {
     updateDashboard();
     renderList();
   } catch(e) {
+    console.error('[샘플반납 오류]', e);
     document.getElementById('loading').innerHTML =
       '<div style="font-size:32px;margin-bottom:12px;">😢</div>' +
       '<p style="font-size:13px;color:var(--gray-600);margin-bottom:16px;">❌ 로드 실패<br>Apps Script 배포 상태를 확인해주세요</p>' +
+      '<p style="font-size:11px;color:var(--red);margin-bottom:12px;word-break:break-all;">' + (e && e.message ? e.message : String(e)) + '</p>' +
       '<button onclick="loadItems()" style="padding:10px 24px;border-radius:8px;border:none;background:var(--black);color:white;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;">🔄 다시 시도</button>';
   } finally {
     if (!document.getElementById('loading').querySelector('button')) {
@@ -514,6 +516,7 @@ function renderList() {
 
     Object.keys(productGroups).forEach(function(baseName) {
       var pItems = productGroups[baseName];
+      if (!pItems || !pItems.length) return;
       var isMulti = pItems.length > 1; // 컬러가 2개 이상일 때만 그룹 헤더 표시
       var groupKey = vendor + '||' + baseName;
       var groupAllChecked = pItems.every(function(r) { return r.checked; });
@@ -537,7 +540,7 @@ function renderList() {
         html += '<div class="product-group-header ' + groupUrgency + '" onclick="toggleProductGroup(\'' + esc(vendor) + '\', \'' + esc(baseName) + '\')">';
         html += '<div class="card-inner">';
         // 그룹 전체 체크박스
-        html += '<div class="card-check' + (groupAllChecked ? ' on' : '') + '" id="gchk-' + esc(groupKey) + '">' + (groupAllChecked ? '✓' : '') + '</div>';
+        html += '<div class="card-check' + (groupAllChecked ? ' on' : '') + '" id="gchk-' + groupKey + '">' + (groupAllChecked ? '✓' : '') + '</div>';
         html += '<div class="card-info">';
         html += '<div class="card-name">' + esc(baseName) + ' <span style="font-size:11px;color:var(--gray-400);font-weight:400;">· ' + pItems.length + '컬러</span></div>';
         html += '<div class="card-meta-row" style="margin-top:4px;">' + colorTags + '</div>';
@@ -556,8 +559,9 @@ function renderList() {
             ? '<button class="btn-photo" onclick="event.stopPropagation();openImgModal(\'' + esc(fullUrl) + '\')">📷</button>'
             : '';
           // 슬래시 뒤 컬러명만 표시
-          var slashIdx = item['상품명'].indexOf('/');
-          var displayName = slashIdx > 0 ? item['상품명'].substring(slashIdx + 1).trim() : item['상품명'];
+          var productName = item['상품명'] || '';
+          var slashIdx = productName.indexOf('/');
+          var displayName = slashIdx > 0 ? productName.substring(slashIdx + 1).trim() : productName;
 
           html += '<div class="' + cardClass + '" id="pcard-' + rowNum + '" onclick="toggleCard(' + rowNum + ')">';
           html += '<div class="card-inner">';
