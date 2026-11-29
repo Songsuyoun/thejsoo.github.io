@@ -139,6 +139,41 @@ header { background: var(--black); padding: 16px 20px; display: flex; align-item
   .card-name-input { font-size: 13px; }
 }
 
+/* ── 상품 그룹 헤더 (컬러 여러 개) ── */
+.product-group-header {
+  background: var(--black);
+  border-radius: 10px;
+  margin-bottom: 4px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.product-group-header:hover { opacity: 0.85; }
+.product-group-header.urgent { border-left: 4px solid var(--red); }
+.product-group-header.warning { border-left: 4px solid var(--amber); }
+.product-group-header.safe { border-left: 4px solid var(--green); }
+.product-group-header .card-name { color: white; font-size: 13px; }
+
+/* 컬러 태그 */
+.color-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+  margin-right: 4px;
+  margin-bottom: 2px;
+}
+.color-tag.urgent { background: var(--red-light); color: var(--red); }
+.color-tag.warning { background: var(--amber-light); color: var(--amber); }
+.color-tag.safe { background: var(--green-light); color: var(--green); }
+
+/* 서브 카드 (그룹 하위 개별 컬러) */
+.product-sub-card {
+  margin-left: 16px;
+  border-left: 3px solid var(--gray-200) !important;
+}
+.product-sub-card.checked { border-left-color: var(--green) !important; }
+
 /* 터치 타겟 최소 44px, 폰트 줌 방지 */
 input, select, textarea, button { touch-action: manipulation; }
 input[type="text"], input[type="password"], input[type="date"], select, textarea {
@@ -353,22 +388,50 @@ function setFilter(f) {
   renderList();
 }
 
-// ── 목록 렌더링 (거래처별 그룹) ──
+// ── 상품명에서 기본명 추출 (슬래시 앞 부분, 없으면 전체)
+function getBaseName(name) {
+  if (!name) return '';
+  var idx = name.indexOf('/');
+  return idx > 0 ? name.substring(0, idx).trim() : name.trim();
+}
+
+// ── 상품 그룹 토글 (그룹 헤더 체크박스) ──
+function toggleProductGroup(vendor, baseName) {
+  // 이 그룹에 속한 모든 아이템
+  var groupKey = vendor + '||' + baseName;
+  var groupItems = allItems.filter(function(r) {
+    return (r['거래처'] || '기타') === vendor && getBaseName(r['상품명']) === baseName;
+  });
+  // 현재 전부 체크됐으면 → 전부 해제, 아니면 → 전부 체크
+  var allChecked = groupItems.every(function(r) { return r.checked; });
+  groupItems.forEach(function(item) {
+    item.checked = !allChecked;
+    var card = document.getElementById('pcard-' + item['_row']);
+    var chk  = document.getElementById('chk-' + item['_row']);
+    if (card) card.classList.toggle('checked', item.checked);
+    if (chk) { chk.classList.toggle('on', item.checked); chk.textContent = item.checked ? '✓' : ''; }
+  });
+  // 그룹 헤더 체크박스 갱신
+  var groupChk = document.getElementById('gchk-' + groupKey);
+  if (groupChk) {
+    var nowAll = groupItems.every(function(r) { return r.checked; });
+    groupChk.classList.toggle('on', nowAll);
+    groupChk.textContent = nowAll ? '✓' : '';
+  }
+  updateSaveBtn();
+}
+
+// ── 목록 렌더링 (거래처 → 상품 그룹별) ──
 function renderList() {
   var filtered = currentFilter === 'all' ? allItems : allItems.filter(function(r) { return r.urgency === currentFilter; });
 
   // 거래처 검색 필터 적용
-  // 핵심: 샘플 시트의 거래처 컬럼값은 업체명(님프) 또는 별칭(NYMPH FNC) 어느 쪽이든 될 수 있음
-  // vendorDB로부터 매칭된 거래처의 업체명 + 모든 별칭을 Set에 담아 필터
   if (searchKeyword) {
-    // vendorDB에서 검색어에 매칭되는 거래처들의 이름 집합 구성 (업체명 + 별칭 전부)
     var matchedNames = new Set();
     vendorDB.filter(function(v) {
       return vendorMatchesDB(v, searchKeyword);
     }).forEach(function(v) {
-      // 업체명 추가
       if (v['업체명']) matchedNames.add(v['업체명'].trim());
-      // 별칭도 추가 (쉼표 구분 여러 개 가능)
       var alias = (v['별칭'] || '').trim();
       if (alias) {
         alias.split(/[,，]+/).forEach(function(a) {
@@ -377,14 +440,11 @@ function renderList() {
         });
       }
     });
-
     if (matchedNames.size > 0) {
-      // vendorDB 매칭 성공: 업체명 + 별칭 모두 허용해서 필터
       filtered = filtered.filter(function(r) {
         return matchedNames.has((r['거래처'] || '').trim());
       });
     } else {
-      // vendorDB 미로드 또는 매칭 없음: 샘플 시트 거래처값으로 직접 매칭 (폴백)
       filtered = filtered.filter(function(r) {
         var v = r['거래처'] || '';
         return v.toLowerCase().indexOf(searchKeyword.toLowerCase()) >= 0
@@ -408,75 +468,149 @@ function renderList() {
     groups[v].push(item);
   });
 
-  var html = '';
   // 거래처 그룹도 dday 오름차순 정렬
   Object.keys(groups).forEach(function(vendor) {
     groups[vendor].sort(function(a, b) { return a.dday - b.dday; });
   });
 
-  // 거래처 그룹 정렬: 기한 초과(dday < 0) 개수 많은 순 → 같으면 최소 dday 오름차순
+  // 거래처 그룹 정렬
   var sortedVendors = Object.keys(groups).sort(function(a, b) {
     var urgentA = groups[a].filter(function(r) { return r.dday < 0; }).length;
     var urgentB = groups[b].filter(function(r) { return r.dday < 0; }).length;
-    if (urgentB !== urgentA) return urgentB - urgentA; // 초과 많은 거래처 먼저
+    if (urgentB !== urgentA) return urgentB - urgentA;
     var minA = Math.min.apply(null, groups[a].map(function(r) { return r.dday; }));
     var minB = Math.min.apply(null, groups[b].map(function(r) { return r.dday; }));
-    return minA - minB; // 같으면 dday 급한 순
+    return minA - minB;
   });
+
+  var html = '';
 
   sortedVendors.forEach(function(vendor) {
     var items = groups[vendor];
     var vendorInfo = items[0];
-    html += '<div class="vendor-group">';
     var urgentCnt = items.filter(function(r) { return r.dday < 0; }).length;
     var urgentBadge = urgentCnt > 0
-      ? '<span style="margin-left:8px; background:var(--red); color:white; font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px;">초과 ' + urgentCnt + '건</span>'
+      ? '<span style="margin-left:8px;background:var(--red);color:white;font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;">초과 ' + urgentCnt + '건</span>'
       : '';
+
+    html += '<div class="vendor-group">';
     html += '<div class="vendor-header">';
-    html += '<div style="display:flex;align-items:center;gap:0;">';
-    html += '<div>';
+    html += '<div style="display:flex;align-items:center;gap:0;"><div>';
     html += '<div class="vendor-name" style="display:flex;align-items:center;">' + esc(vendor) + urgentBadge + '</div>';
     html += '<div class="vendor-meta">' + esc(vendorInfo['연락처'] || '') + (vendorInfo['주소'] ? ' · ' + esc(vendorInfo['주소']) : '') + '</div>';
-    html += '</div>';
-    html += '</div>';
+    html += '</div></div>';
     html += '<button class="btn-kakao" onclick="openKakao(\'' + esc(vendor) + '\')">💬 카톡 멘트</button>';
     html += '</div>';
-    html += '<div class="product-cards">';
 
+    // ── 상품명 기준 서브 그룹핑 (기본명 = 슬래시 앞) ──
+    var productGroups = {};
     items.forEach(function(item) {
-      var rowNum = item['_row'];
-      var ddayClass = item.urgency;
-      var cardClass = 'product-card ' + ddayClass + (item.checked ? ' checked' : '');
-      var checkClass = 'card-check' + (item.checked ? ' on' : '');
-      var fullUrl = item['이미지URL'] || '';
-      var thumbUrl = driveThumb(fullUrl);
-      // 📷 버튼: 이미지 있으면 팝업 열기, 없으면 표시 안 함
-      var photoBtn = thumbUrl
-        ? '<button class="btn-photo" onclick="event.stopPropagation();openImgModal(\'' + esc(fullUrl) + '\')">📷</button>'
-        : '';
-
-      html += '<div class="' + cardClass + '" id="pcard-' + rowNum + '" onclick="toggleCard(' + rowNum + ')">';
-      html += '<div class="card-inner">';
-      html += '<div class="' + checkClass + '" id="chk-' + rowNum + '">' + (item.checked ? '✓' : '') + '</div>';
-      html += '<div class="card-info">';
-      html += '<div class="card-name">' + esc(item['상품명']) + '</div>';
-      html += '<div class="card-meta-row">';
-      html += '<span class="card-vendor">' + esc(item['거래처']) + ' · ' + fmtDate(item['입고일']) + '</span>';
-      html += '<span class="card-dday ' + ddayClass + '">' + ddayLabel(item.dday) + ' · ' + fmtDate(item['반납기한']) + '</span>';
-      if (item['비고']) html += '<span style="font-size:10px; color:var(--amber);">📝 ' + esc(item['비고']) + '</span>';
-      html += '</div>';
-      html += '</div>';
-      html += photoBtn;
-      html += '</div>';
-      html += '</div>';
+      var base = getBaseName(item['상품명']);
+      if (!productGroups[base]) productGroups[base] = [];
+      productGroups[base].push(item);
     });
 
-    html += '</div></div>';
+    html += '<div class="product-cards">';
+
+    Object.keys(productGroups).forEach(function(baseName) {
+      var pItems = productGroups[baseName];
+      var isMulti = pItems.length > 1; // 컬러가 2개 이상일 때만 그룹 헤더 표시
+      var groupKey = vendor + '||' + baseName;
+      var groupAllChecked = pItems.every(function(r) { return r.checked; });
+
+      // 그룹의 최악 urgency (urgent > warning > safe)
+      var groupUrgency = pItems.some(function(r) { return r.urgency === 'urgent'; }) ? 'urgent'
+        : pItems.some(function(r) { return r.urgency === 'warning'; }) ? 'warning' : 'safe';
+      var groupDday = Math.min.apply(null, pItems.map(function(r) { return r.dday; }));
+
+      if (isMulti) {
+        // 컬러 태그 목록
+        var colorTags = pItems.map(function(item) {
+          var fullName = item['상품명'];
+          var slashIdx = fullName.indexOf('/');
+          var colorPart = slashIdx > 0 ? fullName.substring(slashIdx + 1).trim() : '';
+          var tagClass = 'color-tag ' + item.urgency;
+          return colorPart ? '<span class="' + tagClass + '">' + esc(colorPart) + '</span>' : '';
+        }).join('');
+
+        // 그룹 헤더 카드
+        html += '<div class="product-group-header ' + groupUrgency + '" onclick="toggleProductGroup(\'' + esc(vendor) + '\', \'' + esc(baseName) + '\')">';
+        html += '<div class="card-inner">';
+        // 그룹 전체 체크박스
+        html += '<div class="card-check' + (groupAllChecked ? ' on' : '') + '" id="gchk-' + esc(groupKey) + '">' + (groupAllChecked ? '✓' : '') + '</div>';
+        html += '<div class="card-info">';
+        html += '<div class="card-name">' + esc(baseName) + ' <span style="font-size:11px;color:var(--gray-400);font-weight:400;">· ' + pItems.length + '컬러</span></div>';
+        html += '<div class="card-meta-row" style="margin-top:4px;">' + colorTags + '</div>';
+        html += '</div>';
+        html += '<span style="font-size:11px;color:rgba(255,255,255,0.5);padding-right:4px;">전체선택</span>';
+        html += '</div></div>';
+
+        // 개별 컬러 카드 (들여쓰기)
+        pItems.forEach(function(item) {
+          var rowNum = item['_row'];
+          var ddayClass = item.urgency;
+          var cardClass = 'product-card ' + ddayClass + (item.checked ? ' checked' : '') + ' product-sub-card';
+          var fullUrl = item['이미지URL'] || '';
+          var thumbUrl = driveThumb(fullUrl);
+          var photoBtn = thumbUrl
+            ? '<button class="btn-photo" onclick="event.stopPropagation();openImgModal(\'' + esc(fullUrl) + '\')">📷</button>'
+            : '';
+          // 슬래시 뒤 컬러명만 표시
+          var slashIdx = item['상품명'].indexOf('/');
+          var displayName = slashIdx > 0 ? item['상품명'].substring(slashIdx + 1).trim() : item['상품명'];
+
+          html += '<div class="' + cardClass + '" id="pcard-' + rowNum + '" onclick="toggleCard(' + rowNum + ')">';
+          html += '<div class="card-inner">';
+          html += '<div class="card-check' + (item.checked ? ' on' : '') + '" id="chk-' + rowNum + '">' + (item.checked ? '✓' : '') + '</div>';
+          html += '<div class="card-info">';
+          html += '<div class="card-name" style="font-size:12px;">' + esc(displayName) + '</div>';
+          html += '<div class="card-meta-row">';
+          html += '<span class="card-dday ' + ddayClass + '">' + ddayLabel(item.dday) + ' · ' + fmtDate(item['반납기한']) + '</span>';
+          // [확인] 으로 시작하는 비고는 숨김
+          var bigo = (item['비고'] || '').trim();
+          if (bigo && !/^\[확인\]/i.test(bigo)) {
+            html += '<span style="font-size:10px;color:var(--amber);">📝 ' + esc(bigo) + '</span>';
+          }
+          html += '</div></div>';
+          html += photoBtn;
+          html += '</div></div>';
+        });
+
+      } else {
+        // 컬러 1개 → 기존 단일 카드 그대로
+        var item = pItems[0];
+        var rowNum = item['_row'];
+        var ddayClass = item.urgency;
+        var cardClass = 'product-card ' + ddayClass + (item.checked ? ' checked' : '');
+        var fullUrl = item['이미지URL'] || '';
+        var thumbUrl = driveThumb(fullUrl);
+        var photoBtn = thumbUrl
+          ? '<button class="btn-photo" onclick="event.stopPropagation();openImgModal(\'' + esc(fullUrl) + '\')">📷</button>'
+          : '';
+        var bigo = (item['비고'] || '').trim();
+
+        html += '<div class="' + cardClass + '" id="pcard-' + rowNum + '" onclick="toggleCard(' + rowNum + ')">';
+        html += '<div class="card-inner">';
+        html += '<div class="card-check' + (item.checked ? ' on' : '') + '" id="chk-' + rowNum + '">' + (item.checked ? '✓' : '') + '</div>';
+        html += '<div class="card-info">';
+        html += '<div class="card-name">' + esc(item['상품명']) + '</div>';
+        html += '<div class="card-meta-row">';
+        html += '<span class="card-vendor">' + esc(item['거래처']) + ' · ' + fmtDate(item['입고일']) + '</span>';
+        html += '<span class="card-dday ' + ddayClass + '">' + ddayLabel(item.dday) + ' · ' + fmtDate(item['반납기한']) + '</span>';
+        if (bigo && !/^\[확인\]/i.test(bigo)) {
+          html += '<span style="font-size:10px;color:var(--amber);">📝 ' + esc(bigo) + '</span>';
+        }
+        html += '</div></div>';
+        html += photoBtn;
+        html += '</div></div>';
+      }
+    });
+
+    html += '</div></div>'; // product-cards, vendor-group
   });
 
   document.getElementById('itemList').innerHTML = html;
   updateSaveBtn();
-
 }
 
 // ── 카드 체크 토글 ──
@@ -487,13 +621,23 @@ function toggleCard(rowNum) {
 
   var card = document.getElementById('pcard-' + rowNum);
   var chk  = document.getElementById('chk-' + rowNum);
-  if (item.checked) {
-    card.classList.add('checked');
-    chk.classList.add('on'); chk.textContent = '✓';
-  } else {
-    card.classList.remove('checked');
-    chk.classList.remove('on'); chk.textContent = '';
+  if (card) card.classList.toggle('checked', item.checked);
+  if (chk) { chk.classList.toggle('on', item.checked); chk.textContent = item.checked ? '✓' : ''; }
+
+  // 그룹 헤더 체크박스 상태도 갱신
+  var vendor = item['거래처'] || '기타';
+  var baseName = getBaseName(item['상품명']);
+  var groupKey = vendor + '||' + baseName;
+  var groupItems = allItems.filter(function(r) {
+    return (r['거래처'] || '기타') === vendor && getBaseName(r['상품명']) === baseName;
+  });
+  var groupChk = document.getElementById('gchk-' + groupKey);
+  if (groupChk) {
+    var allChecked = groupItems.every(function(r) { return r.checked; });
+    groupChk.classList.toggle('on', allChecked);
+    groupChk.textContent = allChecked ? '✓' : '';
   }
+
   updateSaveBtn();
 }
 
@@ -854,7 +998,7 @@ document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') closeImgModal();
 });
 
-function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/'/g,'&#39;'); }
 function showToast(msg) {
   var t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
