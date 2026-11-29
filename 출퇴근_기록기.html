@@ -226,7 +226,7 @@ body { font-family:'Noto Sans KR',sans-serif; background:var(--bg); min-height:1
         </div>
         <div id="memoTimeRow" style="display:none;">
           <div style="display:flex;gap:8px;align-items:center;">
-            <select class="memo-input" id="memoTimeMeridiem" onchange="updateMemoTime()" style="flex:0 0 70px;">
+            <select class="memo-input" id="memoTimeMeridiem" onchange="updateMemoTime()" style="flex:0 0 90px;">
               <option value="AM">오전</option>
               <option value="PM">오후</option>
             </select>
@@ -678,17 +678,14 @@ function buildTimeOptions(type) {
   const hourSel = document.getElementById('memoTimeHour');
   hourSel.innerHTML = '<option value="">시</option>';
   // 조기출근: 오전 6~9시, 늦은출근: 오전 10~12 + 오후 1~3시
-  const hours = type === '조기출근'
-    ? [6,7,8,9]
-    : [10,11,12,1,2,3];
-  hours.forEach(h => {
+  for (let h = 1; h <= 12; h++) {
     const opt = document.createElement('option');
     opt.value = h;
     opt.textContent = `${h}시`;
     hourSel.appendChild(opt);
-  });
+  }
   // 오전/오후 초기값
-  document.getElementById('memoTimeMeridiem').value = type === '조기출근' ? 'AM' : 'AM';
+  document.getElementById('memoTimeMeridiem').value = 'AM';
   document.getElementById('memoTimeMin').value = '00';
   document.getElementById('memoTime').value = '';
 }
