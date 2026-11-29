@@ -225,7 +225,9 @@ body { font-family:'Noto Sans KR',sans-serif; background:var(--bg); min-height:1
           <button class="memo-type-btn" id="typeBtnOff"   onclick="selectMemoType('OFF')">🏖️ OFF</button>
         </div>
         <div id="memoTimeRow" style="display:none;">
-          <input class="memo-input" type="time" id="memoTime" oninput="checkMemoReady()">
+          <select class="memo-input" id="memoTime" onchange="checkMemoReady()">
+            <option value="">시간 선택</option>
+          </select>
           <div style="font-size:12px;color:var(--text3);padding-left:4px;margin-top:4px;" id="memoTimeLabel">예상 출근 시간을 입력하세요</div>
         </div>
         <button class="memo-submit" id="memoSubmitBtn" onclick="submitMemo()" disabled>등록하기</button>
@@ -654,6 +656,27 @@ function renderMonthly(data) {
   }).filter(Boolean).join('') || `<div class="monthly-loading">이번 달 근태 메모가 없어요</div>`;
 }
 
+// ── 시간 선택 옵션 생성 (10분 단위) ──
+function buildTimeOptions(type) {
+  const sel = document.getElementById('memoTime');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">시간 선택</option>';
+  // 조기출근: 06:00~09:50, 늦은출근: 10:00~14:50
+  const startH = type === '조기출근' ? 6  : 10;
+  const endH   = type === '조기출근' ? 9  : 14;
+  for (let h = startH; h <= endH; h++) {
+    for (let m = 0; m < 60; m += 10) {
+      if (h === endH && m > 50) break;
+      const val = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+      const opt = document.createElement('option');
+      opt.value = val;
+      opt.textContent = val;
+      if (val === prev) opt.selected = true;
+      sel.appendChild(opt);
+    }
+  }
+}
+
 // ── 근태 메모 등록 ──
 let selectedMemoType = '';
 
@@ -675,7 +698,11 @@ function selectMemoType(type) {
   document.getElementById('memoTimeRow').style.display = needTime ? 'block' : 'none';
   document.getElementById('memoTimeLabel').textContent =
     type === '조기출근' ? '🌅 예상 조기출근 시간을 입력하세요' : '🕐 예상 늦은출근 시간을 입력하세요';
-  if (!needTime) document.getElementById('memoTime').value = '';
+  if (!needTime) {
+    document.getElementById('memoTime').value = '';
+  } else {
+    buildTimeOptions(type);
+  }
 
   checkMemoReady();
 }
@@ -934,15 +961,14 @@ async function deleteStaff(code, name) {
 // 최초 실행
 checkIP();
 addCodeRow();
-// 직원 목록 먼저 로드 후 현황 로드
+// 직원 목록 먼저 로드 후 현황 + 월별 로드
 loadStaffList().then(() => {
   loadStatus();
-});
-// 서버 시간 동기화 후 월 초기화
-syncServerTime().then(() => {
   currentMonth = getYM(0);
   loadMonthly();
 });
+// 서버 시간 동기화
+syncServerTime();
 </script>
 </body>
 </html>
