@@ -1450,12 +1450,13 @@ async function fetchDailyUpdates(){
   (data.samples||[]).forEach(function(s){
     var parts = dlSplitName(s.name), base = parts[0];
     var k = s.vendor+'|'+s.inDate+'|'+base;
-    var g = groups[k] || (groups[k] = { colors:[], sizes:[], colorCol:'', sizeCol:'', mix:'', price:'' });
+    var g = groups[k] || (groups[k] = { colors:[], sizes:[], colorCol:'', sizeCol:'', mix:'', price:'', country:'' });
     if (parts[1]) g.colors.push(parts[1]);
     if (parts[2]) g.sizes.push(parts[2]);
     if (!g.colorCol && s.colors) g.colorCol = s.colors;
     if (!g.sizeCol && s.sizes) g.sizeCol = s.sizes;
     if (!g.mix && s.mix) g.mix = s.mix;
+    if (!g.country && s.country) g.country = s.country;
     if (!g.price && s.price) g.price = s.price;
   });
 
@@ -1466,6 +1467,7 @@ async function fetchDailyUpdates(){
       colors: dlUniq((g.colorCol ? dlList(g.colorCol) : (g.colors||[])).map(dlFixColor)),
       sizes:  dlUniq((g.sizeCol  ? dlList(g.sizeCol)  : (g.sizes||[])).map(dlFixSize)),
       mix: g.mix||'',
+      country: g.country||'',
       price: String(g.price||'').replace(/[^\d]/g,'')
     };
   });
@@ -1520,7 +1522,7 @@ function renderDaily() {
         '<div><div class="dl-nm">'+dlEsc(it.product)+(done?'<span class="dl-badge">이미 표에 있음</span>':'')+'</div>'+
         '<div class="dl-meta">공급사 <b>'+dlEsc(it.vendor||'-')+'</b> · 공급가 <b>'+price+'</b><br>'+
         '색상 <b>'+(it.colors.length?dlEsc(it.colors.join(', ')):'-')+'</b> · 사이즈 <b>'+(it.sizes.length?dlEsc(it.sizes.join(', ')):'-')+'</b><br>'+
-        '소재 '+(it.mix?'<b>'+dlEsc(it.mix)+'</b>':'<span class="dl-need">확인 필요</span>')+'</div></div></label>';
+        '소재 '+(it.mix?'<b>'+dlEsc(it.mix)+'</b>':'<span class="dl-need">확인 필요</span>')+' · 제조국 '+(it.country?'<b>'+dlEsc(it.country)+'</b>':'<span class="dl-need">확인 필요</span>')+'</div></div></label>';
     });
     return h + '</div>';
   }).join('');
@@ -1571,6 +1573,7 @@ function importDaily() {
     if (it.colors.length) { tags[id+'c'] = it.colors.slice(); renderTags(id, 'c'); }   // 색상 옵션
     if (it.sizes.length)  { tags[id+'s'] = it.sizes.slice();  renderTags(id, 's'); }   // 사이즈 옵션
     if (it.mix) document.getElementById('fab'+id).value = it.mix;         // Fabric(소재)
+    if (it.country === '한국' || it.country === '중국') document.getElementById('ctr'+id).value = it.country+' 제조';   // 제조국
     upPrice(id);
     added++;
   });

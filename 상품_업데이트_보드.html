@@ -34,6 +34,7 @@
   .help p{margin:6px 0 0}
   .edit{display:flex;flex-direction:column;gap:6px;background:#faf9f7;border:1px solid var(--line);border-radius:6px;padding:8px}
   .edit label{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:6px;font-size:12px;color:var(--sub)}
+  .edit select{font:inherit;font-size:12.5px;padding:5px 7px;border:1px solid var(--line);border-radius:5px;width:100%;color:var(--ink);background:#fff}
   .edit input{font:inherit;font-size:12.5px;padding:5px 7px;border:1px solid var(--line);border-radius:5px;width:100%;color:var(--ink);background:#fff}
   .edit .row{display:flex;gap:6px;justify-content:flex-end}
   main{display:grid;grid-template-columns:repeat(5,minmax(230px,1fr));gap:12px;padding:12px 20px 40px;overflow-x:auto}
@@ -186,12 +187,13 @@ function buildGroups(){
   for(const s of samples){
     const parts=splitName(s.name), base=parts[0];
     const k=keyOf(s.vendor,s.inDate,base);
-    if(!groups.has(k)) groups.set(k,{key:k,vendor:s.vendor,inDate:s.inDate,base,rows:[],colors:new Set(),sizes:new Set(),mix:'',price:'',due:'',colorSize:'',colorCol:'',sizeCol:'',updateDate:'',statuses:new Set()});
+    if(!groups.has(k)) groups.set(k,{key:k,vendor:s.vendor,inDate:s.inDate,base,rows:[],colors:new Set(),sizes:new Set(),mix:'',price:'',due:'',colorSize:'',colorCol:'',sizeCol:'',updateDate:'',country:'',statuses:new Set()});
     const g=groups.get(k);
     g.rows.push(s); g.statuses.add(s.status);
     if(parts[1]) g.colors.add(parts[1]);
     if(parts[2]) g.sizes.add(parts[2]);
     if(!g.mix && s.mix) g.mix=s.mix;
+    if(!g.country && s.country) g.country=s.country;
     if(!g.price && s.price) g.price=s.price;
     if(!g.colorSize && s.colorSize) g.colorSize=s.colorSize;
     if(!g.colorCol && s.colors) g.colorCol=s.colors;
@@ -207,7 +209,7 @@ function groupInfo(g){
   const colors = g.colorCol ? tidy(g.colorCol) : m ? m[1].trim() : [...g.colors].join(', ');
   const sizes  = g.sizeCol  ? tidy(g.sizeCol)  : n ? n[1].trim() : [...g.sizes].join(', ');
   const price = g.price ? String(g.price).replace(/[^\d]/g,'') : '';
-  return { colors, sizes, mix:g.mix, price: price ? Number(price).toLocaleString('ko-KR')+'원' : '', due:g.due,
+  return { colors, sizes, mix:g.mix, country:g.country||'', price: price ? Number(price).toLocaleString('ko-KR')+'원' : '', due:g.due,
            returned: !g.statuses.has('보유중') };
 }
 
@@ -309,6 +311,7 @@ function cardHtml(c,opts){
         <span>컬러</span><span>${esc(i.colors)||'-'}</span>
         <span>사이즈</span><span>${esc(i.sizes)||'-'}</span>
         <span>혼용률</span><span>${i.mix?esc(i.mix):'<span class="tag need">📞 확인 필요</span>'}</span>
+        <span>제조국</span><span>${i.country?esc(i.country):'<span class="tag need">선택 필요</span>'}</span>
         <span>실측</span><span>${measureView(i,ms)}</span>
       </div>
       <div>${dueWarn}${i.returned?' <span class="tag alert">샘플 반납됨</span>':''}</div>`;
@@ -318,6 +321,7 @@ function cardHtml(c,opts){
         <label>컬러<input data-ef="colors" value="${esc(i.colors)}" placeholder="예: 검정, 베이지"></label>
         <label>사이즈<input data-ef="sizes" value="${esc(i.sizes)}" placeholder="예: S, M"></label>
         <label>혼용률<input data-ef="mix" value="${esc(i.mix)}" placeholder="예: 폴리 80% 레이온 20%"></label>
+        <label>제조국<select data-ef="country">${['','한국','중국'].map(v=>`<option value="${v}"${(i.country||'')===v?' selected':''}>${v||'— 선택 —'}</option>`).join('')}</select></label>
         <div class="row"><button class="btn ghost sm" data-ecancel="${esc(c.id)}">취소</button><button class="btn dark sm" data-esave="${esc(c.id)}">시트에 저장</button></div>
       </div>`;
     }
@@ -352,6 +356,7 @@ function cardText(c,n){
     lines.push(`- 컬러: ${i.colors||'-'}`);
     lines.push(`- 사이즈: ${i.sizes||'-'}`);
     lines.push(`- 혼용률: ${i.mix||'📞 확인 필요'}`);
+    lines.push(`- 제조국: ${i.country||'확인 필요'}`);
     const ms=measuredFor(c);
     lines.push(`- 실측: ${ms.length?'완료 ('+ms.map(m=>m.size).join(', ')+')':'아직 안 잼'}`);
   }
@@ -462,7 +467,7 @@ async function saveInfo(id,cardEl){
     // 화면에도 바로 반영
     samples.forEach(sm=>{
       if(sm.vendor===c.vendor && sm.inDate===c.inDate && norm(splitName(sm.name)[0])===norm(c.product)){
-        sm.mix=fields.mix; sm.colors=fields.colors; sm.sizes=fields.sizes; sm.price=fields.price; sm.colorSize='';
+        sm.mix=fields.mix; sm.country=fields.country; sm.colors=fields.colors; sm.sizes=fields.sizes; sm.price=fields.price; sm.colorSize='';
       }
     });
     buildGroups(); editing.delete(id); render();
