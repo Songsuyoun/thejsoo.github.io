@@ -303,7 +303,6 @@ function cardHtml(c,opts){
           <span class="tag alert">샘플 시트에서 못 찾음</span>`;
   }else{
     const i=groupInfo(g); const ms=measuredFor(c);
-    const dueWarn = i.due && i.due < c.date ? `<span class="tag alert">반납기한 ${md(i.due)} — 업데이트 전</span>` : '';
     info=`<div class="ttl">${esc(c.product)}</div>
       <div class="kv">
         <span>거래처</span><span>${esc(c.vendor)}</span>
@@ -314,7 +313,7 @@ function cardHtml(c,opts){
         <span>제조국</span><span>${i.country?esc(i.country):'<span class="tag need">선택 필요</span>'}</span>
         <span>실측</span><span>${measureView(i,ms)}</span>
       </div>
-      <div>${dueWarn}${i.returned?' <span class="tag alert">샘플 반납됨</span>':''}</div>`;
+      <div>${i.returned?'<span class="tag alert">샘플 반납됨</span>':''}</div>`;
     if(editing.has(c.id)){
       info+=`<div class="edit">
         <label>단가<input data-ef="price" inputmode="numeric" value="${esc(String(g.price||'').replace(/[^\d]/g,''))}" placeholder="예: 32000"></label>
