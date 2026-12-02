@@ -604,7 +604,17 @@ const Demo = (()=>{
 })();
 
 /* ================= 시작 ================= */
-load();
+// 슬랙 [💬 카톡 문구 복사하기] 버튼으로 들어오면 그 요청의 구매하기 창을 바로 열어요
+let _deepBuy = null;
+try { _deepBuy = new URLSearchParams(location.search).get('buy'); } catch(e) {}
+load().then(()=>{
+  if(!_deepBuy) return;
+  const r = S.requests.find(x=>x.id===_deepBuy);
+  history.replaceState(null,'',location.pathname);
+  if(!r){ toast('요청을 찾을 수 없어요'); return; }
+  setTab('prog');
+  if(r['상태']==='요청') buyModal(r.id); else { detail(r.id); toast('이미 '+r['상태']+' 처리된 요청이에요'); }
+});
 setInterval(()=>{ if(!document.getElementById('overlay').classList.contains('show')) load(true); }, 60000);
 </script>
 </body>
