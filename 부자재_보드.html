@@ -253,6 +253,21 @@ function isLate(r){
   return false;
 }
 
+/* 시트에서 날짜가 'Wed Dec 02 2026 …' 같은 형식으로 와도 '2026-12-02 23:14'로 맞춰요 */
+function normDT(v, dateOnly){
+  v = String(v||'').trim(); if(!v) return '';
+  if(/^\d{4}-\d{2}-\d{2}/.test(v)) return dateOnly ? v.slice(0,10) : v.slice(0,16);
+  const d = new Date(v); if(isNaN(d)) return v;
+  const s = d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  return dateOnly ? s : s+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+}
+function normReq(r){
+  ['요청일시','구매일시','입고일시'].forEach(k=>r[k]=normDT(r[k]));
+  r['도착예정']=normDT(r['도착예정'],true);
+  return r;
+}
+const sd = s => { if(!s) return ''; const d=toD(s); return (d.getMonth()+1)+'/'+d.getDate(); };
+
 /* ================= 서버 연결 ================= */
 async function apiList(){
   if(!GAS_URL) return Demo.list();
@@ -267,7 +282,7 @@ async function load(silent){
   try{
     const d = await apiList();
     if(!d.ok) throw new Error(d.error||'불러오기 실패');
-    S.items=d.items; S.requests=d.requests; render();
+    S.items=d.items; S.requests=d.requests.map(normReq); render();
   }catch(e){ if(!silent) document.getElementById('main').innerHTML='<div class="loading">불러오지 못했어요 😢<br><small>'+esc(e.message)+'</small><br><br><button class="btn" onclick="load()">다시 시도</button></div>'; }
 }
 async function act(body, okMsg, btn){
@@ -313,8 +328,8 @@ function renderReq(){
       list.forEach(i=>{
         const o = openReqFor(i['품목']);
         const st = !o ? '<span class="pill none">—</span>'
-          : o['상태']==='요청' ? '<span class="pill req">요청됨</span>'
-          : '<span class="pill ship">주문중'+(o['도착예정']?' '+md(o['도착예정']).replace(/\(.\)/,''):'')+'</span>';
+          : o['상태']==='요청' ? '<span class="pill req">'+sd(o['요청일시'])+' 요청</span>'
+          : '<span class="pill ship">'+sd(o['구매일시'])+' 구매완료</span>';
         h += '<tr><td class="c-btn"><button class="req-btn" onclick="reqModal(\''+i.id+'\')">요청</button></td>'
           + '<td class="c-name">'+esc(i['품목'])+'</td>'
           + '<td class="c-unit">'+esc(i['기본수량'])+esc(i['단위'])+'</td>'
