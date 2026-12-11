@@ -303,20 +303,39 @@ async function loadVendorDB() {
 
 function normalizeBrand(raw) {
   var s = raw.trim();
+  // 괄호 안 영문 제거: "프레즐 (prezel)" → "프레즐", "MAYBEEN메이빈" 같은 경우 처리
+  s = s.replace(/\s*\([^)]*\)/g, '').trim();  // (영문) 제거
+  s = s.replace(/[A-Za-z0-9_]+/g, '').trim(); // 남은 영문/숫자 제거 (한글만 남김)
+  s = s.trim();
   for (var i = 0; i < BRAND_MAP.length; i++) {
     if (BRAND_MAP[i].re.test(s)) return BRAND_MAP[i].target;
   }
-  return s;
+  return s || raw.trim();
 }
 
 function findVendor(raw) {
+  // 1차: 정규화 후 매칭
   var name = normalizeBrand(raw);
   var lower = name.toLowerCase();
-  return VENDORS.find(function(v) {
+  var found = VENDORS.find(function(v) {
     var vn = v['업체명'].toLowerCase();
     return vn === lower || vn.includes(lower) || lower.includes(vn);
+  });
+  if (found) return found;
+  // 2차: 괄호/영문 제거 전 원본으로 매칭 시도
+  var rawLower = raw.trim().toLowerCase();
+  return VENDORS.find(function(v) {
+    var vn = v['업체명'].toLowerCase();
+    return vn === rawLower || rawLower.includes(vn);
   }) || null;
 }
+
+function isVendorLine(line) {
+  // "시장 / 거래처" 패턴 or 거래처만 단독으로 있는 경우
+  return line.indexOf('/') >= 0;
+}
+function isPriceLine(line) { return line.startsWith('₩') || /^[\d,]+원?$/.test(line); }
+function isQtyLine(line) { return /^\d+$/.test(line); }
 
 function parseText() {
   var text = document.getElementById('textInput').value.trim();
@@ -325,24 +344,36 @@ function parseText() {
   var items = [];
   var i = 0;
   while (i < lines.length) {
-    if (i + 1 < lines.length && lines[i+1].indexOf('/') >= 0) {
+    // 다음 줄이 "시장 / 거래처" 패턴인지 확인
+    var nextIsVendor = i + 1 < lines.length && isVendorLine(lines[i+1]);
+    if (nextIsVendor) {
+      // 현재 줄이 가격/수량이면 스킵 (파싱 오류 복구)
+      if (isPriceLine(lines[i]) || isQtyLine(lines[i])) { i++; continue; }
       var productName = lines[i];
       var vendorRaw = lines[i+1];
       var skip = 2;
-      while (i+skip < lines.length && (lines[i+skip].startsWith('₩') || /^\d+$/.test(lines[i+skip]))) skip++;
-      var brandPart = vendorRaw.indexOf('/') >= 0 ? vendorRaw.split('/').slice(1).join('/').trim() : vendorRaw.trim();
-      items.push({ 상품명: productName, 거래처원본: brandPart });
+      // 가격/수량 줄 스킵
+      while (i+skip < lines.length && (isPriceLine(lines[i+skip]) || isQtyLine(lines[i+skip]))) skip++;
+      // 슬래시 뒤가 거래처명 (슬래시 앞은 시장명)
+      var brandPart = vendorRaw.split('/').slice(1).join('/').trim();
+      // 괄호 영문 미리 제거해서 거래처원본 정제
+      var brandClean = brandPart.replace(/\s*\([^)]*\)/g, '').replace(/[A-Za-z]+/g, '').trim() || brandPart;
+      items.push({ 상품명: productName, 거래처원본: brandPart, 거래처정제: brandClean });
       i += skip;
     } else { i++; }
   }
   if (!items.length) { showToast('상품을 인식하지 못했어요. 형식을 확인해주세요'); return; }
   products = items.map(function(item, idx) {
-    var vendor = findVendor(item.거래처원본);
+    // 원본으로 먼저 매칭, 안 되면 정제된 이름으로 재시도
+    var vendor = findVendor(item.거래처원본) || (item.거래처정제 ? findVendor(item.거래처정제) : null);
+    // 미매칭 시 표시명: 괄호/영문 제거한 정제 이름 사용
+    var displayName = vendor ? vendor['업체명'] : (item.거래처정제 || item.거래처원본);
     return {
       id: idx,
       상품명: item.상품명,
-      거래처: vendor ? vendor['업체명'] : item.거래처원본,
+      거래처: displayName,
       거래처원본: item.거래처원본,
+      거래처정제: item.거래처정제 || item.거래처원본,
       연락처: vendor ? (vendor['전화번호']||'') : '',
       주소: vendor ? (vendor['위치']||'') : '',
       matched: !!vendor
