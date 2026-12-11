@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>반품 업무 가이드</title>
+<meta name="claude:search" content="의류 쇼핑몰 반품 담당자를 위한 업무 가이드 페이지. 물류 흐름, 반품 박스 처리 순서, 예외 상황 12가지, 셀메이트 용어를 탭으로 나눠 보여준다. 예외 상황은 처리 가능·보류·확인 필요로 색이 구분된 카드이며 검색할 수 있다. 창고 작업 매뉴얼, SOP, 현장 체크카드와 비슷하다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+/* VOICE work: 처음 반품을 맡은 사람이 옆에 띄워두고 보는 현장 매뉴얼
+   IDEA 창고 벽에 붙이는 코팅된 작업 카드 + 택배 박스 라벨
+   PICTURE 출고→반품 흐름도, 예외 카드마다 큰 판정 표시(진행·멈춤·확인)
+   COLOUR 크라프트 박스색 띠, 흰 바탕, 검정 글자, 판정색 초록·주황·빨강
+   TYPE Pretendard 800 제목 + Pretendard 본문
+   LAYOUT 상단 박스색 띠에 제목과 탭, 아래 탭 내용 한 화면씩; 폰에서는 한 줄 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16130f);--ink:light-dark(#1b1712,#f1ebe3);--soft:light-dark(#6b6256,#b3a99b);--kraft:light-dark(#c9a46c,#6e5532);--kraft2:light-dark(#f4ead9,#241e16);--line:light-dark(#e6ddcf,#3a3128);--go:light-dark(#16794a,#5fd49a);--goBg:light-dark(#e3f4ea,#173326);--stop:light-dark(#c0261d,#ff7b70);--stopBg:light-dark(#fbe5e2,#3a1b18);--warn:light-dark(#a85d00,#ffb65c);--warnBg:light-dark(#fdf0dc,#352713)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+h1,h2,h3{line-height:1.2;letter-spacing:-.02em;margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--kraft);color:#1b1712;position:sticky;top:0;z-index:5}
+:root[data-theme=dark] .top{color:#f6eee2}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .top{color:#f6eee2}}
+.top .wrap{padding-top:22px}
+.top h1{font-size:clamp(26px,4vw,38px);font-weight:800}
+.top p{margin:6px 0 14px;font-size:15px;opacity:.85}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;padding:12px 16px;min-height:44px;border-radius:10px 10px 0 0;color:inherit;text-decoration:none;font-weight:700;font-size:15px;opacity:.75}
+.tabs a:hover{opacity:1}
+.tabs a[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+.tabs a:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+@media (max-width:600px){.top{position:static}.top p{font-size:14px}}
+</style>
+<header class="top">
+  <div class="wrap">
+    <h1>반품 업무 가이드</h1>
+    <p>박스 안 상품이 셀메이트 주문과 딱 맞을 때만 저장해요. 하나라도 다르면 멈추고 기록부터.</p>
+    <nav class="tabs" role="tablist">
+      <a href="#flow" role="tab" data-t="flow">물류 흐름</a>
+      <a href="#steps" role="tab" data-t="steps">박스 처리 순서</a>
+      <a href="#cases" role="tab" data-t="cases">예외 상황 12</a>
+      <a href="#terms" role="tab" data-t="terms">용어</a>
+      <a href="#help" role="tab" data-t="help">애매할 때</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<style>
+.pane{display:none;padding:32px 0 64px}
+.pane.on{display:block}
+.pane>h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:8px}
+.lead{font-size:17px;color:var(--soft);margin:0 0 24px;max-width:62ch}
+.lane{font-weight:700;font-size:14px;color:var(--soft);margin:0 0 8px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-bottom:12px}
+.step{position:relative;border:1.5px solid var(--line);border-radius:12px;padding:14px 14px 12px;background:var(--bg)}
+.step b{display:block;font-size:17px;margin-bottom:2px}
+.step span{font-size:14px;color:var(--soft);display:block}
+.step.mine{border-color:var(--kraft);background:var(--kraft2)}
+.step.mine span{color:var(--ink)}
+.flow.out .step:not(:last-child)::after,.flow.back .step:not(:first-child)::before{content:"";position:absolute;top:50%;width:18px;height:2px;background:var(--soft)}
+.flow.out .step:not(:last-child)::after{right:-23px}
+.flow.back .step:not(:first-child)::before{left:-23px}
+.flow.out .step:not(:last-child)>i,.flow.back .step:not(:first-child)>i{position:absolute;top:calc(50% - 5px);width:0;height:0;border:5px solid transparent}
+.flow.out .step:not(:last-child)>i{right:-28px;border-left:7px solid var(--soft)}
+.flow.back .step:not(:first-child)>i{left:-28px;border-right:7px solid var(--soft)}
+.turn{display:flex;justify-content:flex-end;margin:0 0 12px}
+.turn div{width:calc((100% - 84px)/4);text-align:center;font-size:14px;color:var(--soft)}
+.turn div::before{content:"↓";display:block;font-size:22px;line-height:1;color:var(--soft)}
+.mineNote{display:inline-block;margin-top:6px;padding:6px 12px;border-radius:8px;background:var(--kraft2);border:1.5px solid var(--kraft);font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:32px}
+.cols h3{font-size:18px;margin-bottom:6px}
+.cols p{margin:0;color:var(--soft)}
+@media (max-width:760px){
+  .flow{grid-template-columns:minmax(0,1fr);gap:22px}
+  .flow.back{display:flex;flex-direction:column-reverse}
+  .flow .step::after,.flow .step::before,.flow .step>i{display:none}
+  .flow.out .step:not(:last-child)::after{display:block;content:"↓";background:none;width:auto;height:auto;top:auto;bottom:-24px;right:auto;left:50%;font-size:16px;color:var(--soft)}
+  .flow.back .step:not(:first-child)::before{display:block;content:"↓";background:none;width:auto;height:auto;top:auto;bottom:-24px;left:50%;font-size:16px;color:var(--soft)}
+  .turn{justify-content:center}.turn div{width:auto}
+  .cols{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+<section class="pane" id="p-flow" aria-label="물류 흐름">
+  <h2>반품은 출고를 거꾸로 되돌리는 일이에요</h2>
+  <p class="lead">나간 상품이 주문과 맞게 돌아왔는지 확인하고 재고에 다시 넣는 것까지가 반품 담당의 일이에요.</p>
+  <p class="lane">주문이 나가는 길</p>
+  <div class="flow out">
+    <div class="step"><b>주문 접수</b><span>카페24·W컨셉 등 주문이 셀메이트로 모임</span><i></i></div>
+    <div class="step"><b>매칭</b><span>주문 상품을 창고 재고에 연결</span><i></i></div>
+    <div class="step"><b>송장입력</b><span>원송장 608… 발급, 합포는 한 송장</span><i></i></div>
+    <div class="step"><b>상품발송</b><span>바코드 찍고 출고, 재고 −1</span><i></i></div>
+  </div>
+  <div class="turn"><div>고객이 반품 신청</div></div>
+  <p class="lane">반품이 돌아오는 길</p>
+  <div class="flow back">
+    <div class="step mine"><b>셀메이트 처리</b><span>반품완료 · 재고 +1 · 메모 · 바코드</span><i></i></div>
+    <div class="step mine"><b>반품 까기</b><span>다음날 아침 스캔, 상품 확인·체크</span><i></i></div>
+    <div class="step"><b>우체국 회수</b><span>반품송장 7·6…, 저녁 6시 회사 도착</span><i></i></div>
+    <div class="step"><b>반품 접수</b><span>판매처에 접수, CS팀이 확인</span><i></i></div>
+  </div>
+  <span class="mineNote">색칠된 두 칸이 반품 담당의 일 · 셀메이트 처리는 반품스캔 프로그램이 대신 눌러줘요</span>
+  <div class="cols">
+    <div><h3>윗줄은 직접 하지 않아요</h3><p>다만 반품 박스가 어떤 주문인지 찾을 때 이 기록(원송장, 합포, 매칭)을 봐요.</p></div>
+    <div><h3>환불은 CS팀이 해요</h3><p>CS팀과 결제 담당은 반품 담당이 남긴 CS메모만 보고 환불·차감을 판단해요. 그래서 메모가 정확해야 해요.</p></div>
+  </div>
+</section>
+
+<style>
+ol.do{list-style:none;padding:0;margin:0 0 32px;counter-reset:s;display:grid;gap:12px;max-width:760px}
+ol.do li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;padding:14px 16px;border:1.5px solid var(--line);border-radius:12px}
+ol.do li::before{content:counter(s);width:44px;height:44px;border-radius:50%;background:var(--kraft);color:#1b1712;display:grid;place-items:center;font-weight:800;font-size:18px}
+ol.do b{display:block;font-size:17px}
+ol.do span{color:var(--soft);font-size:15px}
+ol.do li.key{border-color:var(--kraft);background:var(--kraft2)}
+ol.do li.key span{color:var(--ink)}
+h3.sub{font-size:20px;margin:8px 0 10px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--soft);font-weight:700}
+td:first-child{font-weight:700;white-space:nowrap}
+td .red{color:var(--stop)}
+@media (max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--soft);font-weight:700;font-size:13px}}
+</style>
+<section class="pane" id="p-steps" aria-label="박스 처리 순서">
+  <h2>박스 하나는 7단계로 끝나요</h2>
+  <p class="lead">반품스캔 프로그램이 셀메이트 검색, 완료처리, 반품입고, 메모 저장을 대신 해줘요.</p>
+  <ol class="do">
+    <li><div><b>아침 준비</b><span>우체국 반품 엑셀을 반품스캔에 넣고, 작업자를 고르고, [셀메이트 열기]로 두 창을 반반 배치. 왼쪽 위가 초록 "셀메이트 연결됨"이면 준비 끝.</span></div></li>
+    <li><div><b>박스 송장 스캔</b><span>셀메이트에 그 주문이 자동으로 열려요. 이름으로 찾지 않아서 동명이인 실수가 없어요.</span></div></li>
+    <li class="key"><div><b>박스 열고 셀메이트 화면과 비교</b><span>들어온 상품이 셀메이트 상품줄과 같은지, 색상·사이즈까지. 다르면 여기서 멈추고 "예외 상황" 탭으로.</span></div></li>
+    <li><div><b>셀메이트에서 들어온 상품에만 체크</b><span>합포면 들어온 주문 줄만 체크해요.</span></div></li>
+    <li><div><b>반품스캔에서 입력</b><span>들어온 수량(사은품 빼고), 상품 상태 버튼(착용흔적·냄새·오염·불량), 택배비 동봉 여부.</span></div></li>
+    <li><div><b>[확인완료 저장]</b><span>확인 → 바코드 → 발송후반품 완료처리 → 반품입고 → CS메모 저장까지 자동. 초록 "✔ 반품입고 N개 · 완료처리 · 메모 저장"이 뜨면 끝.</span></div></li>
+    <li><div><b>바코드 인쇄창에서 [인쇄]</b><span>스티커를 상품에 붙여 반품 상품 자리에 둬요.</span></div></li>
+  </ol>
+  <h3 class="sub">빨간 알림(⚠)이 뜨면 거기서 멈춘 거예요</h3>
+  <p class="lead" style="margin-bottom:12px">다시 누르지 말고 아래 표대로 해요.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>빨간 알림</th><th>뜻</th><th>할 일</th></tr></thead>
+    <tbody>
+      <tr><td>반입된 상품에 체크해 주세요</td><td>셀메이트 체크를 안 함</td><td>들어온 상품 줄에 체크하고 다시 저장</td></tr>
+      <tr><td>수량이 달라요</td><td>고른 수량과 체크한 주문 수량이 다름</td><td>박스를 다시 세고 체크 확인. 그래도 다르면 "일부만 반입" 케이스</td></tr>
+      <tr><td>교환·보류 메모가 있어요</td><td>CS팀이 교환이나 보류로 메모해 둔 주문</td><td>CS팀에 확인. 교환이면 "메모 저장만", 반품이 맞으면 [저장] 한 번 더</td></tr>
+      <tr><td>이미 입고된 내역</td><td>전에 반품입고된 적 있는 주문</td><td><span class="red">처리하지 말고</span> 처리 담당에게 확인 (중복 입고 위험)</td></tr>
+      <tr><td>입고처리 창이 안 떴어요<br>입고가 확인되지 않아요</td><td>완료처리는 됐는데 재고가 안 올라감</td><td>CS화면 [반품입고]로 직접 입고 → 반품스캔 [저장] 한 번 더 (메모만 저장됨)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0 0 16px;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-weight:700;font-size:13px;white-space:nowrap}
+.chip.go{background:var(--goBg);color:var(--go)}.chip.stop{background:var(--stopBg);color:var(--stop)}.chip.warn{background:var(--warnBg);color:var(--warn)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.tools input{flex:1 1 240px;font:inherit;font-size:16px;padding:10px 14px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.tools button{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tools button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools :focus-visible{outline:3px solid var(--kraft);outline-offset:2px}
+.group{font-size:15px;font-weight:800;color:var(--soft);margin:24px 0 10px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{border:1.5px solid var(--line);border-left-width:6px;border-radius:12px;padding:16px 18px}
+.card.go{border-left-color:var(--go)}.card.stop{border-left-color:var(--stop)}.card.warn{border-left-color:var(--warn)}
+.card h3{font-size:18px;margin:8px 0 10px}
+.card dl{margin:0;display:grid;gap:8px}
+.card dt{font-size:13px;font-weight:700;color:var(--soft)}
+.card dd{margin:0;font-size:15px}
+.card .rec{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--soft)}
+.empty{display:none;color:var(--soft);padding:20px 0}
+.memo{margin-top:32px;max-width:760px}
+.memo code{display:block;font:14px/1.6 Pretendard,monospace;background:var(--kraft2);border-radius:8px;padding:10px 12px;margin:6px 0 10px;overflow-wrap:anywhere}
+@media (max-width:760px){.cards{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="pane" id="p-cases" aria-label="예외 상황">
+  <h2>예외 상황 12가지, 셀메이트 실제 기록에서 찾았어요</h2>
+  <p class="lead">최근 3개월(9/11~12/10) CS메모 12,707건 중 반품 담당과 CS팀이 남긴 예외 기록이에요.</p>
+  <div class="legend">
+    <span class="chip go">✔ 프로그램으로 처리</span>
+    <span class="chip warn">▲ 처리 + 메모 버튼</span>
+    <span class="chip stop">■ 저장 금지 · 보류</span>
+  </div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="찾기: 합포, 사은품, 옷걸이, 교환…" aria-label="예외 상황 찾기">
+    <button type="button" data-f="all" aria-pressed="true">전체</button>
+    <button type="button" data-f="stop" aria-pressed="false">보류만</button>
+  </div>
+  <div id="caseList"></div>
+  <p class="empty" id="empty">맞는 상황이 없어요. "애매할 때" 탭대로 처리 담당에게 물어봐요.</p>
+  <div class="memo">
+    <h3 class="sub">메모 예시</h3>
+    합포 반입<code>12.10반품확인 우체국착불 미동봉_은희 ㄴ6080236049769+6080235960261합포반입 ㄴ전체 반입됨</code>
+    일부 반입<code>12.02반품확인 우체국착불 미동봉_은희 ㄴ총 3개 반입됨 ㄴ울 헤링본 차콜 반입안됨</code>
+    오배송 의심<code>12.10 주문과 다른 상품 반입됨 (울 클래식 스커트 차콜 M) ㄴ오배송 확인요청</code>
+  </div>
+</section>
+
+<section class="pane" id="p-terms" aria-label="용어">
+  <h2>매일 보는 말은 14개예요</h2>
+  <p class="lead">처음 일주일은 이 표를 옆에 두고 보세요.</p>
+  <div class="scroll"><table class="stack" id="termTable">
+    <thead><tr><th>용어</th><th>뜻</th><th>반품에서 왜 중요한가</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<style>
+.rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:28px}
+.rule{border-radius:12px;padding:18px}
+.rule h3{font-size:18px;margin-bottom:8px}
+.rule ul{margin:0;padding-left:18px}
+.rule.a{background:var(--goBg)}.rule.b{background:var(--stopBg)}
+.who{max-width:760px;display:grid;gap:10px;margin-bottom:28px}
+.who div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.who b{font-size:15px}
+.todo{max-width:760px;border:1.5px dashed var(--kraft);border-radius:12px;padding:16px 18px}
+.todo h3{font-size:17px;margin-bottom:8px}
+.todo label{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer}
+.todo input{width:20px;height:20px;margin-top:3px;accent-color:var(--go)}
+@media (max-width:760px){.rules{grid-template-columns:minmax(0,1fr)}.who div{grid-template-columns:minmax(0,1fr);gap:2px}}
+</style>
+<section class="pane" id="p-help" aria-label="애매할 때">
+  <h2>새로 맡은 사람은 판단하지 말고 기록만 해요</h2>
+  <p class="lead">판단은 경험 있는 사람이 메모를 보고 해요. 예외 박스는 그날 안에 처리 담당에게 알려요. 고객 환불이 이 메모를 기다려요.</p>
+  <div class="rules">
+    <div class="rule a"><h3>기록만 하면 되는 것</h3><ul><li>착용흔적, 냄새, 오염, 불량 의심</li><li>부속품·사은품 누락</li><li>사진이 필요하면 [사진촬영OK]</li></ul></div>
+    <div class="rule b"><h3>저장하지 말고 멈추는 것</h3><ul><li>주문과 다른 상품, 우리 상품이 아닌 것</li><li>세트 중 일부, 교환 요청 건</li><li>빨간 알림(⚠)</li></ul></div>
+  </div>
+  <div class="who">
+    <div><b>멈춘 박스</b><span>따로 두고, 반품스캔을 "메모 저장만"으로 바꿔 상황만 메모. 다시 "저장+반품완료+바코드"로 돌려놓기까지가 한 번이에요.</span></div>
+    <div><b>반품·환불 판단</b><span>CS팀</span></div>
+    <div><b>처음 보는 상황</b><span>이전 담당 은희 언니</span></div>
+    <div><b>둘 다 애매하면</b><span>반품스캔 [대표님 상의 후 전달] 버튼으로 메모</span></div>
+  </div>
+  <div class="todo">
+    <h3>은희 언니께 아직 확인할 것</h3>
+    <label><input type="checkbox" id="t1"><span>교환 요청 박스는 반품 담당이 발송후반품을 하지 않는 게 맞는지 (기록상 CS팀이 교환회수확인을 함)</span></label>
+    <label><input type="checkbox" id="t2"><span>두 고객 상품이 서로 바뀐 적이 있었는지, 그때 어떻게 찾았는지 (3개월 기록에는 없음)</span></label>
+  </div>
+</section>
+
+</main>
+
+<script>
+{
+const cases=[
+ {g:'A. 박스 안 상품이 주문과 다를 때',v:'stop',t:'우리가 잘못 보냄 (오배송)',see:'반품 박스에 주문과 다른 우리 상품이 들어 있음. 다른 고객 주문 상품일 수 있어요.',do:'완료처리·입고 하지 않기. "메모 저장만"으로 "주문과 다른 상품 반입됨" 메모. 상품명·색·사이즈를 적고 CS팀에 바로 알리기.',rec:'12/09 오반입으로 잡은 "울 클래식 스커트 차콜 M"이 다른 고객(20261209-0000339)에게 잘못 나간 걸 찾아냄 → CS가 고객에게 연락'},
+ {g:'A. 박스 안 상품이 주문과 다를 때',v:'stop',t:'두 고객 상품이 서로 바뀜',see:'A고객 박스에 B고객 상품, B고객 박스에 A고객 상품. 오배송이 두 박스에서 동시에 생긴 거예요.',do:'두 박스 모두 보류. 두 주문 모두에 서로의 주문번호를 메모로 남기고 CS팀에 전달. 재고는 건드리지 않기.',rec:'최근 3개월 기록에는 없었음. 생기면 오배송과 같은 방법'},
+ {g:'A. 박스 안 상품이 주문과 다를 때',v:'stop',t:'우리 상품이 아님 (타업체 상품·오픽업)',see:'상품에 우리 택·바코드가 없음.',do:'처리하지 않기. "타업체 상품 반입됨" 메모, 우체국 집배원(기사님)에게 확인 요청.',rec:'11/24 타업체 상품 반입 → 기사님 확인 요청 (20261114-0000587) · 12/10 오픽업 건 회신 (20261114-0000686)'},
+ {g:'A. 박스 안 상품이 주문과 다를 때',v:'warn',t:'다른 판매처 주문으로 나옴',see:'셀메이트 판매처가 비플로우·에이블리·지그재그 등.',do:'판매처 반품 접수 상태를 CS팀과 확인한 뒤 처리.',rec:'10/27 "비플로우건으로 확인되는데 반품처리 확인요청함"'},
+ {g:'B. 일부만 들어왔을 때',v:'go',t:'여러 개 중 일부만 반입',see:'셀메이트 상품줄보다 박스 안 상품이 적음.',do:'들어온 상품 줄만 체크, 들어온 수량만 입력. 메모에 "OO 반입안됨" 추가.',rec:'12/02 "총 3개 반입됨 / 울 헤링본 차콜은 반입안됨" (20261118-0000159)'},
+ {g:'B. 일부만 들어왔을 때',v:'stop',t:'세트 중 일부만 반입',see:'세트(자켓+슬랙스 등)인데 한쪽만 들어옴.',do:'처리하지 않고 CS팀 확인. 세트는 한 줄에 옵션 2개라 프로그램이 둘 다 입고해요.',rec:'12/10 "세트 구매 후 스커트만 반입됨"'},
+ {g:'B. 일부만 들어왔을 때',v:'warn',t:'사은품 안 들어옴',see:'주문에 사은품 줄(0원)이 있는데 박스에 없음.',do:'상품은 정상 처리하고 [사은품 안 들어옴] 버튼. 환불 차감은 CS팀이 금액 기준으로 판단.',rec:'12/08 "50만원 사은품 반입안됨" · 12/07 30만원 미만이 되어 집게핀 회수 안내'},
+ {g:'B. 일부만 들어왔을 때',v:'warn',t:'옷걸이·브러쉬 같은 부속품 안 들어옴',see:'원래 같이 나가는 부속품이 없음.',do:'상품은 정상 처리하고 [부속품 빠짐] 버튼. CS팀이 개당 1,000원 차감.',rec:'12/10 "옷걸이 1건 미반입 → 1,000원 차감"'},
+ {g:'C. 박스·주문이 여러 개로 얽혔을 때',v:'go',t:'한 박스에 주문 두 건 (합포 반입)',see:'박스에 원송장이 2개 붙어 있거나 상품이 두 주문에 걸쳐 있음.',do:'첫 송장으로 처리하고, 두 번째 주문은 반품스캔 미등록 송장 등록에 주문번호를 넣어 따로 처리. 두 주문 메모에 "608…+608… 합포반입".',rec:'12/10 "6080236049769+6080235960261 합포반입, 전체 반입됨" (20261127-0000211)'},
+ {g:'C. 박스·주문이 여러 개로 얽혔을 때',v:'go',t:'나눠서 보낸 주문의 반품 (부분출고)',see:'한 주문이 송장 2개로 나갔음. 일부는 아직 안 나갔을 수도 있음.',do:'이미 나간 상품만 반품입고가 돼요(프로그램이 발송된 줄만 처리). 안 나간 상품은 반품이 아니라 CS팀 취소.',rec:'12/01 "코트 제외 나머지 선출고" 같은 주문들'},
+ {g:'C. 박스·주문이 여러 개로 얽혔을 때',v:'stop',t:'교환 요청 건',see:'CS메모에 "교환" 요청이 있음.',do:'반품스캔이 셀메이트 메모에서 "교환·보류"를 보면 자동으로 멈춰요. 교환이면 발송후반품 하지 않고 "메모 저장만"으로 기록, CS팀이 교환회수확인·재출고. CS팀이 반품이 맞다고 하면 [저장]을 한 번 더 눌러 진행.',rec:'12/02 "오배송 교환재출고 — 교환회수확인" (CS팀 처리)'},
+ {g:'C. 박스·주문이 여러 개로 얽혔을 때',v:'go',t:'"주문나누기로 취소된 원주문" 기록이 보임',see:'일부 반품을 완료처리하면 셀메이트가 주문을 나누며 남기는 자동 기록.',do:'정상이에요. 아무것도 하지 않아요.',rec:'12/09, 12/02 등 반품 담당 계정에 자동으로 남음'}
+];
+const terms=[
+ ['판매처','주문이 들어온 쇼핑몰. 카페24, 네이버페이, W컨셉, 에이블리, 지그재그 등','판매처마다 주문번호 모양이 달라요. 카페24 20261202-0000405, W컨셉 Z15502467'],
+ ['원송장','우리가 고객에게 보낼 때 붙인 송장 (608로 시작)','반품 박스가 어떤 주문인지 찾는 열쇠. 반품스캔이 이걸로 셀메이트를 검색해요'],
+ ['반품송장','고객이 돌려보낼 때 붙은 우체국 송장 (7 또는 6으로 시작)','7 = 착불(우리가 택배비 냄), 6 = 선불(고객이 냄). 6은 드물어서 꼭 표시'],
+ ['진행상황','주문이 어디까지 왔는지. 매칭작업 → 송장입력 → 상품발송 → 반품완료','반품 처리가 끝나면 맨 끝이 반품완료로 바뀌어야 해요'],
+ ['매칭','주문 상품을 창고의 실제 재고 옵션(바코드)에 연결한 것','매칭이 안 된 상품은 반품입고가 안 돼요. 세트는 옵션 2개에 매칭'],
+ ['합포 (합배송)','주문 여러 건을 한 박스·한 송장으로 보낸 것','반품도 한 박스에 여러 주문이 섞여 와요. 주문별로 나눠 체크'],
+ ['부분출고','한 주문의 상품 중 일부만 먼저 보낸 것','송장이 2개라 반품 박스가 어느 송장 것인지 헷갈리기 쉬워요'],
+ ['나누기','수량 2개 이상인 주문줄을 쪼개는 기능','2개 주문에 1개만 반품되면 셀메이트가 완료처리 때 알아서 나눠요'],
+ ['발송후반품','고객이 받은 뒤 돌려보낸 반품. 팝업의 완료처리를 누르면 반품완료','우리 반품 업무의 기본 버튼'],
+ ['반품회수확인','박스가 실제로 회사에 들어왔다는 기록','완료처리를 하면 "OO님이 반품회수확인함" 기록이 자동으로 남아요'],
+ ['반품입고','돌아온 상품을 재고 수량에 다시 더하는 것','완료처리 뒤 뜨는 입고처리 창 → 입고하기까지 해야 재고가 올라가요'],
+ ['바코드 스티커','상품에 붙이는 재고 바코드','바코드가 있어야 다시 출고할 때 찍혀요'],
+ ['CS메모','주문마다 남기는 처리 기록. 날짜·택배비·작업자·상품 상태','CS팀과 결제 담당이 이 메모만 보고 환불·차감을 판단해요'],
+ ['CS 미처리·완료','메모의 처리 상태','반품 까는 사람은 미처리로 남기고, 처리 담당이 확인 후 완료로 바꿔요']
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const vLabel={go:'✔ 프로그램으로 처리',warn:'▲ 처리 + 메모 버튼',stop:'■ 저장 금지 · 보류'};
+document.querySelector('#termTable tbody').innerHTML=terms.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('');
+let filter='all';
+const list=document.getElementById('caseList'),q=document.getElementById('q'),empty=document.getElementById('empty');
+function renderCases(){
+  const k=q.value.trim();
+  const shown=cases.map((c,i)=>({c,i})).filter(({c})=>(filter==='all'||c.v==='stop')&&(!k||(c.t+c.see+c.do+c.rec+c.g).includes(k)));
+  let html='',last='';
+  shown.forEach(({c,i})=>{
+    if(c.g!==last){if(last)html+='</div>';html+='<p class="group">'+esc(c.g)+'</p><div class="cards">';last=c.g}
+    html+='<article class="card '+c.v+'"><span class="chip '+c.v+'">'+vLabel[c.v]+'</span><h3>'+(i+1)+'. '+esc(c.t)+'</h3><dl><dt>이렇게 알아봐요</dt><dd>'+esc(c.see)+'</dd><dt>이렇게 처리해요</dt><dd>'+esc(c.do)+'</dd></dl><p class="rec">실제 기록 · '+esc(c.rec)+'</p></article>';
+  });
+  if(last)html+='</div>';
+  list.innerHTML=html;empty.style.display=shown.length?'none':'block';
+}
+q.addEventListener('input',renderCases);
+document.querySelectorAll('.tools button').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.f;document.querySelectorAll('.tools button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderCases()}));
+renderCases();
+const tabs=['flow','steps','cases','terms','help'];
+function show(){
+  const h=(location.hash||'').slice(1);const t=tabs.includes(h)?h:'flow';
+  tabs.forEach(x=>{document.getElementById('p-'+x).classList.toggle('on',x===t);const a=document.querySelector('.tabs a[data-t="'+x+'"]');a.setAttribute('aria-selected',String(x===t))});
+}
+window.addEventListener('hashchange',()=>{show();window.scrollTo(0,0)});
+show();
+['t1','t2'].forEach(id=>{const el=document.getElementById(id);try{el.checked=localStorage.getItem('rg-'+id)==='1'}catch(e){}el.addEventListener('change',()=>{try{localStorage.setItem('rg-'+id,el.checked?'1':'0')}catch(e){}})});
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document.body,{childList:true,subtree:true});
+for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}
+}
+</script>
+</body>
+</html>
