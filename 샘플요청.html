@@ -284,21 +284,43 @@ var VENDORS = BUILTIN_VENDORS.slice();
 var products = [];
 var textParsed = false;
 
+var vendorsReady = null;
+function mergeVendors(list) {
+  var names = VENDORS.map(function(v) { return v['업체명']; });
+  list.forEach(function(v) {
+    if (v && v['업체명'] && !names.includes(v['업체명'])) { VENDORS.push(v); names.push(v['업체명']); }
+  });
+}
+async function fetchVendorsOnce() {
+  var ctrl = new AbortController();
+  var t = setTimeout(function() { ctrl.abort(); }, 20000);
+  try {
+    var res = await fetch(GAS_VENDOR_URL + '?action=getVendors', { signal: ctrl.signal });
+    var data = await res.json();
+    if (data.result === 'ok' && data.vendors && data.vendors.length > 0) return data.vendors;
+    throw new Error('empty');
+  } finally { clearTimeout(t); }
+}
 async function loadVendorDB() {
   var statusEl = document.getElementById('dbStatus');
+  var list = null;
+  for (var k = 0; k < 3 && !list; k++) {
+    try { list = await fetchVendorsOnce(); } catch(e) { await new Promise(function(r) { setTimeout(r, 800); }); }
+  }
+  if (list) {
+    try { localStorage.setItem('jsoo_vendors', JSON.stringify(list)); } catch(e) {}
+    mergeVendors(list);
+    statusEl.className = 'db-status ok';
+    statusEl.textContent = '✓ 거래처 ' + VENDORS.length + '개';
+    return true;
+  }
   try {
-    var res = await fetch(GAS_VENDOR_URL + '?action=getVendors');
-    var data = await res.json();
-    if (data.result === 'ok' && data.vendors && data.vendors.length > 0) {
-      var sheetVendors = data.vendors;
-      var names = BUILTIN_VENDORS.map(function(v) { return v['업체명']; });
-      sheetVendors.forEach(function(v) {
-        if (!names.includes(v['업체명'])) { VENDORS.push(v); names.push(v['업체명']); }
-      });
-    }
+    var cached = JSON.parse(localStorage.getItem('jsoo_vendors') || '[]');
+    if (cached.length) { mergeVendors(cached); statusEl.className = 'db-status ok'; statusEl.textContent = '⚠ 시트 연결 실패 - 저장된 거래처 ' + VENDORS.length + '개 사용'; return false; }
   } catch(e) {}
-  statusEl.className = 'db-status ok';
-  statusEl.textContent = '✓ 거래처 ' + VENDORS.length + '개';
+  statusEl.className = 'db-status loading';
+  statusEl.textContent = '⚠ 거래처 불러오기 실패 (기본 ' + VENDORS.length + '개만) - 새로고침 해주세요';
+  return false;
 }
 
 function normalizeBrand(raw) {
@@ -314,20 +336,23 @@ function normalizeBrand(raw) {
 }
 
 function findVendor(raw) {
-  // 1차: 정규화 후 매칭
-  var name = normalizeBrand(raw);
-  var lower = name.toLowerCase();
-  var found = VENDORS.find(function(v) {
-    var vn = v['업체명'].toLowerCase();
-    return vn === lower || vn.includes(lower) || lower.includes(vn);
-  });
-  if (found) return found;
-  // 2차: 괄호/영문 제거 전 원본으로 매칭 시도
-  var rawLower = raw.trim().toLowerCase();
-  return VENDORS.find(function(v) {
-    var vn = v['업체명'].toLowerCase();
-    return vn === rawLower || rawLower.includes(vn);
-  }) || null;
+  var cands = [normalizeBrand(raw), raw];
+  for (var c = 0; c < cands.length; c++) {
+    var lower = cands[c].replace(/주식회사|\(주\)|㈜/g, '').replace(/\s+/g, '').toLowerCase();
+    if (!lower) continue;
+    var exact = VENDORS.find(function(v) { return v['업체명'].replace(/\s+/g, '').toLowerCase() === lower; });
+    if (exact) return exact;
+    var best = null;
+    VENDORS.forEach(function(v) {
+      var vn = v['업체명'].replace(/\s+/g, '').toLowerCase();
+      if (vn.length < 2) return;
+      if (lower.includes(vn) || (lower.length >= 2 && vn.includes(lower))) {
+        if (!best || vn.length > best['업체명'].replace(/\s+/g, '').length) best = v;
+      }
+    });
+    if (best) return best;
+  }
+  return null;
 }
 
 function isVendorLine(line) {
@@ -337,7 +362,8 @@ function isVendorLine(line) {
 function isPriceLine(line) { return line.startsWith('₩') || /^[\d,]+원?$/.test(line); }
 function isQtyLine(line) { return /^\d+$/.test(line); }
 
-function parseText() {
+async function parseText() {
+  if (vendorsReady) await vendorsReady;
   var text = document.getElementById('textInput').value.trim();
   if (!text) return;
   var lines = text.split('\n').map(function(l) { return l.trim(); }).filter(function(l) { return l; });
@@ -547,7 +573,7 @@ function showToast(msg) {
 }
 
 window.addEventListener('load', function() {
-  loadVendorDB();
+  vendorsReady = loadVendorDB();
   document.getElementById('textInput').addEventListener('paste', function(e) {
     setTimeout(function() {
       if (document.getElementById('textInput').value.trim()) parseText();
