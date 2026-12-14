@@ -295,7 +295,7 @@ body { font-family:'Noto Sans KR',sans-serif; background:var(--bg); min-height:1
     </div>
 
     <!-- 이번 달 근태 메모 현황 -->
-    <div class="monthly-card">
+    <div class="monthly-card" id="monthlyCard" style="display:none;">
       <div class="monthly-header">
         <div>
           <div class="monthly-title">📅 직원별 근태 메모 현황</div>
@@ -614,7 +614,12 @@ function changeMonth(delta) {
   loadMonthly();
 }
 
+// 📅 직원별 근태 메모 현황 표시 여부 (다시 보이게 하려면 true)
+const SHOW_MONTHLY = false;
+
 async function loadMonthly() {
+  if (!SHOW_MONTHLY) return;
+  document.getElementById('monthlyCard').style.display = '';
   if (!currentMonth) currentMonth = getYM(0);
   const [y, m] = currentMonth.split('-');
   document.getElementById('monthLabel').textContent = `${y}년 ${m}월`;
