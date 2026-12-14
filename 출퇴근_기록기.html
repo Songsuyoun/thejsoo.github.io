@@ -549,7 +549,7 @@ async function loadStatus() {
     const today = timeRes.date;
     const [recordRes, memoRes] = await Promise.all([
       gasGet({ action:'getRecords', from:today, to:today, name:'' }),
-      gasGet({ action:'getMemos', date:today })
+      SHOW_STATUS_MEMO ? gasGet({ action:'getMemos', date:today }) : Promise.resolve({ data: [] })
     ]);
     renderStatus(recordRes.data || [], memoRes.data || []);
   } catch(e) {
@@ -616,6 +616,8 @@ function changeMonth(delta) {
 
 // 📅 직원별 근태 메모 현황 표시 여부 (다시 보이게 하려면 true)
 const SHOW_MONTHLY = false;
+// 오늘 출퇴근 현황에 조기출근/늦은출근/OFF 아이콘 표시 여부 (다시 보이게 하려면 true)
+const SHOW_STATUS_MEMO = false;
 
 async function loadMonthly() {
   if (!SHOW_MONTHLY) return;
