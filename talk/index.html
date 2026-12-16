@@ -134,6 +134,44 @@
   .chk input{width:18px;height:18px;accent-color:#231F20}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#231F20;color:#fff;border-radius:20px;padding:10px 18px;font-size:13px;z-index:50}
   @media (max-width:1180px){.side{display:none}}
+  .backbtn{display:none}
+  @media (max-width:820px){
+    .top{padding:8px 12px;gap:10px;min-height:52px}
+    .top .title{font-size:15px}
+    .top .nav button{margin-right:8px}
+    #notiBtn,.top .me{display:none}
+    .settings{right:12px;top:50px;width:calc(100vw - 24px)}
+    .main{position:relative}
+    .list{width:100%;border-right:0}
+    .conv{display:none}
+    #app.show-conv .list{display:none}
+    #app.show-conv .conv{display:flex}
+    .backbtn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;background:none;margin-left:-8px;flex-shrink:0}
+    .chead{padding:8px 12px;gap:6px;flex-wrap:nowrap}
+    .chead .who{min-width:0;flex:1}
+    .chead .who b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .chead .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .chead .sp{display:none}
+    .chead .btn{min-height:36px;padding:0 10px;font-size:12px;white-space:nowrap}
+    #handoverBtn .long{display:none}
+    .msgs{padding:14px 12px}
+    .m{max-width:85%}
+    .composer{padding:8px 10px 10px}
+    .favs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .favs button,.favs span{flex-shrink:0;white-space:nowrap}
+    .row textarea{min-height:48px;font-size:16px}
+    .row .send{min-width:60px}
+    .pop{left:10px;max-width:calc(100% - 20px);width:auto;right:10px}
+    #macroView{flex-direction:column;overflow-y:auto}
+    .mcats{width:100%;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid #E2DFDB;padding:8px 10px;flex-shrink:0}
+    .mcats>div{display:none}
+    .mcats button{flex-shrink:0;white-space:nowrap;gap:6px}
+    .mlist{padding:14px 12px;overflow:visible}
+    .mtop input{width:100%;order:3}
+    .medit{width:100%;border-left:0;border-top:1px solid #E2DFDB;overflow:visible}
+    table th:nth-child(3),table td:nth-child(3){display:none}
+    table th:first-child{width:130px!important}
+  }
 </style>
 </head>
 <body>
@@ -186,9 +224,10 @@
       <div class="noconv" id="noconv">왼쪽에서 상담을 골라 주세요</div>
       <div id="convBody" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
         <div class="chead">
+          <button class="backbtn" id="backBtn" aria-label="목록으로"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
           <div class="who"><b id="cName"></b><span id="cInfo"></span></div>
           <div class="sp"></div>
-          <button class="btn" id="handoverBtn">CS 인수인계 복사</button>
+          <button class="btn" id="handoverBtn"><span class="long">CS </span>인수인계<span class="long"> 복사</span></button>
           <button class="btn dark" id="closeBtn">상담 종료</button>
         </div>
         <div class="msgs" id="msgs"></div>
@@ -352,12 +391,13 @@
     var c = S.conversation(id);
     if (!c) return;
     state.sel = id;
+    $('app').classList.add('show-conv');
     if (c.status !== state.tab) { state.tab = c.status; document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-st') === c.status); }); }
     S.markRead(id);
     state.pendingMacro = null;
     $('reply').value = '';
     renderAll();
-    $('reply').focus();
+    if (window.innerWidth > 820) $('reply').focus();
   }
 
   /* ── 대화 ── */
@@ -391,6 +431,7 @@
     renderFavs();
     renderSide(c);
   }
+  $('backBtn').onclick = function () { $('app').classList.remove('show-conv'); };
   $('closeBtn').onclick = function () { if (state.sel && confirm('이 상담을 종료할까요?')) { S.close(state.sel); toast('상담을 종료했어요'); } };
   $('reopenBtn').onclick = function () { if (state.sel) { S.reopen(state.sel); state.tab = 'open'; select(state.sel); } };
   $('handoverBtn').onclick = function () {
@@ -512,7 +553,7 @@
     $('mrows').innerHTML = rows.map(function (m) {
       return '<tr data-mr="' + m.id + '"' + (state.mSel === m.id ? ' class="on"' : '') + '><td><b>/' + U.esc(m.key) + '</b>' + (m.fav ? ' <span class="tag">즐겨찾기</span>' : '') + '</td><td class="txt">' + U.esc(m.text) + '</td><td>' + U.esc(m.cat || '') + '</td><td>' + (m.uses || 0) + '회</td></tr>';
     }).join('') || '<tr><td colspan="4" class="empty">매크로가 없어요</td></tr>';
-    $('mrows').querySelectorAll('[data-mr]').forEach(function (r) { r.onclick = function () { state.mSel = r.getAttribute('data-mr'); fillEditor(); renderMacros(); }; });
+    $('mrows').querySelectorAll('[data-mr]').forEach(function (r) { r.onclick = function () { state.mSel = r.getAttribute('data-mr'); fillEditor(); renderMacros(); if (window.innerWidth <= 820) document.querySelector('.medit').scrollIntoView({ behavior: 'smooth' }); }; });
   }
   function fillEditor() {
     var m = S.macros().filter(function (x) { return x.id === state.mSel; })[0] || { key: '', cat: state.mCat === '전체' ? '' : state.mCat, text: '', tag: '', closeAfter: false, fav: false };
@@ -522,7 +563,7 @@
     $('meDel').classList.toggle('hidden', !state.mSel);
   }
   $('mq').oninput = function () { state.mq = $('mq').value.trim(); renderMacros(); };
-  $('mNew').onclick = function () { state.mSel = null; fillEditor(); renderMacros(); $('meKey').focus(); };
+  $('mNew').onclick = function () { state.mSel = null; fillEditor(); renderMacros(); if (window.innerWidth <= 820) document.querySelector('.medit').scrollIntoView({ behavior: 'smooth' }); $('meKey').focus(); };
   document.querySelectorAll('[data-var]').forEach(function (b) {
     b.onclick = function () { var t = $('meText'), v = b.getAttribute('data-var'), p = t.selectionStart || t.value.length; t.value = t.value.slice(0, p) + v + t.value.slice(p); t.focus(); t.selectionStart = t.selectionEnd = p + v.length; };
   });
