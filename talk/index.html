@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the J.Soo 톡 · 상담 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:'Noto Sans KR',sans-serif;color:#231F20;background:#F4F3F1;-webkit-font-smoothing:antialiased}
+  button,input,textarea,select{font-family:inherit;color:inherit}
+  button{cursor:pointer}
+  .hidden{display:none!important}
+  .serif{font-family:'Cormorant Garamond',serif}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  /* 로그인 */
+  #login{height:100%;display:flex;align-items:center;justify-content:center;background:#F6F4EF}
+  .lcard{width:400px;max-width:92vw;background:#fff;border-radius:20px;padding:40px;display:flex;flex-direction:column;align-items:center;gap:14px;box-shadow:0 10px 30px rgba(35,31,32,.08)}
+  .lcard .serif{font-size:44px;line-height:1}
+  .lcard p{margin:0;font-size:13px;color:#5A5651;text-align:center;line-height:1.6}
+  .lcard select,.lcard input{width:100%;height:48px;border:1px solid #E2DFDB;border-radius:10px;padding:0 12px;font-size:15px;background:#FAF9F7}
+  .btn{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #E2DFDB;background:#fff;font-size:13px}
+  .btn:hover{border-color:#231F20}
+  .btn.dark{background:#231F20;color:#fff;border-color:#231F20}
+  .btn.wide{width:100%;min-height:50px;border-radius:25px;font-size:15px;font-weight:500}
+
+  /* 앱 */
+  #app{height:100%;display:flex;flex-direction:column}
+  .top{background:#231F20;color:#fff;padding:0 20px;min-height:58px;display:flex;align-items:center;gap:18px;flex-shrink:0;flex-wrap:wrap}
+  .top .title{font-size:17px;font-weight:700}
+  .top .nav button{border:0;background:none;color:#D6D3CF;font-size:13px;padding:8px 2px;margin-right:12px;border-bottom:2px solid transparent}
+  .top .nav button.on{color:#fff;font-weight:700;border-bottom-color:#fff}
+  .top .sp{flex:1}
+  .top .mini{border:1px solid #5A5651;background:none;color:#D6D3CF;border-radius:14px;font-size:12px;padding:5px 11px}
+  .top .mini.on{background:#fff;color:#231F20;border-color:#fff}
+  .top .me{font-size:12px;color:#D6D3CF}
+  .settings{position:absolute;right:20px;top:56px;background:#fff;color:#231F20;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);padding:14px;width:300px;z-index:20;font-size:13px;display:flex;flex-direction:column;gap:10px}
+  .settings label{display:flex;gap:8px;align-items:flex-start;line-height:1.5}
+  .settings input[type=checkbox]{width:18px;height:18px;accent-color:#231F20;margin-top:2px}
+
+  .main{flex:1;display:flex;min-height:0}
+  /* 목록 */
+  .list{width:310px;flex-shrink:0;background:#fff;border-right:1px solid #E2DFDB;display:flex;flex-direction:column;min-height:0}
+  .stabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #E2DFDB}
+  .stabs button{min-height:48px;border:0;border-bottom:2px solid transparent;background:#fff;font-size:13px;color:#5A5651}
+  .stabs button.on{border-bottom-color:#231F20;color:#231F20;font-weight:700}
+  .filters{padding:12px 14px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid #ECEAE7}
+  .filters input{height:40px;border:1px solid #E2DFDB;border-radius:8px;padding:0 12px;font-size:14px;background:#F8F7F5}
+  .cats{display:flex;gap:6px;flex-wrap:wrap}
+  .cats button{min-height:30px;padding:0 11px;border-radius:15px;border:1px solid #E2DFDB;background:#fff;font-size:12px}
+  .cats button.on{background:#231F20;color:#fff;border-color:#231F20}
+  .items{flex:1;overflow-y:auto}
+  .item{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #F0EEEB;background:#fff;padding:13px 14px}
+  .item.on{background:#F4F3F1}
+  .item .r1{display:flex;align-items:center;gap:7px}
+  .item b{font-size:14px}
+  .tag{white-space:nowrap;font-size:11px;padding:1px 8px;border-radius:10px;background:#ECEAE7;color:#3D3935}
+  .item .tm{margin-left:auto;font-size:11px;color:#6B6762}
+  .item .last{font-size:13px;color:#5A5651;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+  .unread{min-width:18px;height:18px;border-radius:9px;background:#231F20;color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+  .empty{padding:40px 20px;text-align:center;color:#8A857F;font-size:13px;line-height:1.7}
+
+  /* 대화 */
+  .conv{flex:1;min-width:0;display:flex;flex-direction:column}
+  .chead{padding:12px 22px;background:#fff;border-bottom:1px solid #E2DFDB;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .chead .who b{font-size:16px;display:block}
+  .chead .who span{font-size:12px;color:#5A5651}
+  .chead .sp{flex:1}
+  .msgs{flex:1;overflow-y:auto;padding:22px;display:flex;flex-direction:column;gap:10px}
+  .m{max-width:min(520px,75%);padding:11px 14px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .m.cust{background:#fff;border-radius:4px 14px 14px 14px;align-self:flex-start}
+  .m.staff{background:#231F20;color:#fff;border-radius:14px 4px 14px 14px;align-self:flex-end}
+  .m.bot{background:#EAE6DE;border-radius:14px;align-self:flex-end;font-size:13px;color:#3D3935}
+  .meta{font-size:11px;color:#6B6762;margin-bottom:-6px}
+  .meta.r{align-self:flex-end}
+  .sys{align-self:center;font-size:12px;color:#3D3935;background:#ECE8E0;border-radius:14px;padding:6px 14px;display:flex;align-items:center;gap:6px}
+  .ocard{margin-top:6px;border-top:1px solid #ECEAE7;padding-top:6px;font-size:12px;color:#5A5651}
+  .composer{position:relative;background:#fff;border-top:1px solid #E2DFDB;padding:10px 22px 14px;display:flex;flex-direction:column;gap:8px}
+  .favs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .favs span{font-size:12px;color:#6B6762}
+  .favs button{min-height:30px;padding:0 11px;border-radius:15px;border:1px solid #E2DFDB;background:#F8F7F5;font-size:12px}
+  .row{display:flex;gap:8px}
+  .row textarea{flex:1;min-height:64px;max-height:180px;border:1px solid #E2DFDB;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;resize:none;background:#F8F7F5}
+  .row .send{min-width:76px;border-radius:10px;border:0;background:#231F20;color:#fff;font-size:14px;font-weight:500}
+  .pending{font-size:12px;color:#5A5651}
+  .closedbar{display:flex;align-items:center;gap:10px;justify-content:center;padding:14px;font-size:13px;color:#5A5651;background:#fff;border-top:1px solid #E2DFDB}
+  .pop{position:absolute;left:22px;bottom:100%;margin-bottom:8px;width:480px;max-width:calc(100% - 44px);max-height:340px;overflow-y:auto;background:#fff;border:1px solid #E2DFDB;border-radius:12px;box-shadow:0 12px 30px rgba(35,31,32,.16);z-index:5}
+  .pop .ph{display:flex;justify-content:space-between;padding:9px 14px;font-size:12px;color:#5A5651;border-bottom:1px solid #F0EEEB;position:sticky;top:0;background:#fff}
+  .pop .pi{display:block;width:100%;text-align:left;border:0;border-top:1px solid #F0EEEB;background:#fff;padding:10px 14px}
+  .pop .pi.on{background:#F4F3F1}
+  .pop .pi b{font-size:13px}
+  .pop .pi .hint{font-size:11px;color:#6B6762;margin-left:6px}
+  .pop .pi div{font-size:12px;color:#5A5651;line-height:1.5;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .noconv{flex:1;display:flex;align-items:center;justify-content:center;color:#8A857F;font-size:14px}
+
+  /* 오른쪽 도우미 */
+  .side{width:360px;flex-shrink:0;background:#fff;border-left:1px solid #E2DFDB;padding:18px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+  .side h3{margin:0;font-size:14px}
+  .box{border:1px solid #E2DFDB;border-radius:12px;padding:14px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+  .box .k{color:#6B6762}
+  .side ol{margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:#3D3935}
+  .rec{display:block;width:100%;text-align:left;border:1px dashed #B8B3AD;border-radius:10px;padding:10px 12px;background:#fff;font-size:12px;line-height:1.55;color:#3D3935}
+  .rec b{display:block;font-size:12px;color:#231F20;margin-bottom:2px}
+  .rec:hover{border-color:#231F20}
+  .soon{font-size:12px;color:#6B6762;background:#F6F4EF;border-radius:10px;padding:10px 12px;line-height:1.6}
+
+  /* 매크로 관리 */
+  #macroView{flex:1;display:flex;min-height:0}
+  .mcats{width:230px;flex-shrink:0;background:#fff;border-right:1px solid #E2DFDB;padding:14px;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+  .mcats button{display:flex;justify-content:space-between;align-items:center;min-height:40px;padding:0 10px;border-radius:8px;border:0;background:#fff;font-size:14px;text-align:left}
+  .mcats button.on{background:#F4F3F1;font-weight:700}
+  .mcats button span{font-size:12px;color:#5A5651}
+  .mlist{flex:1;min-width:0;padding:20px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+  .mtop{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .mtop h2{margin:0;font-size:18px;flex:1}
+  .mtop input{height:40px;width:220px;border:1px solid #E2DFDB;border-radius:8px;padding:0 12px;font-size:14px}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #E2DFDB;border-radius:12px;overflow:hidden;font-size:13px}
+  th{font-weight:400;color:#5A5651;font-size:12px;text-align:left;padding:10px 14px;background:#FAF9F7;border-bottom:1px solid #ECEAE7}
+  td{padding:11px 14px;border-bottom:1px solid #F0EEEB;vertical-align:top}
+  tr.on td{background:#F7F6F3}
+  tbody tr{cursor:pointer}
+  td.txt{color:#3D3935;max-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .medit{width:400px;flex-shrink:0;background:#fff;border-left:1px solid #E2DFDB;padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+  .medit h3{margin:0;font-size:15px}
+  .f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#5A5651}
+  .f input,.f textarea{border:1px solid #E2DFDB;border-radius:8px;padding:9px 12px;font-size:14px;color:#231F20;line-height:1.55}
+  .f textarea{min-height:150px;resize:vertical}
+  .vars{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:#5A5651}
+  .vars button{min-height:30px;padding:0 10px;border-radius:15px;border:1px solid #E2DFDB;background:#F8F7F5;font-size:12px}
+  .chk{display:flex;gap:8px;align-items:center;font-size:13px}
+  .chk input{width:18px;height:18px;accent-color:#231F20}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#231F20;color:#fff;border-radius:20px;padding:10px 18px;font-size:13px;z-index:50}
+  @media (max-width:1180px){.side{display:none}}
+</style>
+</head>
+<body>
+
+<!-- 로그인 (1단계: 이름 선택 / 2단계: 회사 구글 계정) -->
+<div id="login" class="hidden">
+  <form class="lcard" id="loginForm">
+    <div class="serif">the J.Soo</div>
+    <b style="font-size:15px">톡 상담 관리 · 직원 전용</b>
+    <p>테스트 버전이에요. 이름을 고르면 들어가요.<br>실제 운영 때는 회사 구글 계정으로 로그인해요.</p>
+    <label class="sr" for="staffName">상담 직원 이름</label>
+    <input id="staffName" list="staffList" placeholder="이름 (예: 수나)" required>
+    <datalist id="staffList"><option value="수나"><option value="아영"><option value="대표"></datalist>
+    <button class="btn dark wide">들어가기</button>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header class="top" style="position:relative">
+    <div class="title">the J.Soo 톡</div>
+    <div class="nav"><button id="navChat" class="on">상담</button><button id="navMacro">매크로 관리</button></div>
+    <div class="sp"></div>
+    <button class="mini" id="notiBtn">PC 알림 켜기</button>
+    <button class="mini" id="setBtn">테스트 설정</button>
+    <span class="me" id="staffLabel"></span>
+    <div class="settings hidden" id="settings">
+      <b>테스트 설정</b>
+      <label><input type="checkbox" id="testClose"><span>자동 종료를 <b>1분</b>으로 줄여서 테스트<br><span style="color:#6B6762;font-size:12px">끄면 운영시간 기준 4시간</span></span></label>
+      <button class="btn" id="resetBtn">테스트 대화·매크로 모두 지우기</button>
+      <button class="btn" id="logoutBtn">로그아웃</button>
+    </div>
+  </header>
+
+  <div class="main" id="chatView">
+    <aside class="list">
+      <div class="stabs" role="tablist">
+        <button data-st="waiting" role="tab">대기 <b id="cWaiting">0</b></button>
+        <button data-st="open" role="tab" class="on">상담 중 <b id="cOpen">0</b></button>
+        <button data-st="closed" role="tab">종료 <b id="cClosed">0</b></button>
+      </div>
+      <div class="filters">
+        <label class="sr" for="q">이름·전화번호·주문번호 검색</label>
+        <input id="q" placeholder="이름·전화번호·주문번호로 찾기">
+        <div class="cats" id="cats"></div>
+      </div>
+      <div class="items" id="items"></div>
+    </aside>
+
+    <section class="conv" id="conv">
+      <div class="noconv" id="noconv">왼쪽에서 상담을 골라 주세요</div>
+      <div id="convBody" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
+        <div class="chead">
+          <div class="who"><b id="cName"></b><span id="cInfo"></span></div>
+          <div class="sp"></div>
+          <button class="btn" id="handoverBtn">CS 인수인계 복사</button>
+          <button class="btn dark" id="closeBtn">상담 종료</button>
+        </div>
+        <div class="msgs" id="msgs"></div>
+        <div class="composer" id="composer">
+          <div class="pop hidden" id="pop"></div>
+          <div class="favs" id="favs"></div>
+          <div class="row">
+            <label class="sr" for="reply">답변 입력</label>
+            <textarea id="reply" placeholder="답변을 입력하세요 · / 로 매크로 · Enter 전송, Shift+Enter 줄바꿈"></textarea>
+            <button class="send" id="sendBtn">전송</button>
+          </div>
+          <div class="pending hidden" id="pending"></div>
+        </div>
+        <div class="closedbar hidden" id="closedbar">종료된 상담이에요 <button class="btn" id="reopenBtn">다시 열기</button></div>
+      </div>
+    </section>
+
+    <aside class="side" id="side"></aside>
+  </div>
+
+  <div id="macroView" class="hidden">
+    <aside class="mcats" id="mcats"></aside>
+    <section class="mlist">
+      <div class="mtop">
+        <h2 id="mTitle">전체</h2>
+        <label class="sr" for="mq">매크로 검색</label>
+        <input id="mq" placeholder="매크로 검색">
+        <button class="btn dark" id="mNew">+ 새 매크로</button>
+      </div>
+      <table>
+        <thead><tr><th style="width:220px">단축어</th><th>내용</th><th style="width:100px">분류</th><th style="width:80px">사용</th></tr></thead>
+        <tbody id="mrows"></tbody>
+      </table>
+    </section>
+    <aside class="medit">
+      <h3 id="meTitle">새 매크로</h3>
+      <label class="f">단축어 (/ 뒤에 칠 말)<input id="meKey" placeholder="예) 교환-재고있음"></label>
+      <label class="f">분류<input id="meCat" list="catList" placeholder="예) 교환·반품"><datalist id="catList"></datalist></label>
+      <label class="f">내용<textarea id="meText"></textarea></label>
+      <div class="vars">자동 채우기
+        <button type="button" data-var="{고객명}">{고객명}</button><button type="button" data-var="{주문번호}">{주문번호}</button>
+        <button type="button" data-var="{상품명}">{상품명}</button><button type="button" data-var="{옵션}">{옵션}</button>
+      </div>
+      <div class="soon">사진 붙이기는 2단계(Firebase 연결)에서 열려요.</div>
+      <label class="f">보낸 뒤 달 태그 (선택)<input id="meTag" placeholder="예) 교환"></label>
+      <label class="chk"><input type="checkbox" id="meClose">보내고 상담 종료</label>
+      <label class="chk"><input type="checkbox" id="meFav">즐겨찾기 (답변창 아래 버튼)</label>
+      <div style="display:flex;gap:8px">
+        <button class="btn dark" style="flex:1;min-height:44px" id="meSave">저장 (모든 직원에 반영)</button>
+        <button class="btn" style="min-height:44px" id="meDel">삭제</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CFG = window.JSOO_TALK_CONFIG, S = window.TalkStore, H = window.TalkHours, U = window.TalkUtil;
+  var $ = function (id) { return document.getElementById(id); };
+  var STAFF_KEY = 'jsoo_talk_staff';
+  var staff = localStorage.getItem(STAFF_KEY);
+  var state = { tab: 'open', cat: 'all', q: '', sel: null, pop: [], popIdx: 0, pendingMacro: null, mCat: '전체', mSel: null, mq: '' };
+
+  function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2200); }
+
+  /* ── 로그인 ── */
+  function boot() {
+    if (!staff) { $('login').classList.remove('hidden'); $('app').classList.add('hidden'); $('staffName').focus(); return; }
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+    $("staffLabel").textContent = staff + ' · 상담 중';
+    renderAll();
+  }
+  $('loginForm').onsubmit = function (e) { e.preventDefault(); var n = $('staffName').value.trim(); if (!n) return; staff = n; localStorage.setItem(STAFF_KEY, n); boot(); };
+  $('logoutBtn').onclick = function () { localStorage.removeItem(STAFF_KEY); staff = null; $('settings').classList.add('hidden'); boot(); };
+
+  /* ── 상단 ── */
+  $('navChat').onclick = function () { $('navChat').classList.add('on'); $('navMacro').classList.remove('on'); $('chatView').classList.remove('hidden'); $('macroView').classList.add('hidden'); };
+  $('navMacro').onclick = function () { $('navMacro').classList.add('on'); $('navChat').classList.remove('on'); $('macroView').classList.remove('hidden'); $('chatView').classList.add('hidden'); renderMacros(); };
+  $('setBtn').onclick = function (e) { e.stopPropagation(); $('settings').classList.toggle('hidden'); $('testClose').checked = !!S.settings().testAutoClose; };
+  document.addEventListener('click', function (e) { if (!$('settings').contains(e.target) && e.target !== $('setBtn')) $('settings').classList.add('hidden'); });
+  $('testClose').onchange = function () { S.setSetting('testAutoClose', $('testClose').checked); toast($('testClose').checked ? '자동 종료 1분 테스트 켜짐' : '자동 종료 4시간(운영시간 기준)으로 돌아감'); };
+  $('resetBtn').onclick = function () { if (confirm('테스트 대화와 매크로를 모두 지울까요? (되돌릴 수 없어요)')) { S.resetAll(); state.sel = null; renderAll(); } };
+
+  /* PC 알림 */
+  function notiState() {
+    var on = ('Notification' in window) && Notification.permission === 'granted';
+    $('notiBtn').textContent = on ? 'PC 알림 켜짐' : 'PC 알림 켜기';
+    $('notiBtn').classList.toggle('on', on);
+  }
+  $('notiBtn').onclick = function () {
+    if (!('Notification' in window)) { toast('이 브라우저는 알림을 지원하지 않아요'); return; }
+    Notification.requestPermission().then(function () { notiState(); if (Notification.permission === 'denied') toast('크롬 주소창 왼쪽 자물쇠에서 알림을 허용해 주세요'); });
+  };
+  var lastCustCount = null;
+  function checkNew() {
+    var all = S.conversations(), total = 0, newest = null;
+    all.forEach(function (c) { c.messages.forEach(function (m) { if (m.from === 'customer') { total++; if (!newest || m.at > newest.m.at) newest = { c: c, m: m }; } }); });
+    if (lastCustCount !== null && total > lastCustCount && newest) {
+      beep();
+      if (('Notification' in window) && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
+        var n = new Notification('새 문의 · ' + newest.c.customer.name, { body: newest.m.text.slice(0, 80), tag: newest.c.id });
+        n.onclick = function () { window.focus(); select(newest.c.id); n.close(); };
+      }
+    }
+    lastCustCount = total;
+    var w = all.filter(function (c) { return c.status === 'waiting'; }).length;
+    document.title = (w ? '(' + w + ') ' : '') + 'the J.Soo 톡 · 상담 관리';
+  }
+  function beep() {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0.08, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+      o.start(); o.stop(ctx.currentTime + 0.36);
+    } catch (e) {}
+  }
+
+  /* ── 상담 목록 ── */
+  document.querySelectorAll('[data-st]').forEach(function (b) {
+    b.onclick = function () { state.tab = b.getAttribute('data-st'); document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x === b); }); renderList(); };
+  });
+  $('q').oninput = function () { state.q = $('q').value.trim(); renderList(); };
+  function renderCats() {
+    var list = [{ id: 'all', label: '전체' }].concat(CFG.categories);
+    $('cats').innerHTML = list.map(function (c) { return '<button data-cat="' + c.id + '"' + (state.cat === c.id ? ' class="on"' : '') + '>' + U.esc(c.label) + '</button>'; }).join('');
+    $('cats').querySelectorAll('button').forEach(function (b) { b.onclick = function () { state.cat = b.getAttribute('data-cat'); renderCats(); renderList(); }; });
+  }
+  function renderList() {
+    var all = S.conversations();
+    ['waiting', 'open', 'closed'].forEach(function (s) {
+      $('c' + s.charAt(0).toUpperCase() + s.slice(1)).textContent = all.filter(function (c) { return c.status === s; }).length;
+    });
+    var q = state.q.replace(/-/g, '');
+    var rows = all.filter(function (c) {
+      if (c.status !== state.tab) return false;
+      if (state.cat !== 'all' && c.category !== state.cat) return false;
+      if (q) {
+        var hay = (c.customer.name + (c.customer.phone || '') + (c.order ? c.order.no : '')).replace(/-/g, '');
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    if (!rows.length) {
+      var msg = { waiting: '답변 기다리는 문의가 없어요', open: '진행 중인 상담이 없어요', closed: '종료된 상담이 없어요' }[state.tab];
+      $('items').innerHTML = '<div class="empty">' + msg + (all.length ? '' : '<br><br>테스트하려면 <a href="test-shop.html" target="_blank">테스트 쇼핑몰</a>에서<br>고객처럼 문의를 남겨 보세요.') + '</div>';
+      return;
+    }
+    $('items').innerHTML = rows.map(function (c) {
+      var last = c.messages[c.messages.length - 1];
+      return '<button class="item' + (state.sel === c.id ? ' on' : '') + '" data-id="' + c.id + '"><div class="r1"><b>' + U.esc(c.customer.name) + '</b><span class="tag">' + U.esc(c.categoryLabel) + '</span>' +
+        (c.unread && c.status !== 'closed' ? '<span class="unread">' + c.unread + '</span>' : '') + '<span class="tm">' + U.ago(c.updatedAt) + '</span></div>' +
+        '<div class="last">' + U.esc(last ? last.text : '') + '</div></button>';
+    }).join('');
+    $('items').querySelectorAll('.item').forEach(function (b) { b.onclick = function () { select(b.getAttribute('data-id')); }; });
+  }
+  function select(id) {
+    var c = S.conversation(id);
+    if (!c) return;
+    state.sel = id;
+    if (c.status !== state.tab) { state.tab = c.status; document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-st') === c.status); }); }
+    S.markRead(id);
+    state.pendingMacro = null;
+    $('reply').value = '';
+    renderAll();
+    $('reply').focus();
+  }
+
+  /* ── 대화 ── */
+  function renderConv() {
+    var c = state.sel && S.conversation(state.sel);
+    $('noconv').classList.toggle('hidden', !!c);
+    $('convBody').classList.toggle('hidden', !c);
+    if (!c) { $('side').innerHTML = '<div class="soon">상담을 고르면 고객 정보와 처리 방법이 여기 떠요.</div>'; return; }
+    $('cName').textContent = c.customer.name + ' 고객님';
+    $('cInfo').textContent = [c.customer.member ? '로그인 회원' + (c.customer.grade ? ' · ' + c.customer.grade : '') : '비회원', c.customer.phone, c.assignee ? '담당 ' + c.assignee : ''].filter(Boolean).join(' · ');
+    var html = '';
+    c.messages.forEach(function (m) {
+      if (m.from === 'system') { html += '<div class="sys">' + U.esc(m.text) + '</div>'; return; }
+      var who = m.from === 'customer' ? c.customer.name : m.from === 'staff' ? (m.by || '직원') : '자동 안내';
+      var cls = m.from === 'customer' ? 'cust' : m.from === 'staff' ? 'staff' : 'bot';
+      html += '<div class="meta' + (m.from === 'customer' ? '' : ' r') + '">' + U.esc(who) + ' · ' + U.time(m.at) + '</div>';
+      var card = m.card && m.card.order ? '<div class="ocard">' + U.esc(m.card.order.name) + (m.card.order.option ? ' · ' + U.esc(m.card.order.option) : '') + (m.card.order.no ? '<br>주문번호 ' + U.esc(m.card.order.no) : '') + '</div>' : '';
+      html += '<div class="m ' + cls + '">' + U.esc(m.text) + card + '</div>';
+    });
+    var due = S.autoCloseDueAt(c);
+    if (due) html += '<div class="sys"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>고객 답이 없으면 <b>' + U.left(due - Date.now()) + ' 뒤</b> 종료 멘트를 보내고 자동 종료돼요</div>';
+    var box = $('msgs'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    var changed = box.getAttribute('data-id') !== c.id;
+    box.innerHTML = html;
+    if (changed || atBottom) box.scrollTop = box.scrollHeight;
+    box.setAttribute('data-id', c.id);
+    var closed = c.status === 'closed';
+    $('composer').classList.toggle('hidden', closed);
+    $('closedbar').classList.toggle('hidden', !closed);
+    $('closeBtn').classList.toggle('hidden', closed);
+    renderFavs();
+    renderSide(c);
+  }
+  $('closeBtn').onclick = function () { if (state.sel && confirm('이 상담을 종료할까요?')) { S.close(state.sel); toast('상담을 종료했어요'); } };
+  $('reopenBtn').onclick = function () { if (state.sel) { S.reopen(state.sel); state.tab = 'open'; select(state.sel); } };
+  $('handoverBtn').onclick = function () {
+    var c = S.conversation(state.sel); if (!c) return;
+    var last = c.messages.filter(function (m) { return m.from === 'customer'; }).slice(-1)[0];
+    var t = '[CS 인수인계] ' + c.customer.name + ' (' + (c.customer.phone || '') + ')\n유형: ' + c.categoryLabel + (c.detail ? ' · ' + c.detail : '') +
+      (c.order ? '\n주문: ' + (c.order.no || '') + ' ' + c.order.name + ' ' + (c.order.option || '') : '') + '\n마지막 문의: ' + (last ? last.text : '') + '\n요청: ';
+    navigator.clipboard.writeText(t).then(function () { toast('복사했어요 · 슬랙 #cs-인수인계에 붙여넣어 주세요'); }, function () { prompt('복사해서 쓰세요', t); });
+  };
+
+  /* 오른쪽 도우미 */
+  function renderSide(c) {
+    var g = CFG.guides[c.category] || [];
+    var recs = S.macros().filter(function (m) { var cat = CFG.categories.filter(function (x) { return x.id === c.category; })[0]; return cat && m.cat && m.cat.indexOf(cat.label.split('·')[0]) >= 0; }).slice(0, 3);
+    var h = '<h3>CS 도우미</h3>';
+    h += '<div class="box"><div><span class="k">고객</span> ' + U.esc(c.customer.name) + (c.customer.member ? ' · 회원' : ' · 비회원') + '</div>' +
+      '<div><span class="k">연락처</span> ' + U.esc(c.customer.phone || '-') + '</div>' +
+      '<div><span class="k">문의</span> ' + U.esc(c.categoryLabel) + (c.detail ? ' · ' + U.esc(c.detail) : '') + '</div>' +
+      (c.order ? '<div style="border-top:1px solid #F0EEEB;padding-top:8px;margin-top:2px"><b>' + U.esc(c.order.name) + '</b><br><span class="k">' + U.esc([c.order.option, c.order.no].filter(Boolean).join(' · ')) + '</span>' + (c.order.status ? '<br>' + U.esc(c.order.status) : '') + '</div>' : '') + '</div>';
+    h += '<div class="soon">2단계에서 셀메이트 출고 상태·교환 재고가 여기 자동으로 떠요.</div>';
+    if (g.length) h += '<div><h3 style="margin-bottom:6px">처리 방법</h3><ol>' + g.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ol></div>';
+    if (recs.length) h += '<div style="display:flex;flex-direction:column;gap:8px"><h3>추천 매크로</h3>' + recs.map(function (m) { return '<button class="rec" data-mid="' + m.id + '"><b>/' + U.esc(m.key) + '</b>' + U.esc(U.fill(m.text, c)) + '</button>'; }).join('') + '</div>';
+    $('side').innerHTML = h;
+    $('side').querySelectorAll('[data-mid]').forEach(function (b) { b.onclick = function () { insertMacro(b.getAttribute('data-mid'), false); }; });
+  }
+
+  /* ── 답변 + 매크로 ── */
+  function renderFavs() {
+    var favs = S.macros().filter(function (m) { return m.fav; });
+    $('favs').innerHTML = favs.length ? '<span>즐겨찾는 매크로</span>' + favs.map(function (m) { return '<button data-fav="' + m.id + '">' + U.esc(m.key) + '</button>'; }).join('') : '';
+    $('favs').querySelectorAll('[data-fav]').forEach(function (b) { b.onclick = function () { insertMacro(b.getAttribute('data-fav'), false); }; });
+  }
+  function slashQuery() {
+    var t = $('reply'), before = t.value.slice(0, t.selectionStart);
+    var m = before.match(/(^|\s)\/([^\s\/]*)$/);
+    return m ? { q: m[2], start: before.length - m[2].length - 1 } : null;
+  }
+  function updatePop() {
+    var sq = slashQuery();
+    if (!sq) { closePop(); return; }
+    var q = sq.q.toLowerCase();
+    state.pop = S.macros().filter(function (m) { return !q || m.key.toLowerCase().indexOf(q) >= 0 || m.text.toLowerCase().indexOf(q) >= 0 || (m.cat || '').indexOf(q) >= 0; }).slice(0, 8);
+    if (state.popIdx >= state.pop.length) state.popIdx = 0;
+    var c = S.conversation(state.sel);
+    if (!state.pop.length) { $('pop').innerHTML = '<div class="ph"><span>맞는 매크로가 없어요</span><span>Esc 닫기</span></div>'; $('pop').classList.remove('hidden'); return; }
+    $('pop').innerHTML = '<div class="ph"><span>매크로' + (q ? " · '" + U.esc(sq.q) + "' " : ' ') + state.pop.length + '개</span><span>↑↓ 이동 · Enter 넣기 · Esc 닫기</span></div>' +
+      state.pop.map(function (m, i) {
+        var hint = [m.uses >= 10 ? '자주 씀' : '', m.tag ? "'" + m.tag + "' 태그" : '', m.closeAfter ? '보내고 종료' : ''].filter(Boolean).join(' · ');
+        return '<button class="pi' + (i === state.popIdx ? ' on' : '') + '" data-pi="' + i + '"><b>/' + U.esc(m.key) + '</b><span class="hint">' + U.esc(hint) + '</span><div>' + U.esc(U.fill(m.text, c)) + '</div></button>';
+      }).join('');
+    $('pop').classList.remove('hidden');
+    $('pop').querySelectorAll('[data-pi]').forEach(function (b) { b.onmousedown = function (e) { e.preventDefault(); insertMacro(state.pop[+b.getAttribute('data-pi')].id, true); }; });
+    var on = $('pop').querySelector('.pi.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  function closePop() { $('pop').classList.add('hidden'); state.pop = []; state.popIdx = 0; }
+  function insertMacro(id, replaceSlash) {
+    var m = S.macros().filter(function (x) { return x.id === id; })[0];
+    var c = S.conversation(state.sel);
+    if (!m || !c) return;
+    var t = $('reply'), text = U.fill(m.text, c);
+    var sq = replaceSlash ? slashQuery() : null;
+    if (sq) { t.value = t.value.slice(0, sq.start) + text + t.value.slice(t.selectionStart); }
+    else { t.value = t.value ? t.value.replace(/\s*$/, '') + '\n' + text : text; }
+    state.pendingMacro = m;
+    $('pending').textContent = '매크로 /' + m.key + (m.tag ? " · 보내면 '" + m.tag + "' 태그" : '') + (m.closeAfter ? ' · 보내고 상담 종료' : '');
+    $('pending').classList.toggle('hidden', !(m.tag || m.closeAfter));
+    closePop();
+    t.focus();
+    t.selectionStart = t.selectionEnd = t.value.length;
+    autosize();
+  }
+  function sendReply() {
+    var text = $('reply').value.trim(), c = S.conversation(state.sel);
+    if (!text || !c) return;
+    S.addMessage(c.id, { from: 'staff', text: text, by: staff });
+    var m = state.pendingMacro;
+    if (m) {
+      S.countMacroUse(m.id);
+      if (m.tag) { var cc = S.conversation(c.id); if (cc.tags.indexOf(m.tag) < 0) S.update(c.id, { tags: cc.tags.concat([m.tag]) }); }
+      if (m.closeAfter) { S.close(c.id); toast('보내고 상담을 종료했어요'); }
+    }
+    state.pendingMacro = null;
+    $('pending').classList.add('hidden');
+    $('reply').value = '';
+    autosize();
+    if (!m || !m.closeAfter) { state.tab = 'open'; document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-st') === 'open'); }); }
+    renderAll();
+  }
+  $('sendBtn').onclick = sendReply;
+  $('reply').addEventListener('input', function () { if (!$('reply').value) { state.pendingMacro = null; $('pending').classList.add('hidden'); } updatePop(); autosize(); });
+  $('reply').addEventListener('click', updatePop);
+  $('reply').addEventListener('blur', function () { setTimeout(closePop, 150); });
+  $('reply').addEventListener('keydown', function (e) {
+    var popOpen = !$('pop').classList.contains('hidden') && state.pop.length;
+    if (popOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); state.popIdx = (state.popIdx + (e.key === 'ArrowDown' ? 1 : -1) + state.pop.length) % state.pop.length; updatePop(); return; }
+    if (popOpen && (e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) { e.preventDefault(); insertMacro(state.pop[state.popIdx].id, true); return; }
+    if (e.key === 'Escape') { closePop(); return; }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendReply(); }
+  });
+  function autosize() { var t = $('reply'); t.style.height = 'auto'; t.style.height = Math.min(180, Math.max(64, t.scrollHeight)) + 'px'; }
+
+  /* ── 매크로 관리 ── */
+  function macroCats() {
+    var counts = {};
+    S.macros().forEach(function (m) { var k = m.cat || '분류 없음'; counts[k] = (counts[k] || 0) + 1; });
+    return counts;
+  }
+  function renderMacros() {
+    var all = S.macros(), counts = macroCats();
+    $('mcats').innerHTML = '<div style="font-size:12px;color:#5A5651;padding:4px 10px 8px">분류</div>' +
+      [['전체', all.length]].concat(Object.keys(counts).map(function (k) { return [k, counts[k]]; })).map(function (x) {
+        return '<button data-mc="' + U.esc(x[0]) + '"' + (state.mCat === x[0] ? ' class="on"' : '') + '>' + U.esc(x[0]) + '<span>' + x[1] + '</span></button>';
+      }).join('');
+    $('mcats').querySelectorAll('[data-mc]').forEach(function (b) { b.onclick = function () { state.mCat = b.getAttribute('data-mc'); renderMacros(); }; });
+    $('catList').innerHTML = Object.keys(counts).map(function (k) { return '<option value="' + U.esc(k) + '">'; }).join('');
+    var q = state.mq.toLowerCase();
+    var rows = all.filter(function (m) { return (state.mCat === '전체' || (m.cat || '분류 없음') === state.mCat) && (!q || (m.key + m.text).toLowerCase().indexOf(q) >= 0); });
+    $('mTitle').innerHTML = U.esc(state.mCat) + ' <span style="font-size:13px;font-weight:400;color:#5A5651">' + rows.length + '개 · 많이 쓴 순</span>';
+    $('mrows').innerHTML = rows.map(function (m) {
+      return '<tr data-mr="' + m.id + '"' + (state.mSel === m.id ? ' class="on"' : '') + '><td><b>/' + U.esc(m.key) + '</b>' + (m.fav ? ' <span class="tag">즐겨찾기</span>' : '') + '</td><td class="txt">' + U.esc(m.text) + '</td><td>' + U.esc(m.cat || '') + '</td><td>' + (m.uses || 0) + '회</td></tr>';
+    }).join('') || '<tr><td colspan="4" class="empty">매크로가 없어요</td></tr>';
+    $('mrows').querySelectorAll('[data-mr]').forEach(function (r) { r.onclick = function () { state.mSel = r.getAttribute('data-mr'); fillEditor(); renderMacros(); }; });
+  }
+  function fillEditor() {
+    var m = S.macros().filter(function (x) { return x.id === state.mSel; })[0] || { key: '', cat: state.mCat === '전체' ? '' : state.mCat, text: '', tag: '', closeAfter: false, fav: false };
+    $('meTitle').textContent = state.mSel ? '매크로 수정' : '새 매크로';
+    $('meKey').value = m.key; $('meCat').value = m.cat || ''; $('meText').value = m.text; $('meTag').value = m.tag || '';
+    $('meClose').checked = !!m.closeAfter; $('meFav').checked = !!m.fav;
+    $('meDel').classList.toggle('hidden', !state.mSel);
+  }
+  $('mq').oninput = function () { state.mq = $('mq').value.trim(); renderMacros(); };
+  $('mNew').onclick = function () { state.mSel = null; fillEditor(); renderMacros(); $('meKey').focus(); };
+  document.querySelectorAll('[data-var]').forEach(function (b) {
+    b.onclick = function () { var t = $('meText'), v = b.getAttribute('data-var'), p = t.selectionStart || t.value.length; t.value = t.value.slice(0, p) + v + t.value.slice(p); t.focus(); t.selectionStart = t.selectionEnd = p + v.length; };
+  });
+  $('meSave').onclick = function () {
+    var key = $('meKey').value.trim().replace(/^\//, '').replace(/\s+/g, '-'), text = $('meText').value.trim();
+    if (!key || !text) { toast('단축어와 내용을 입력해 주세요'); return; }
+    var dup = S.macros().filter(function (x) { return x.key === key && x.id !== state.mSel; })[0];
+    if (dup) { toast('같은 단축어가 이미 있어요'); return; }
+    var m = { id: state.mSel || undefined, key: key, cat: $('meCat').value.trim(), text: text, tag: $('meTag').value.trim(), closeAfter: $('meClose').checked, fav: $('meFav').checked };
+    if (!state.mSel) m.by = staff;
+    var saved = S.saveMacro(m);
+    state.mSel = saved.id;
+    toast('저장했어요 · 모든 직원 화면에 반영돼요');
+    renderMacros(); fillEditor();
+  };
+  $('meDel').onclick = function () { if (state.mSel && confirm('이 매크로를 삭제할까요?')) { S.deleteMacro(state.mSel); state.mSel = null; fillEditor(); renderMacros(); } };
+
+  /* ── 전체 그리기 + 실시간 ── */
+  function renderAll() { renderCats(); renderList(); renderConv(); notiState(); }
+  S.subscribe(function () {
+    checkNew();
+    if (!staff) return;
+    renderList();
+    if (!$('chatView').classList.contains('hidden')) {
+      var active = document.activeElement === $('reply');
+      renderConv();
+      if (active) $('reply').focus();
+      if (state.sel && document.hasFocus()) { var c = S.conversation(state.sel); if (c && c.unread) S.markRead(state.sel); }
+    } else renderMacros();
+  });
+  setInterval(function () { S.sweepAutoClose(); if (staff) { renderList(); var p = $('pop').classList.contains('hidden'); if (p) renderConv(); } }, 20000);
+  S.sweepAutoClose();
+  checkNew();
+  fillEditor();
+  boot();
+})();
+</script>
+</body>
+</html>

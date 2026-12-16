@@ -1,0 +1,56 @@
+/* 더제이수 톡 — 쇼핑몰에 붙이는 상담 버튼
+ * 사용법: <script src="https://songsuyoun.github.io/thejsoo.github.io/talk/widget.js" defer></script>
+ * 옵션(선택): data-bottom="84" (모바일 하단 메뉴 높이만큼 버튼 올리기), data-member="1"
+ */
+(function () {
+  'use strict';
+  if (window.__jsooTalkLoaded) return;
+  window.__jsooTalkLoaded = true;
+
+  var me = document.currentScript;
+  var base = me ? me.src.replace(/widget\.js.*$/, '') : './';
+  var bottom = (me && me.getAttribute('data-bottom')) || '84';
+  var member = (me && me.getAttribute('data-member')) || '1';
+
+  var css = '' +
+    '#jsoo-talk-btn{position:fixed;right:16px;bottom:' + bottom + 'px;width:62px;height:62px;border-radius:31px;border:0;background:#231F20;color:#fff;' +
+    'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;z-index:2147483000;box-shadow:0 6px 18px rgba(35,31,32,.28);font-family:"Noto Sans KR",sans-serif}' +
+    '#jsoo-talk-btn span{font-size:10px;letter-spacing:.2px}' +
+    '#jsoo-talk-frame{position:fixed;z-index:2147483001;border:0;background:#F6F4EF;display:none;box-shadow:0 12px 40px rgba(35,31,32,.25)}' +
+    '#jsoo-talk-frame.open{display:block}' +
+    '@media (max-width:600px){#jsoo-talk-frame{inset:0;width:100%;height:100%}}' +
+    '@media (min-width:601px){#jsoo-talk-frame{right:20px;bottom:20px;width:390px;height:min(700px,calc(100vh - 40px));border-radius:20px}}';
+  var st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  var btn = document.createElement('button');
+  btn.id = 'jsoo-talk-btn';
+  btn.type = 'button';
+  btn.setAttribute('aria-label', '1:1 문의 열기');
+  btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>1:1 문의</span>';
+
+  var frame = null;
+  function open() {
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.id = 'jsoo-talk-frame';
+      frame.title = '더제이수 고객센터';
+      frame.src = base + 'customer.html?member=' + encodeURIComponent(member);
+      document.body.appendChild(frame);
+    }
+    frame.classList.add('open');
+    btn.style.display = 'none';
+  }
+  function close() {
+    if (frame) frame.classList.remove('open');
+    btn.style.display = 'flex';
+  }
+  btn.addEventListener('click', open);
+  window.addEventListener('message', function (e) {
+    if (e.data && e.data.jsooTalk === 'close' && frame && e.source === frame.contentWindow) close();
+  });
+
+  function mount() { document.body.appendChild(btn); }
+  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+})();

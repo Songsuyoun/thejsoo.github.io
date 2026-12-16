@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>더제이수 고객센터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:'Noto Sans KR',sans-serif;color:#231F20;background:#F6F4EF;-webkit-font-smoothing:antialiased}
+  button,input,textarea{font-family:inherit;color:inherit}
+  .serif{font-family:'Cormorant Garamond',serif}
+  .app{height:100%;display:flex;flex-direction:column;max-width:480px;margin:0 auto;background:#F6F4EF;position:relative;overflow:hidden}
+  .hidden{display:none!important}
+
+  /* 홈 */
+  .hero{position:relative;height:170px;flex-shrink:0;background:linear-gradient(160deg,#E4DED3,#D3CBBE)}
+  .hero::after{content:'';position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(rgba(246,244,239,0),#F6F4EF)}
+  .hero .logo{position:absolute;left:22px;bottom:16px;font-size:40px;line-height:1;z-index:1}
+  .xbtn{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(35,31,32,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+  .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .home-body{padding:4px 16px 16px;display:flex;flex-direction:column;gap:10px}
+  .card{background:#fff;border-radius:18px;padding:18px}
+  .who{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+  .mark{width:40px;height:40px;border-radius:20px;border:1px solid #231F20;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  .who b{display:block;font-size:15px}
+  .who span{font-size:12px;color:#5A5651}
+  .hours{display:grid;grid-template-columns:56px 1fr;row-gap:6px;font-size:13px;background:#F6F4EF;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  .hours span:nth-child(odd){color:#6B6762}
+  .primary{width:100%;min-height:52px;border-radius:26px;border:0;background:#231F20;color:#fff;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+  .state{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:#5A5651;margin-top:12px}
+  .dot{width:8px;height:8px;border-radius:4px;background:#B8B3AD}
+  .dot.on{background:#3A8F5C}
+  .faq-title{font-size:13px;font-weight:700;margin-bottom:4px}
+  .faq a{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid #F0EEEB;text-decoration:none;color:#231F20;font-size:14px;cursor:pointer}
+  .faq a:last-child{border-bottom:0}
+  .faq-ans{font-size:13px;color:#3D3935;line-height:1.6;background:#F6F4EF;border-radius:10px;padding:10px 12px;margin:4px 0 8px}
+  .other{display:flex;align-items:center;gap:10px}
+  .other div{flex:1;font-size:13px;color:#5A5651}
+  .circle{width:44px;height:44px;border-radius:22px;background:#F6F4EF;color:#231F20;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:none}
+  .resume{display:flex;align-items:center;gap:12px;cursor:pointer;border:0;width:100%;text-align:left;background:#fff}
+  .resume .t{flex:1;min-width:0}
+  .resume .t b{font-size:14px;display:block}
+  .resume .t span{font-size:12px;color:#5A5651;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge{min-width:20px;height:20px;border-radius:10px;background:#231F20;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 6px}
+
+  /* 채팅 */
+  .chead{background:#fff;border-bottom:1px solid #ECEAE7;padding:8px;display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .iconbtn{width:44px;height:44px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#231F20}
+  .chead .mark{width:36px;height:36px;font-size:14px}
+  .chead .t{flex:1}
+  .chead .t b{display:block;font-size:15px}
+  .chead .t span{font-size:11px;color:#5A5651}
+  .msgs{padding:16px;display:flex;flex-direction:column;gap:10px}
+  .b{max-width:82%;padding:11px 14px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .b.them{background:#fff;border-radius:4px 16px 16px 16px;align-self:flex-start}
+  .b.me{background:#231F20;color:#fff;border-radius:16px 4px 16px 16px;align-self:flex-end}
+  .by{font-size:11px;color:#6B6762;margin:0 0 -6px 2px}
+  .at{font-size:10px;color:#8A857F;align-self:flex-end;margin-top:-6px}
+  .at.l{align-self:flex-start}
+  .sys{align-self:center;font-size:11px;color:#5A5651;background:#ECE8E0;border-radius:12px;padding:6px 12px;text-align:center}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{min-height:40px;padding:0 15px;border-radius:20px;border:1px solid #D6D1C7;background:#fff;font-size:13px;cursor:pointer}
+  .chip:hover{border-color:#231F20}
+  .pick{background:#fff;border-radius:4px 16px 16px 16px;padding:14px;display:flex;flex-direction:column;gap:8px;max-width:92%}
+  .pick .q{font-size:14px}
+  .pick .note{font-size:11px;color:#5A5651;margin-top:-4px}
+  .order{display:flex;gap:10px;align-items:center;border:1px solid #E2DFDB;border-radius:12px;padding:10px;background:#fff;cursor:pointer;text-align:left;width:100%}
+  .order:hover{border-color:#231F20}
+  .thumb{width:40px;height:50px;border-radius:6px;background:#E7E4E0;flex-shrink:0}
+  .order b{display:block;font-size:13px}
+  .order span{font-size:12px;color:#5A5651}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .opt{min-height:42px;border-radius:10px;border:1px solid #D6D1C7;background:#fff;font-size:13px;cursor:pointer}
+  .opt:hover{border-color:#231F20}
+  .field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5A5651}
+  .field input{height:44px;border:1px solid #E2DFDB;border-radius:10px;padding:0 12px;font-size:15px;color:#231F20;background:#FAF9F7}
+  .small{min-height:44px;border-radius:10px;border:0;background:#231F20;color:#fff;font-size:14px;font-weight:500;cursor:pointer}
+  .link{border:0;background:none;font-size:12px;color:#5A5651;text-decoration:underline;cursor:pointer;padding:6px 0}
+  .ordercard{background:rgba(255,255,255,.12);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:12px;line-height:1.5}
+  .foot{background:#fff;border-top:1px solid #ECEAE7;padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;flex-shrink:0}
+  .foot textarea{flex:1;min-height:44px;max-height:120px;border:0;border-radius:22px;padding:11px 16px;font-size:15px;background:#F2F0EB;resize:none;line-height:1.45}
+  .send{width:44px;height:44px;border:0;border-radius:22px;background:#231F20;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+  .send:disabled{background:#B8B3AD}
+  .tabs{height:58px;flex-shrink:0;background:#fff;border-top:1px solid #ECEAE7;display:grid;grid-template-columns:1fr 1fr}
+  .tabs button{border:0;background:#fff;font-size:12px;color:#6B6762;cursor:pointer}
+  .tabs button.on{color:#231F20;font-weight:700}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 홈 -->
+  <section id="home" style="display:flex;flex-direction:column;height:100%">
+    <div class="hero">
+      <button class="xbtn" data-close aria-label="상담창 닫기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="logo serif" id="brandEn"></div>
+    </div>
+    <div class="scroll">
+      <div class="home-body">
+        <div class="card">
+          <div class="who"><div class="mark serif">J.S</div><div><b id="brandName"></b><span id="slogan"></span></div></div>
+          <div class="hours" id="hoursBox"></div>
+          <button class="primary" id="startBtn">문의하기 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          <div class="state"><span class="dot" id="stateDot"></span><span id="stateText"></span></div>
+        </div>
+        <button class="card resume hidden" id="resumeBtn">
+          <div class="mark serif" style="width:36px;height:36px;font-size:14px">J.S</div>
+          <div class="t"><b>진행 중인 상담</b><span id="resumeText"></span></div>
+          <span class="badge hidden" id="resumeBadge"></span>
+        </button>
+        <div class="card faq">
+          <div class="faq-title">자주 묻는 질문</div>
+          <a data-faq="0">주문한 상품은 언제 출고되나요?<span>›</span></a>
+          <div class="faq-ans hidden">당일발송 상품은 평일 오후 4시까지 결제하시면 당일 출고돼요. 순차배송 상품은 입고되는 대로 바로 보내드려요.</div>
+          <a data-faq="1">교환·반품은 어떻게 하나요?<span>›</span></a>
+          <div class="faq-ans hidden">상품을 받으신 날부터 7일 안에 마이페이지 &gt; 주문내역에서 접수하실 수 있어요. 단순 변심은 왕복 배송비가 있어요.</div>
+          <a data-faq="2">내게 맞는 사이즈 고르기<span>›</span></a>
+          <div class="faq-ans hidden">상품 상세의 실측 사이즈를 가지고 계신 옷과 비교해 보세요. 애매하시면 문의하기로 키와 평소 사이즈를 남겨 주세요.</div>
+        </div>
+        <div class="card other">
+          <div>다른 방법으로 문의</div>
+          <a class="circle" href="#" aria-label="네이버 톡톡으로 문의">N</a>
+          <a class="circle" href="tel:" aria-label="전화로 문의"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></a>
+        </div>
+      </div>
+    </div>
+    <nav class="tabs"><button class="on">홈</button><button id="tabChat">대화</button></nav>
+  </section>
+
+  <!-- 채팅 -->
+  <section id="chat" class="hidden" style="display:flex;flex-direction:column;height:100%">
+    <header class="chead">
+      <button class="iconbtn" id="backBtn" aria-label="뒤로"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="mark serif">J.S</div>
+      <div class="t"><b id="chatTitle"></b><span id="chatState"></span></div>
+      <button class="iconbtn" data-close aria-label="상담창 닫기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="scroll" id="scroller"><div class="msgs" id="msgs"></div></div>
+    <form class="foot" id="sendForm">
+      <label for="input" class="sr">메시지 입력</label>
+      <textarea id="input" rows="1" placeholder="메시지를 입력해 주세요"></textarea>
+      <button class="send" id="sendBtn" aria-label="보내기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </section>
+</div>
+
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CFG = window.JSOO_TALK_CONFIG, S = window.TalkStore, H = window.TalkHours, U = window.TalkUtil;
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+
+  /* 고객 정보: 1단계는 테스트 회원(?member=1) 또는 비회원 입력 */
+  var isMember = params.get('member') !== '0';
+  var GUEST_KEY = 'jsoo_talk_guest';
+  function guest() { try { return JSON.parse(localStorage.getItem(GUEST_KEY)) || null; } catch (e) { return null; } }
+  function me() {
+    if (isMember) { var m = CFG.demoMember; return { id: m.id, name: m.name, phone: m.phone, grade: m.grade, member: true }; }
+    return guest();
+  }
+
+  var flow = null;   // 접수 전 진행 상태 {step, cat, order, type}
+  var convId = null;
+
+  /* 홈 그리기 */
+  $('brandEn').textContent = CFG.brandEn;
+  $('brandName').textContent = CFG.brand + ' 고객센터';
+  $('slogan').textContent = CFG.slogan;
+  var ht = H.hoursText();
+  $('hoursBox').innerHTML = '<span>상담</span><span>' + U.esc(ht.days + ' ' + ht.time) + '</span>' +
+    (ht.lunch ? '<span>점심</span><span>' + U.esc(ht.lunch) + '</span>' : '') + '<span>휴무</span><span>주말·공휴일</span>';
+
+  function refreshState() {
+    var st = H.state();
+    $('stateDot').className = 'dot' + (st.open ? ' on' : '');
+    $('stateText').textContent = st.label;
+    $('chatState').textContent = st.open ? '보통 10분 안에 답변드려요' : (st.next + ' 순서대로 답변드려요');
+  }
+
+  function currentConv() {
+    var who = me();
+    if (!who) return null;
+    var c = S.findOpenByCustomer(who.id);
+    return c;
+  }
+
+  function refreshResume() {
+    var c = currentConv();
+    if (c && c.status !== 'closed') {
+      $('resumeBtn').classList.remove('hidden');
+      var last = c.messages[c.messages.length - 1];
+      $('resumeText').textContent = last ? last.text : c.categoryLabel;
+      var unreadStaff = countUnreadStaff(c);
+      $('resumeBadge').textContent = unreadStaff;
+      $('resumeBadge').classList.toggle('hidden', !unreadStaff);
+    } else {
+      $('resumeBtn').classList.add('hidden');
+    }
+  }
+  var SEEN_KEY = 'jsoo_talk_seen';
+  function countUnreadStaff(c) {
+    var seen = +(localStorage.getItem(SEEN_KEY + c.id) || 0);
+    return c.messages.filter(function (m) { return m.from === 'staff' && m.at > seen; }).length;
+  }
+
+  /* 화면 전환 */
+  function show(view) {
+    $('home').classList.toggle('hidden', view !== 'home');
+    $('chat').classList.toggle('hidden', view !== 'chat');
+    if (view === 'chat') openChat(); else { refreshResume(); }
+  }
+  $('startBtn').onclick = function () { show('chat'); };
+  $('resumeBtn').onclick = function () { show('chat'); };
+  $('tabChat').onclick = function () { show('chat'); };
+  $('backBtn').onclick = function () { show('home'); };
+  document.querySelectorAll('[data-close]').forEach(function (b) {
+    b.onclick = function () { if (window.parent !== window) window.parent.postMessage({ jsooTalk: 'close' }, '*'); else show('home'); };
+  });
+  document.querySelectorAll('[data-faq]').forEach(function (a) {
+    a.onclick = function () { a.nextElementSibling.classList.toggle('hidden'); };
+  });
+
+  function openChat() {
+    $('chatTitle').textContent = CFG.brand;
+    var c = currentConv();
+    if (c && c.status !== 'closed') { convId = c.id; flow = null; }
+    else { convId = null; if (!flow) flow = { step: 'cat' }; }
+    render();
+  }
+
+  /* 메시지 그리기 */
+  function bubble(m) {
+    if (m.from === 'system') return '<div class="sys">' + U.esc(m.text) + '</div>';
+    var mine = m.from === 'customer';
+    var html = '';
+    if (!mine) html += '<div class="by">' + U.esc(m.from === 'staff' ? CFG.brand + (m.by ? ' · ' + m.by : '') : CFG.brand) + '</div>';
+    var card = '';
+    if (m.card && m.card.order) {
+      var o = m.card.order;
+      var sub = [o.option, o.date ? o.date + ' 주문' : ''].filter(Boolean).join(' · ');
+      card = '<div class="ordercard">' + U.esc(o.name) + (sub ? '<br>' + U.esc(sub) : '') + (m.card.type ? '<br><b>' + U.esc(m.card.type) + '</b>' : '') + '</div>';
+    }
+    html += '<div class="b ' + (mine ? 'me' : 'them') + '">' + U.esc(m.text) + card + '</div>';
+    html += '<div class="at' + (mine ? '' : ' l') + '">' + U.time(m.at) + '</div>';
+    return html;
+  }
+
+  function render() {
+    var out = '';
+    if (convId) {
+      var c = S.conversation(convId);
+      if (!c) { convId = null; flow = { step: 'cat' }; return render(); }
+      c.messages.forEach(function (m) { out += bubble(m); });
+      try { localStorage.setItem(SEEN_KEY + c.id, Date.now()); } catch (e) {}
+      $('input').placeholder = '메시지를 입력해 주세요';
+      $('input').disabled = false;
+    } else {
+      out += renderFlow();
+    }
+    $('msgs').innerHTML = out;
+    bindFlow();
+    var sc = $('scroller'); sc.scrollTop = sc.scrollHeight;
+  }
+
+  /* 접수 전 워크플로우 */
+  function renderFlow() {
+    var t = Date.now();
+    var h = '<div class="by">' + U.esc(CFG.brand) + '</div><div class="b them">' + U.esc(CFG.greeting) + '</div>';
+    var cat = flow.cat ? CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] : null;
+    h += '<div class="chips">' + CFG.categories.map(function (x) {
+      var on = flow.cat === x.id;
+      return '<button class="chip" data-cat="' + x.id + '"' + (on ? ' style="background:#231F20;color:#fff;border-color:#231F20"' : '') + (flow.cat ? ' disabled' : '') + '>' + U.esc(x.label) + '</button>';
+    }).join('') + '</div>';
+    if (!cat) { setInput(false, '위에서 문의 유형을 골라 주세요'); return h; }
+
+    // 비회원 정보
+    if (!me()) {
+      h += '<form class="pick" id="guestForm"><div class="q">원활한 상담을 위해 성함과 연락처를 알려 주세요.</div>' +
+        '<label class="field">성함<input id="gName" autocomplete="name" required></label>' +
+        '<label class="field">연락처<input id="gPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" required></label>' +
+        '<div class="note">답변이 오면 이 번호로 문자를 보내드려요.</div>' +
+        '<button class="small">다음</button><div class="note">로그인하시면 주문을 자동으로 불러와 더 빠르게 상담할 수 있어요.</div></form>';
+      setInput(false, '성함과 연락처를 먼저 입력해 주세요');
+      return h;
+    }
+
+    if (cat.needOrder && !flow.order) {
+      if (me().member) {
+        h += '<div class="pick"><div class="q">' + U.esc(cat.ask) + '</div><div class="note">로그인 회원이라 주문을 자동으로 불러왔어요</div>' +
+          CFG.demoMember.orders.map(function (o, i) {
+            return '<button class="order" data-order="' + i + '"><span class="thumb"></span><span><b>' + U.esc(o.name) + '</b><span>' + U.esc(o.option) + ' · ' + U.esc(o.date) + ' 주문</span></span></button>';
+          }).join('') + '<button class="link" data-order="none">목록에 없어요</button></div>';
+        setInput(false, '주문을 골라 주세요');
+      } else {
+        h += '<form class="pick" id="orderNoForm"><div class="q">주문번호를 알려 주세요.</div>' +
+          '<label class="field">주문번호<input id="oNo" placeholder="예) 20261214-0001842"></label>' +
+          '<button class="small">다음</button><button type="button" class="link" data-order="none">주문번호를 몰라요</button></form>';
+        setInput(false, '주문번호를 입력해 주세요');
+      }
+      return h;
+    }
+    if (cat.types && !flow.type) {
+      h += '<div class="pick"><div class="q">어떤 처리를 원하세요?</div><div class="grid2">' +
+        cat.types.map(function (x) { return '<button class="opt" data-type="' + U.esc(x) + '">' + U.esc(x) + '</button>'; }).join('') + '</div></div>';
+      setInput(false, '원하시는 처리를 골라 주세요');
+      return h;
+    }
+    // 마지막: 자세한 내용 입력
+    var ask = cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. (사진은 상담원이 요청드리면 보내 주세요)' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.') : cat.ask;
+    h += '<div class="b them">' + U.esc(ask) + '</div>';
+    setInput(true, '내용을 입력하고 보내 주세요');
+    return h;
+  }
+
+  function setInput(on, ph) { $('input').disabled = !on; $('input').placeholder = ph; $('sendBtn').disabled = !on; }
+
+  function bindFlow() {
+    document.querySelectorAll('[data-cat]').forEach(function (b) {
+      b.onclick = function () { flow = { step: 'x', cat: b.getAttribute('data-cat') }; render(); };
+    });
+    var gf = $('guestForm');
+    if (gf) gf.onsubmit = function (e) {
+      e.preventDefault();
+      var n = $('gName').value.trim(), p = $('gPhone').value.trim();
+      if (!n || p.replace(/\D/g, '').length < 10) { alert('성함과 연락처를 정확히 입력해 주세요.'); return; }
+      localStorage.setItem(GUEST_KEY, JSON.stringify({ id: 'g-' + p.replace(/\D/g, ''), name: n, phone: p, member: false }));
+      render();
+    };
+    var of = $('orderNoForm');
+    if (of) of.onsubmit = function (e) {
+      e.preventDefault();
+      var no = $('oNo').value.trim();
+      flow.order = no ? { no: no, name: '주문번호 ' + no, option: '', date: '' } : 'none';
+      render();
+    };
+    document.querySelectorAll('[data-order]').forEach(function (b) {
+      b.onclick = function () {
+        var v = b.getAttribute('data-order');
+        flow.order = v === 'none' ? 'none' : CFG.demoMember.orders[+v];
+        render();
+      };
+    });
+    document.querySelectorAll('[data-type]').forEach(function (b) {
+      b.onclick = function () { flow.type = b.getAttribute('data-type'); render(); };
+    });
+  }
+
+  /* 보내기 */
+  function send(text) {
+    text = text.trim();
+    if (!text) return;
+    var who = me();
+    if (!convId) {
+      // 워크플로우 완료 → 상담 생성
+      var cat = CFG.categories.filter(function (x) { return x.id === flow.cat; })[0];
+      var order = flow.order && flow.order !== 'none' ? flow.order : null;
+      var c = S.createConversation(who, { category: cat.id, categoryLabel: cat.label, order: order, detail: flow.type || '' });
+      convId = c.id;
+      S.addMessage(c.id, { from: 'bot', text: CFG.greeting });
+      var summary = cat.label + (flow.type ? ' · ' + flow.type : '');
+      S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type } : null });
+      S.addMessage(c.id, { from: 'customer', text: text });
+      var st = H.state();
+      S.addMessage(c.id, { from: 'bot', text: st.open ? CFG.receivedMessage : CFG.offHoursMessage.replace('{다음운영}', st.next) });
+      flow = null;
+    } else {
+      S.addMessage(convId, { from: 'customer', text: text });
+    }
+    $('input').value = '';
+    autosize();
+    render();
+  }
+  $('sendForm').onsubmit = function (e) { e.preventDefault(); send($('input').value); };
+  $('input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); send($('input').value); }
+  });
+  function autosize() { var t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; }
+  $('input').addEventListener('input', autosize);
+
+  /* 실시간 반영 */
+  S.subscribe(function () {
+    if (!$('chat').classList.contains('hidden')) {
+      var c = currentConv();
+      if (convId && (!c || c.id !== convId)) { /* 다른 상담 */ }
+      if (convId && S.conversation(convId) && S.conversation(convId).status === 'closed') {
+        // 종료된 상담도 화면에 남겨 두고, 새로 말하면 다시 열림
+      }
+      if (!flow) render();
+    } else refreshResume();
+  });
+
+  refreshState();
+  setInterval(refreshState, 60000);
+  if (params.get('open') === 'chat') show('chat'); else show('home');
+})();
+</script>
+</body>
+</html>

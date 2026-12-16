@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[테스트] 더제이수 쇼핑몰 화면</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;font-family:'Noto Sans KR',sans-serif;color:#231F20;background:#EFEDE8}
+  .bar{background:#F0F0F0;text-align:center;font-size:12px;padding:9px}
+  header{display:flex;align-items:center;gap:18px;padding:16px 20px}
+  .logo{font-family:'Cormorant Garamond',serif;font-size:34px;flex:1}
+  .hero{height:calc(100vh - 220px);min-height:360px;margin:0 20px;border-radius:12px;background:linear-gradient(160deg,#E4DED3,#CFC6B8);display:flex;align-items:center;justify-content:center;color:#5A5651;font-size:14px;text-align:center;line-height:1.7}
+  .test{margin:16px 20px 100px;background:#fff;border-radius:12px;padding:16px;font-size:13px;line-height:1.7}
+  .test a{color:#231F20;font-weight:700}
+  nav{position:fixed;left:0;right:0;bottom:0;height:64px;background:#fff;border-top:1px solid #E2DFDB;display:grid;grid-template-columns:repeat(5,1fr);font-size:11px;color:#5A5651}
+  nav div{display:flex;align-items:center;justify-content:center}
+</style>
+</head>
+<body>
+  <div class="bar">26 Winter2 Campaign - Soft Glow</div>
+  <header><div class="logo">the J.Soo</div><div style="font-size:13px">CART(0)</div></header>
+  <div class="hero"><div>테스트용 쇼핑몰 화면이에요.<br>오른쪽 아래 <b>1:1 문의</b> 버튼을 눌러 보세요.</div></div>
+  <div class="test">
+    <b>테스트 방법</b><br>
+    1. 이 창에서 1:1 문의 → 문의하기로 고객처럼 문의를 남겨요.<br>
+    2. 새 탭에서 <a href="index.html" target="_blank">직원 상담 화면</a>을 열면 방금 문의가 '대기'에 떠요.<br>
+    3. 직원 화면에서 답하면 이 창에 바로 보여요.<br>
+    비회원으로 테스트: <a href="test-shop.html?member=0">비회원 모드로 다시 열기</a>
+  </div>
+  <nav><div>이전</div><div>다음</div><div>홈</div><div>장바구니</div><div>더보기</div></nav>
+  <script>
+    (function () {
+      var s = document.createElement('script');
+      s.src = 'widget.js';
+      s.setAttribute('data-bottom', '84');
+      s.setAttribute('data-member', new URLSearchParams(location.search).get('member') === '0' ? '0' : '1');
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>
