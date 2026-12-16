@@ -105,9 +105,10 @@
   <a class="btn ghost" href="https://drive.google.com/drive/folders/1t9ogRh33jCElN048umjNhul4e-C1r3Mf" target="_blank" rel="noopener">사진 폴더</a>
   <button class="btn ghost" id="reload">새로고침</button>
   <button class="btn dark" id="copyWeek">이번 주 전체 카톡 복사</button>
+  <button class="btn dark" id="slackWeek">슬랙으로 보내기</button>
   <div class="demo" id="demoBar" hidden>데모 모드예요. 저장되지 않아요. 파일 위쪽 GAS_URL에 웹앱 주소를 넣으면 실제 샘플 시트와 연결돼요.</div>
 </header>
-<details class="help"><summary>사용 방법 보기</summary><p>① 대표님: 업데이트할 상품 사진을 요일 칸에 끌어다 놓거나, 복사한 뒤 그 칸에 마우스를 두고 Ctrl+V ② 직원: 카드의 <b>샘플 연결</b>을 눌러 샘플 시트 상품 고르기 ③ <b>카톡 복사</b>로 채널톡·카톡에 붙여넣기 · 카드는 끌어서 다른 요일로 옮길 수 있어요.</p></details>
+<details class="help"><summary>사용 방법 보기</summary><p>① 대표님: 업데이트할 상품 사진을 요일 칸에 끌어다 놓거나, 복사한 뒤 그 칸에 마우스를 두고 Ctrl+V ② 직원: 카드의 <b>샘플 연결</b>을 눌러 샘플 시트 상품 고르기 ③ <b>카톡 복사</b>로 채널톡·카톡에 붙여넣기 ④ 그날 첫 사진을 올리면 #상품-업데이트-리스트에 자동으로 한 번 알림이 가요. 다시 알리고 싶으면 <b>슬랙으로 보내기</b> · 카드는 끌어서 다른 요일로 옮길 수 있어요.</p></details>
 
 <main id="board"></main>
 
@@ -142,6 +143,8 @@ const SIZE_URL = 'https://songsuyoun.github.io/thejsoo.github.io/%EC%82%AC%EC%9D
 const DAYS = ['일','월','화','수','목','금','토'];
 const DEMO = !GAS_URL;
 let weekStart = startOfWeek(new Date());
+// 슬랙 링크로 들어오면 그 주를 바로 보여주기 (?w=2026-12-07)
+{ const w=new URLSearchParams(location.search).get('w'); if(/^\d{4}-\d{2}-\d{2}$/.test(w||'')) weekStart=startOfWeek(parseYmd(w)); }
 let cards = [];       // 이번 주 카드
 let samples = [];     // 샘플 시트 행
 let sizesData = [];   // 사이즈 측정 시트 행(실측)
@@ -390,16 +393,32 @@ function shrink(file){
   });
 }
 async function addPhotos(files,date){
+  let added=0;
   for(const f of files){
     const temp={id:'tmp'+Math.random(),date,_uploading:true}; cards.push(temp); render();
     try{
       const dataUrl=await shrink(f);
       const {photoId}=await apiPost({action:'upload',dataUrl,fileName:date+'_'+(f.name&&f.name!=='image.png'?f.name.replace(/\.[^.]+$/,''):'붙여넣기_'+Date.now())+'.jpg'});
       const {card}=await apiPost({action:'add',date,photoId});
-      Object.keys(temp).forEach(k=>delete temp[k]); Object.assign(temp,card);
+      Object.keys(temp).forEach(k=>delete temp[k]); Object.assign(temp,card); added++;
     }catch(e){ cards.splice(cards.indexOf(temp),1); toast(e.message,4000); }
     render();
   }
+  if(added) slackDaily(date);
+}
+
+/* ---------- 사진 올리면 슬랙 자동 알림 (하루 한 번, 그날 첫 사진 때만) ---------- */
+async function slackDaily(date){
+  if(DEMO) return;
+  const today=ymd(new Date()), KEY='jsoo_board_slack_day';
+  try{ if(localStorage.getItem(KEY)===today) return; }catch(e){}
+  const link=location.origin+location.pathname+'?w='+ymd(startOfWeek(parseYmd(date)));
+  const text=`📸 신상 사진이 올라왔어요 · ${md(date)} 업데이트\n👉 <${link}|상품 업데이트 보드 바로가기>`;
+  try{
+    const r=await apiPost({action:'slackDaily',text});
+    try{ localStorage.setItem(KEY,today); }catch(e){}
+    if(r.sent) toast('슬랙에 오늘 첫 사진 알림을 보냈어요');
+  }catch(e){ console.warn('슬랙 자동 알림 실패',e); }
 }
 
 /* ---------- 카드 수정 ---------- */
@@ -578,6 +597,19 @@ $('#copyWeek').onclick=()=>{
   copy(`[${md(weekDates()[0])} ~ ${md(weekDates()[4])} 업데이트 일정]\n\n`+t);
 };
 
+/* ---------- 슬랙으로 보내기 (#상품-업데이트-리스트) ---------- */
+$('#slackWeek').onclick=async()=>{
+  const days=weekDates().filter(d=>cards.some(c=>c.date===d&&!c._uploading));
+  if(!days.length){ toast('이번 주에 올린 사진이 없어요'); return; }
+  const link=location.origin+location.pathname+'?w='+weekDates()[0];
+  const text=`📸 신상 사진이 추가됐어요\n${days.map(md).join(' · ')}\n👉 <${link}|상품 업데이트 보드 바로가기>`;
+  if(!confirm('#상품-업데이트-리스트에 보낼까요?\n\n'+days.map(md).join(' · '))) return;
+  const b=$('#slackWeek'); b.disabled=true; b.textContent='보내는 중…';
+  try{ await apiPost({action:'slack',text}); toast('슬랙에 보냈어요'); }
+  catch(e){ toast('슬랙 전송 실패: '+e.message,4000); }
+  finally{ b.disabled=false; b.textContent='슬랙으로 보내기'; }
+};
+
 /* ---------- 데모 데이터 ---------- */
 let demoCards=[];
 function demoGet(p){
@@ -589,6 +621,8 @@ function demoPost(b){
   if(b.action==='upload') return {ok:true,photoId:b.dataUrl};
   if(b.action==='add'){ const c={id:'d'+Date.now()+Math.random().toString(36).slice(2,5),date:b.date,photoId:b.photoId||'',vendor:'',product:'',inDate:'',status:'연결 필요',memo:''}; demoCards.push(c); return {ok:true,card:{...c}}; }
   if(b.action==='update'){ const c=demoCards.find(x=>x.id===b.id); Object.assign(c,b.fields); return {ok:true,card:{...c}}; }
+  if(b.action==='slackDaily'){ console.log('[데모] 슬랙 자동 알림\n'+b.text); return {ok:true,sent:true}; }
+  if(b.action==='slack'){ console.log('[데모] 슬랙 메시지\n'+b.text); return {ok:true}; }
   if(b.action==='remove'){ demoCards=demoCards.filter(x=>x.id!==b.id); return {ok:true}; }
   if(b.action==='updateSample'){ return {ok:true,rows:DEMO_SAMPLES.filter(sm=>sm.vendor===b.vendor&&sm.inDate===b.inDate&&norm(splitName(sm.name)[0])===norm(b.product)).length}; }
 }
