@@ -387,6 +387,7 @@ body { font-family: 'Noto Sans KR', sans-serif; background: #EEF1F7; color: var(
             <button class="download-btn" onclick="downloadAndSave()" id="save-btn">
               ⬇ 발주서 저장 (내 컴퓨터 + 구글 드라이브)
             </button>
+            <div id="slack-status" style="display:none; font-size:12px; margin-top:8px; padding:8px 12px; border-radius:6px;"></div>
             <div id="drive-status" style="display:none; font-size:12px; margin-top:8px; padding:8px 12px; border-radius:6px;"></div>
           </div>
           <span class="reset-link" onclick="resetAll()">↺ 처음으로 돌아가기</span>
@@ -1044,6 +1045,11 @@ async function run() {
     saipEmpty.textContent = '사입 품절 항목 없음 ✓';
     saipEmpty.style.color = '#4A9A50';
   }
+  // 슬랙 #품절리스트 자동 전송 (처리 1회당 1번)
+  sendSoldOutToSlack(
+    soldOutItems.length ? document.getElementById('soldout-copy-text').textContent : '',
+    saipSoldOutItems.length ? document.getElementById('saip-soldout-copy-text').textContent : ''
+  );
   const alertsBody = document.getElementById('alerts-body');
   let alertsHtml = '';
   if (marcelItems.length > 0) {
@@ -1209,6 +1215,25 @@ function downloadAndSave() {
   });
 }
 
+
+function sendSoldOutToSlack(makeText, saipText) {
+  const st = document.getElementById('slack-status');
+  const parts = [makeText, saipText].filter(Boolean);
+  if (!parts.length) { st.style.display='none'; return; }
+  const setSt = (msg, bg, color, border) => {
+    st.style.display='block'; st.style.background=bg; st.style.color=color;
+    st.style.border='0.5px solid '+border; st.textContent=msg;
+  };
+  setSt('⏳ 슬랙 #품절리스트 전송 중...', '#F5F5F5', '#555', '#DDD');
+  fetch(GAS_DRIVE_URL, {
+    method: 'POST', mode: 'no-cors',
+    headers: {'Content-Type': 'text/plain'},
+    body: JSON.stringify({ type: 'slack', text: parts.join('\n\n') })
+  })
+  .then(() => setSt('✓ 슬랙 #품절리스트 전송 완료 (안 보이면 슬랙 확인 요청)', '#F0FFF2', '#2E7D32', '#B2E5B9'))
+  .catch(err => setSt('슬랙 전송 실패: ' + err.message, '#FFF2F2', '#E85D5D', '#FFBBBB'));
+}
+
 function downloadFile() {
   if (!outputWb) return;
   const base = stockFileName.replace(/\.[^.]+$/, '');
@@ -1220,6 +1245,7 @@ function downloadFile() {
 function closeMissingPopup() { document.getElementById('missing-popup').classList.remove('show'); }
 
 function resetAll() {
+  const _s=document.getElementById('slack-status'); if(_s) _s.style.display='none';
   stockWb = null; outputWb = null; stockFileName = '';
   document.getElementById('stock-file').value = '';
   document.getElementById('stock-name').textContent = '';
