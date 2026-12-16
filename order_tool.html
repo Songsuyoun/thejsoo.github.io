@@ -1046,9 +1046,11 @@ async function run() {
     saipEmpty.style.color = '#4A9A50';
   }
   // 슬랙 #품절리스트 자동 전송 (처리 1회당 1번)
+  const slackEsc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const slackLines = it => `• ${slackEsc(it.name)}${it.opt ? ' / 옵션: ' + slackEsc(it.opt) : ''}`;
   sendSoldOutToSlack(
-    soldOutItems.length ? document.getElementById('soldout-copy-text').textContent : '',
-    saipSoldOutItems.length ? document.getElementById('saip-soldout-copy-text').textContent : ''
+    soldOutItems.length ? ['🚫 *[제작 상품 품절]*', ...soldOutItems.map(slackLines)].join('\n') : '',
+    saipSoldOutItems.length ? ['*[사입 상품 품절]*', ...saipSoldOutItems.map(slackLines)].join('\n') : ''
   );
   const alertsBody = document.getElementById('alerts-body');
   let alertsHtml = '';
