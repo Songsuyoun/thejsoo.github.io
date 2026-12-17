@@ -37,9 +37,12 @@ window.JSOO_TALK_CONFIG = {
 
   // 문의 유형 (워크플로우)
   categories: [
-    { id: 'delivery', label: '주문·배송', needOrder: true, ask: '배송이 궁금하신 주문을 골라 주세요.' },
+    { id: 'delivery', label: '주문·배송', needOrder: true, ask: '문의하실 주문을 골라 주세요.',
+      types: ['배송 조회', '취소·변경 요청', '기타'],
+      typeAsk: { '취소·변경 요청': '취소 또는 변경(옵션·배송지)하실 내용을 알려 주세요.' } },
     { id: 'exchange', label: '교환·반품', needOrder: true, ask: '교환·반품할 주문을 골라 주세요.',
-      types: ['사이즈 교환', '색상 교환', '반품', '불량·오배송'] },
+      types: ['교환', '반품', '불량·오배송'],
+      typeAsk: { '교환': '원하시는 사이즈·색상을 알려 주세요. (예: M → S, 블랙 → 아이보리)', '반품': '반품 사유를 간단히 알려 주세요. (예: 사이즈가 안 맞아요)' } },
     { id: 'size', label: '사이즈·소재', needOrder: false, ask: '궁금하신 상품명과 키·평소 입는 사이즈를 알려 주세요.' },
     { id: 'restock', label: '입고 일정', needOrder: false, ask: '입고가 궁금하신 상품명과 색상·사이즈를 알려 주세요.' },
     { id: 'etc', label: '기타 문의', needOrder: false, ask: '궁금하신 내용을 편하게 남겨 주세요.' }

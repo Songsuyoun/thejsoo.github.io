@@ -174,6 +174,8 @@
   #home .scroll{position:relative;z-index:2}
   #home .home-body{margin-top:calc(51.3% - 10px)}
   #home .card{box-shadow:0 6px 24px rgba(30,27,25,.07),0 1px 2px rgba(30,27,25,.04);border-color:rgba(236,230,220,.9)}
+  .flownav{display:flex;gap:14px;margin:2px 0 0 29px}
+  .flownav .link{font-size:12.5px;color:#8A8178;background:none;border:0;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -420,6 +422,7 @@
       $('attachBtn').disabled = false;
     } else {
       out += renderFlow();
+      if (flow && flow.cat) out += '<div class="flownav"><button type="button" class="link" data-nav="back">← 이전</button><button type="button" class="link" data-nav="reset">처음부터 다시</button></div>';
     }
     $('msgs').innerHTML = out;
     bindFlow();
@@ -434,7 +437,7 @@
     var cat = flow.cat ? CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] : null;
     h += '<div class="chips">' + CFG.categories.map(function (x) {
       var on = flow.cat === x.id;
-      return '<button class="chip" data-cat="' + x.id + '"' + (on ? ' style="background:#231F20;color:#fff;border-color:#231F20"' : '') + (flow.cat ? ' disabled' : '') + '>' + U.esc(x.label) + '</button>';
+      return '<button class="chip" data-cat="' + x.id + '"' + (on ? ' style="background:#231F20;color:#fff;border-color:#231F20"' : '') + '>' + U.esc(x.label) + '</button>';
     }).join('') + '</div>';
     if (!cat) { setInput(false, '위에서 문의 유형을 골라 주세요'); return h; }
 
@@ -472,7 +475,7 @@
       return h;
     }
     // 마지막: 자세한 내용 입력
-    var ask = cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.') : cat.ask;
+    var ask = cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : (cat.typeAsk && cat.typeAsk[flow.type]) || (flow.type === '배송 조회' ? '궁금하신 점을 남겨 주세요. 배송 현황은 바로 확인해서 알려드릴게요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.')) : cat.ask;
     h += '<div class="b them">' + fmt(ask) + '</div>';
     setInput(true, '내용을 입력하고 보내 주세요');
     return h;
@@ -482,7 +485,15 @@
 
   function bindFlow() {
     document.querySelectorAll('[data-cat]').forEach(function (b) {
-      b.onclick = function () { flow = { step: 'x', cat: b.getAttribute('data-cat') }; render(); };
+      b.onclick = function () { var id = b.getAttribute('data-cat'); if (flow && flow.cat === id) return; flow = { step: 'x', cat: id }; render(); };
+    });
+    document.querySelectorAll('[data-nav]').forEach(function (b) {
+      b.onclick = function () {
+        if (b.getAttribute('data-nav') === 'reset' || (!flow.type && !flow.order)) flow = { step: 'cat' };
+        else if (flow.type) delete flow.type;
+        else delete flow.order;
+        render();
+      };
     });
     var gf = $('guestForm');
     if (gf) gf.onsubmit = function (e) {

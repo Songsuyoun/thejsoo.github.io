@@ -642,6 +642,7 @@
     if (!CFG.ship || !CFG.ship.on || !window.JSOO_CAFE24_BRIDGE) return;
     S.conversations().forEach(function (c) {
       if (c.category !== 'delivery' || c.autoShip || shipTried[c.id] || c.status === 'closed') return;
+      if (c.detail && c.detail !== '배송 조회') return;   // 취소·변경 문의엔 배송 현황 자동 답변 안 함
       if (!c.order || !/^\d{8}-\d{7}$/.test(c.order.no || '') || Date.now() - (c.createdAt || 0) > 6 * 3600e3) return;
       shipTried[c.id] = 1;
       S.claimAutoShip(c.id).then(function (ok) {
