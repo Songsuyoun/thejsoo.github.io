@@ -108,7 +108,7 @@
       frame = document.createElement('iframe');
       frame.id = 'jsoo-talk-frame';
       frame.title = '더제이수 고객센터';
-      frame.src = base + 'customer.html?v=20261217i&member=' + encodeURIComponent(member === '0' ? '0' : member === 'demo' ? 'demo' : 'auto');
+      frame.src = base + 'customer.html?v=20261217j&member=' + encodeURIComponent(member === '0' ? '0' : member === 'demo' ? 'demo' : 'auto');
       frame.addEventListener('load', sendPage);
       document.body.appendChild(frame);
     } else sendPage();

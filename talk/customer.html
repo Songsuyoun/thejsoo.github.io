@@ -9,41 +9,38 @@
 <style>
   *,*::before,*::after{box-sizing:border-box}
   html,body{margin:0;height:100%}
-  body{font-family:'Noto Sans KR',sans-serif;color:#231F20;background:#F6F4EF;-webkit-font-smoothing:antialiased}
+  body{font-family:NotoSansKR,'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Helvetica Neue','맑은 고딕','Segoe UI',Roboto,system-ui,sans-serif;color:rgba(0,0,0,.85);letter-spacing:-.1px;background:#F6F4EF;-webkit-font-smoothing:antialiased}
   button,input,textarea{font-family:inherit;color:inherit}
   .serif{font-family:'Noto Sans KR',sans-serif;font-weight:700;letter-spacing:-.5px}
   .app{height:100%;display:flex;flex-direction:column;max-width:480px;margin:0 auto;background:#F6F4EF;position:relative;overflow:hidden}
   .hidden{display:none!important}
 
   /* 홈 */
-  .hero{position:relative;height:170px;flex-shrink:0;background:linear-gradient(160deg,#E4DED3,#D3CBBE)}
-  .hero::after{content:'';position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(rgba(246,244,239,0),#F6F4EF)}
-  .hero .logo{position:absolute;left:22px;bottom:16px;font-size:32px;line-height:1;z-index:1}
+  .hero{position:relative;aspect-ratio:780/320;min-height:150px;flex-shrink:0;background:#E4DED3 url('hero-default.jpg') center/cover no-repeat}
+  .hero::after{content:'';position:absolute;left:0;right:0;bottom:0;height:70%;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.28))}
+  .hero .logo{position:absolute;left:20px;bottom:16px;font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.4px;color:#fff;z-index:1}
+  .hero .hlink{position:absolute;right:18px;bottom:20px;font-size:13px;line-height:18px;color:rgba(255,255,255,.9);z-index:1}
   .xbtn{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(35,31,32,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
   .scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
   .home-body{padding:4px 16px 16px;display:flex;flex-direction:column;gap:10px}
   .card{background:#fff;border-radius:18px;padding:18px}
   .who{display:flex;gap:12px;align-items:center;margin-bottom:14px}
   .mark{width:40px;height:40px;border-radius:20px;border:1px solid #231F20;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
-  .who b{display:block;font-size:15px}
-  .who span{font-size:12px;color:#5A5651}
-  .hours{display:grid;grid-template-columns:56px 1fr;row-gap:6px;font-size:13px;background:#F6F4EF;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  .who b{display:block;font-size:16px;line-height:20px;font-weight:700}
+  .who span{font-size:13px;line-height:18px;color:rgba(0,0,0,.55)}
+  .hours{display:grid;grid-template-columns:56px 1fr;row-gap:6px;font-size:15px;line-height:20px;background:#F6F4EF;border-radius:10px;padding:12px 14px;margin-bottom:14px}
   .hours span:nth-child(odd){color:#6B6762}
-  .primary{width:100%;min-height:52px;border-radius:26px;border:0;background:#231F20;color:#fff;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
-  .state{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:#5A5651;margin-top:12px}
+  .primary{width:100%;min-height:52px;border-radius:14px;border:0;background:#EDE5D6;color:rgba(0,0,0,.85);font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+  .state{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;line-height:18px;color:rgba(0,0,0,.55);margin-top:12px}
   .dot{width:8px;height:8px;border-radius:4px;background:#B8B3AD}
   .dot.on{background:#3A8F5C}
-  .faq-title{font-size:13px;font-weight:700;margin-bottom:4px}
-  .faq a{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid #F0EEEB;text-decoration:none;color:#231F20;font-size:14px;cursor:pointer}
-  .faq a:last-child{border-bottom:0}
-  .faq-ans{font-size:13px;color:#3D3935;line-height:1.6;background:#F6F4EF;border-radius:10px;padding:10px 12px;margin:4px 0 8px}
   .other{display:flex;align-items:center;gap:10px}
-  .other div{flex:1;font-size:13px;color:#5A5651}
+  .other div{flex:1;font-size:14px;color:rgba(0,0,0,.55)}
   .circle{width:44px;height:44px;border-radius:22px;background:#F6F4EF;color:#231F20;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:none}
   .resume{display:flex;align-items:center;gap:12px;cursor:pointer;border:0;width:100%;text-align:left;background:#fff}
   .resume .t{flex:1;min-width:0}
-  .resume .t b{font-size:14px;display:block}
-  .resume .t span{font-size:12px;color:#5A5651;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .resume .t b{font-size:16px;line-height:20px;display:block}
+  .resume .t span{font-size:14px;line-height:20px;color:#5A5651;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .badge{min-width:20px;height:20px;border-radius:10px;background:#231F20;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 6px}
 
   /* 채팅 */
@@ -51,34 +48,34 @@
   .iconbtn{width:44px;height:44px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#231F20}
   .chead .mark{width:36px;height:36px;font-size:14px}
   .chead .t{flex:1}
-  .chead .t b{display:block;font-size:15px}
-  .chead .t span{font-size:11px;color:#5A5651}
+  .chead .t b{display:block;font-size:16px;line-height:20px}
+  .chead .t span{font-size:12px;color:#5A5651}
   .msgs{padding:16px;display:flex;flex-direction:column;gap:10px}
-  .b{max-width:82%;padding:11px 14px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .b{max-width:82%;padding:11px 14px;font-size:16px;line-height:22px;white-space:pre-wrap;word-break:break-word}
   .b.them{background:#fff;border-radius:4px 16px 16px 16px;align-self:flex-start}
   .b.me{background:#231F20;color:#fff;border-radius:16px 4px 16px 16px;align-self:flex-end}
-  .by{font-size:11px;color:#6B6762;margin:0 0 -6px 2px}
-  .at{font-size:10px;color:#8A857F;align-self:flex-end;margin-top:-6px}
+  .by{font-size:13px;font-weight:700;color:#6B6762;margin:0 0 -6px 2px}
+  .at{font-size:11px;color:#8A857F;align-self:flex-end;margin-top:-6px}
   .at.l{align-self:flex-start}
-  .sys{align-self:center;font-size:11px;color:#5A5651;background:#ECE8E0;border-radius:12px;padding:6px 12px;text-align:center}
+  .sys{align-self:center;font-size:13px;color:#5A5651;background:#ECE8E0;border-radius:12px;padding:6px 12px;text-align:center}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .chip{min-height:40px;padding:0 15px;border-radius:20px;border:1px solid #D6D1C7;background:#fff;font-size:13px;cursor:pointer}
+  .chip{min-height:40px;padding:0 15px;border-radius:20px;border:1px solid #D6D1C7;background:#fff;font-size:15px;cursor:pointer}
   .chip:hover{border-color:#231F20}
   .pick{background:#fff;border-radius:4px 16px 16px 16px;padding:14px;display:flex;flex-direction:column;gap:8px;max-width:92%}
-  .pick .q{font-size:14px}
-  .pick .note{font-size:11px;color:#5A5651;margin-top:-4px}
+  .pick .q{font-size:16px;line-height:22px}
+  .pick .note{font-size:13px;color:#5A5651;margin-top:-4px}
   .order{display:flex;gap:10px;align-items:center;border:1px solid #E2DFDB;border-radius:12px;padding:10px;background:#fff;cursor:pointer;text-align:left;width:100%}
   .order:hover{border-color:#231F20}
   .thumb{width:40px;height:50px;border-radius:6px;background:#E7E4E0;flex-shrink:0}
-  .order b{display:block;font-size:13px}
-  .order span{font-size:12px;color:#5A5651}
+  .order b{display:block;font-size:15px;line-height:20px}
+  .order span{font-size:13px;color:#5A5651}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .opt{min-height:42px;border-radius:10px;border:1px solid #D6D1C7;background:#fff;font-size:13px;cursor:pointer}
+  .opt{min-height:42px;border-radius:10px;border:1px solid #D6D1C7;background:#fff;font-size:15px;cursor:pointer}
   .opt:hover{border-color:#231F20}
-  .field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5A5651}
-  .field input{height:44px;border:1px solid #E2DFDB;border-radius:10px;padding:0 12px;font-size:15px;color:#231F20;background:#FAF9F7}
-  .small{min-height:44px;border-radius:10px;border:0;background:#231F20;color:#fff;font-size:14px;font-weight:500;cursor:pointer}
-  .link{border:0;background:none;font-size:12px;color:#5A5651;text-decoration:underline;cursor:pointer;padding:6px 0}
+  .field{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#5A5651}
+  .field input{height:44px;border:1px solid #E2DFDB;border-radius:10px;padding:0 12px;font-size:16px;color:#231F20;background:#FAF9F7}
+  .small{min-height:44px;border-radius:10px;border:0;background:#231F20;color:#fff;font-size:16px;font-weight:500;cursor:pointer}
+  .link{border:0;background:none;font-size:14px;color:#5A5651;text-decoration:underline;cursor:pointer;padding:6px 0}
   .lightbox{position:fixed;inset:0;background:rgba(20,18,18,.9);display:flex;align-items:center;justify-content:center;z-index:100;cursor:zoom-out;padding:16px}
   .lightbox img{max-width:100%;max-height:100%;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
   .lightbox .lbx{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:22px;cursor:pointer}
@@ -86,17 +83,17 @@
   .mimg{display:block;margin-top:6px;max-width:220px;max-height:260px;border-radius:10px;cursor:zoom-in;background:#E7E4E0}
   .attach{width:44px;height:44px;border:0;border-radius:22px;background:#F2F0EB;color:#231F20;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
   .attach:disabled{opacity:.35;cursor:default}
-  .pagecard{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #E2DFDB;border-radius:12px;padding:8px 10px;max-width:92%;font-size:12px;color:#5A5651}
+  .pagecard{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #E2DFDB;border-radius:12px;padding:8px 10px;max-width:92%;font-size:13px;color:#5A5651}
   .pagecard img,.pagecard .ph{width:40px;height:50px;border-radius:6px;object-fit:cover;background:#E7E4E0;flex-shrink:0}
-  .pagecard b{display:block;color:#231F20;font-size:13px;font-weight:500;line-height:1.4}
+  .pagecard b{display:block;color:#231F20;font-size:15px;font-weight:500;line-height:1.4}
   .pageref{margin-top:6px;font-size:11px;opacity:.8}
   .ordercard{background:rgba(255,255,255,.12);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:12px;line-height:1.5}
   .foot{background:#fff;border-top:1px solid #ECEAE7;padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;flex-shrink:0}
-  .foot textarea{flex:1;min-height:44px;max-height:120px;border:0;border-radius:22px;padding:11px 16px;font-size:15px;background:#F2F0EB;resize:none;line-height:1.45}
+  .foot textarea{flex:1;min-height:44px;max-height:120px;border:0;border-radius:22px;padding:11px 16px;font-size:16px;background:#F2F0EB;resize:none;line-height:1.45}
   .send{width:44px;height:44px;border:0;border-radius:22px;background:#231F20;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
   .send:disabled{background:#B8B3AD}
   .tabs{height:58px;flex-shrink:0;background:#fff;border-top:1px solid #ECEAE7;display:grid;grid-template-columns:1fr 1fr}
-  .tabs button{border:0;background:#fff;font-size:12px;color:#6B6762;cursor:pointer}
+  .tabs button{border:0;background:#fff;font-size:13px;color:#6B6762;cursor:pointer}
   .tabs button.on{color:#231F20;font-weight:700}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
@@ -108,7 +105,7 @@
   <section id="home" style="display:flex;flex-direction:column;height:100%">
     <div class="hero">
       <button class="xbtn" data-close aria-label="상담창 닫기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <div class="logo serif" id="brandEn"></div>
+      <div class="logo" id="brandEn">더제이수</div>
     </div>
     <div class="scroll">
       <div class="home-body">
@@ -123,15 +120,6 @@
           <div class="t"><b>진행 중인 상담</b><span id="resumeText"></span></div>
           <span class="badge hidden" id="resumeBadge"></span>
         </button>
-        <div class="card faq">
-          <div class="faq-title">자주 묻는 질문</div>
-          <a data-faq="0">주문한 상품은 언제 출고되나요?<span>›</span></a>
-          <div class="faq-ans hidden">당일발송 상품은 평일 오후 4시까지 결제하시면 당일 출고돼요. 순차배송 상품은 입고되는 대로 바로 보내드려요.</div>
-          <a data-faq="1">교환·반품은 어떻게 하나요?<span>›</span></a>
-          <div class="faq-ans hidden">상품을 받으신 날부터 7일 안에 마이페이지 &gt; 주문내역에서 접수하실 수 있어요. 단순 변심은 왕복 배송비가 있어요.</div>
-          <a data-faq="2">내게 맞는 사이즈 고르기<span>›</span></a>
-          <div class="faq-ans hidden">상품 상세의 실측 사이즈를 가지고 계신 옷과 비교해 보세요. 애매하시면 문의하기로 키와 평소 사이즈를 남겨 주세요.</div>
-        </div>
         <div class="card other">
           <div>다른 방법으로 문의</div>
           <a class="circle" href="#" aria-label="네이버 톡톡으로 문의">N</a>
@@ -165,9 +153,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261217i"></script>
-<script src="config.js?v=20261217i"></script>
-<script src="store.js?v=20261217i"></script>
+<script src="firebase-config.js?v=20261217j"></script>
+<script src="config.js?v=20261217j"></script>
+<script src="store.js?v=20261217j"></script>
 <script>
 (function () {
   'use strict';
@@ -203,7 +191,8 @@
   var convId = null;
 
   /* 홈 그리기 */
-  $('brandEn').textContent = CFG.brandEn;
+  $('brandEn').textContent = CFG.brand;
+  S.publicHome().then(function (p) { if (p && /^https:\/\//.test(p.heroUrl || '')) document.querySelector('.hero').style.backgroundImage = 'url("' + p.heroUrl.replace(/"/g, '') + '")'; }, function () {});
   $('brandName').textContent = CFG.brand + ' 고객센터';
   $('slogan').textContent = CFG.slogan;
   var ht = H.hoursText();
@@ -256,9 +245,7 @@
   document.querySelectorAll('[data-close]').forEach(function (b) {
     b.onclick = function () { if (window.parent !== window) window.parent.postMessage({ jsooTalk: 'close' }, '*'); else show('home'); };
   });
-  document.querySelectorAll('[data-faq]').forEach(function (a) {
-    a.onclick = function () { a.nextElementSibling.classList.toggle('hidden'); };
-  });
+
 
   function openChat() {
     $('chatTitle').textContent = CFG.brand;

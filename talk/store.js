@@ -205,6 +205,21 @@
       return Object.assign({ id: ref.id, messages: [] }, c);
     },
 
+    // 상담창 공개 설정(상단 이미지 등) — 고객도 읽을 수 있는 public/home 문서
+    publicHome: function () {
+      return db.collection('public').doc('home').get().then(function (d) { return d.exists ? d.data() : {}; });
+    },
+    setHeroImage: function (file) {
+      if (!file || !/^image\//.test(file.type || 'image/')) return Promise.reject(new Error('사진 파일만 올릴 수 있어요'));
+      return shrinkImage(file, 1560, 0.86).then(function (r) {
+        var ref = app.storage().ref('public/hero-' + Date.now() + '.jpg');
+        return ref.put(r.blob, { contentType: 'image/jpeg' }).then(function () { return ref.getDownloadURL(); }).then(function (url) {
+          return db.collection('public').doc('home').set({ heroUrl: url, updatedAt: Date.now(), by: (me && me.nick) || '' }, { merge: true }).then(function () { return url; });
+        });
+      });
+    },
+    resetHeroImage: function () { return db.collection('public').doc('home').set({ heroUrl: '', updatedAt: Date.now() }, { merge: true }); },
+
     // 사진 보내기: 휴대폰에서 먼저 가로·세로 최대 1280px JPG로 줄여서 올려요 (보통 3~5MB → 0.2~0.4MB)
     sendImage: function (convId, file, msg) {
       if (!file || !/^image\//.test(file.type || 'image/')) return Promise.reject(new Error('사진 파일만 보낼 수 있어요'));

@@ -148,6 +148,10 @@
   .mimg{display:block;margin-top:6px;max-width:220px;max-height:260px;border-radius:10px;cursor:zoom-in;background:#E7E4E0}
   .attach{min-width:44px;border-radius:10px;border:1px solid #E2DFDB;background:#fff;color:#231F20;display:flex;align-items:center;justify-content:center;cursor:pointer}
   .attach:hover{border-color:#231F20}
+  .dbadge{display:inline-block;font-size:11px;font-weight:700;border-radius:10px;padding:1px 8px;margin-top:3px}
+  .dbadge.ok{background:#E3F1E7;color:#1F6B3A}
+  .dbadge.over{background:#FBE3E1;color:#B3261E}
+  .dbadge.ship{background:#E7EEF8;color:#2B5A9B}
   .npops{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:60;width:300px;max-width:calc(100vw - 40px)}
   .npop{display:block;width:100%;text-align:left;background:#fff;border:1px solid #E2DFDB;border-left:4px solid #231F20;border-radius:12px;padding:11px 32px 11px 14px;box-shadow:0 10px 28px rgba(35,31,32,.18);font-size:13px;line-height:1.45;cursor:pointer;position:relative;animation:npIn .2s ease-out}
   .npop b{font-size:13px}.npop .k{color:#6B6762;font-size:12px}
@@ -330,6 +334,20 @@
         <button class="btn dark" style="min-height:40px">추가·수정</button>
       </form>
       <div class="soon">퇴사한 직원은 '삭제'를 누르면 바로 상담 화면에 못 들어와요. 관리자는 직원 관리와 테스트 대화 지우기를 할 수 있어요.</div>
+
+      <h2 style="margin:18px 0 0;font-size:18px">고객 상담창 꾸미기 <span style="font-size:13px;font-weight:400;color:#5A5651">고객이 '1:1 문의'를 누르면 맨 위에 보이는 사진</span></h2>
+      <div style="background:#fff;border:1px solid #E2DFDB;border-radius:12px;padding:16px;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+        <div id="heroPrev" style="position:relative;width:390px;max-width:100%;aspect-ratio:780/320;border-radius:12px;background:#E4DED3 url('hero-default.jpg') center/cover no-repeat;overflow:hidden">
+          <div style="position:absolute;inset:auto 0 0 0;height:70%;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.28))"></div>
+          <b style="position:absolute;left:16px;bottom:12px;color:#fff;font-size:22px;letter-spacing:-.4px">더제이수</b>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:#5A5651;line-height:1.6;flex:1;min-width:220px">
+          <div>가로로 긴 사진이 잘 어울려요 (권장 1560×640). 올리면 자동으로 줄여서 저장하고, 고객 상담창에 바로 바뀌어요.</div>
+          <div style="display:flex;gap:8px"><button class="btn dark" id="heroUpBtn" type="button">사진 바꾸기</button><button class="btn" id="heroResetBtn" type="button">기본 사진으로</button></div>
+          <input type="file" id="heroFile" accept="image/*" hidden>
+          <div id="heroInfo"></div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -338,9 +356,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261217i"></script>
-<script src="config.js?v=20261217i"></script>
-<script src="store.js?v=20261217i"></script>
+<script src="firebase-config.js?v=20261217j"></script>
+<script src="config.js?v=20261217j"></script>
+<script src="store.js?v=20261217j"></script>
 <script>
 (function () {
   'use strict';
@@ -397,7 +415,22 @@
   $('navChat').onclick = function () { nav('navChat'); };
   $('navMacro').onclick = function () { nav('navMacro'); };
   $('navStaff').onclick = function () { nav('navStaff'); };
+  function heroPreview() {
+    S.publicHome().then(function (p) {
+      var u = p && /^https:\/\//.test(p.heroUrl || '') ? p.heroUrl : 'hero-default.jpg';
+      $('heroPrev').style.backgroundImage = 'url("' + u.replace(/"/g, '') + '")';
+      $('heroInfo').textContent = p && p.heroUrl ? '지금: 직접 올린 사진' + (p.by ? ' · ' + p.by + '님이 바꿈' : '') + (p.updatedAt ? ' · ' + new Date(p.updatedAt).toLocaleDateString('ko-KR') : '') : '지금: 기본 사진';
+    }, function () { $('heroInfo').textContent = '사진 정보를 불러오지 못했어요'; });
+  }
+  $('heroUpBtn').onclick = function () { $('heroFile').click(); };
+  $('heroFile').onchange = function () {
+    var f = $('heroFile').files && $('heroFile').files[0]; $('heroFile').value = ''; if (!f) return;
+    toast('사진을 올리는 중…');
+    S.setHeroImage(f).then(function () { toast('상단 사진을 바꿨어요'); heroPreview(); }, function (e) { toast((e && e.message) || '사진을 바꾸지 못했어요 (관리자만 가능)'); });
+  };
+  $('heroResetBtn').onclick = function () { if (confirm('기본 사진으로 되돌릴까요?')) S.resetHeroImage().then(function () { toast('기본 사진으로 되돌렸어요'); heroPreview(); }, function () { toast('바꾸지 못했어요 (관리자만 가능)'); }); };
   function renderStaff() {
+    heroPreview();
     var me = S.me() || {};
     $('staffRows').innerHTML = S.staffList().map(function (x) {
       return '<tr><td>' + U.esc(x.email) + '</td><td>' + U.esc(x.name) + '</td><td><b>' + U.esc(x.nick) + '</b></td><td>' + (x.role === 'admin' ? '관리자' : '직원') + '</td><td>' +
@@ -587,7 +620,6 @@
   /* 오른쪽 도우미 */
   function renderSide(c) {
     var g = CFG.guides[c.category] || [];
-    var recWord = { delivery: '배송', exchange: '교환', size: '상품', restock: '배송', etc: '인사' }[c.category] || ''; var recs = S.macros().filter(function (m) { return recWord && m.cat && m.cat.indexOf(recWord) >= 0; }).slice(0, 3);
     var h = '<h3>CS 도우미</h3>';
     h += '<div class="box"><div><span class="k">고객</span> ' + U.esc(c.customer.name) + (c.customer.member ? ' · 회원' : ' · 비회원') + '</div>' +
       '<div><span class="k">연락처</span> ' + U.esc(c.customer.phone || '-') + '</div>' +
@@ -600,9 +632,7 @@
       '<span style="line-height:1.5">' + U.esc(pg.title || pg.url) + (pg.productNo ? '<br><span class="k">상품번호 ' + U.esc(pg.productNo) + ' · 새 창에서 보기 ↗</span>' : '<br><span class="k">새 창에서 보기 ↗</span>') + '</span></a></div>';
     h += '<div class="box" id="c24"></div>';
     if (g.length) h += '<div><h3 style="margin-bottom:6px">처리 방법</h3><ol>' + g.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ol></div>';
-    if (recs.length) h += '<div style="display:flex;flex-direction:column;gap:8px"><h3>추천 매크로</h3>' + recs.map(function (m) { return '<button class="rec" data-mid="' + m.id + '"><b>/' + U.esc(m.key) + '</b>' + U.esc(U.fill(m.text, c)) + '</button>'; }).join('') + '</div>';
     $('side').innerHTML = h;
-    $('side').querySelectorAll('[data-mid]').forEach(function (b) { b.onclick = function () { insertMacro(b.getAttribute('data-mid'), false); }; });
     renderC24(c);
   }
 
@@ -635,6 +665,18 @@
       if (state.sel === id) { var cc = S.conversation(id); if (cc) renderC24(cc); }
     });
   }
+  // 받은 날(배송완료일) 포함 며칠째인지 — 교환·반품 7일 기준으로 색 표시
+  function kstDay(d) { var t = new Date(d + 'T00:00:00+09:00').getTime(); return isNaN(t) ? null : Math.floor((t + 9 * 3600e3) / 864e5); }
+  function dayBadge(it) {
+    var today = Math.floor((Date.now() + 9 * 3600e3) / 864e5);
+    if (it.delivered) {
+      var n = today - kstDay(it.delivered) + 1; if (isNaN(n)) return '';
+      var ok = n <= 7;
+      return '<span class="dbadge ' + (ok ? 'ok' : 'over') + '">받은 지 ' + n + '일째' + (ok ? ' · 교환·반품 ' + (7 - n) + '일 남음' : ' · 7일 지남') + '</span>';
+    }
+    if (it.shipped) { var m = today - kstDay(it.shipped); return isNaN(m) ? '' : '<span class="dbadge ship">출고 ' + (m <= 0 ? '오늘' : m + '일 전') + ' · 배송 중</span>'; }
+    return '';
+  }
   function money(v) { var n = Math.round(+v || 0); return n ? n.toLocaleString('ko-KR') + '원' : ''; }
   function renderC24(c) {
     var el = $('c24'); if (!el) return;
@@ -656,7 +698,7 @@
         (o.items || []).map(function (it) {
           return '<div style="margin-top:4px;line-height:1.5">' + U.esc(it.name) + (it.qty > 1 ? ' ×' + it.qty : '') +
             (it.option ? '<br><span class="k">' + U.esc(it.option) + '</span>' : '') +
-            '<br><span class="tag">' + U.esc(it.statusText || it.status || '') + '</span>' +
+            '<br><span class="tag">' + U.esc(it.statusText || it.status || '') + '</span> ' + dayBadge(it) +
             (it.invoice ? ' <span class="k">' + U.esc(it.courier) + ' ' + U.esc(it.invoice) + '</span> <button class="btn" style="min-height:24px;padding:0 8px;font-size:11px" data-inv="' + U.esc((it.courier ? it.courier + ' ' : '') + it.invoice) + '">송장 넣기</button>' : '') +
             '</div>';
         }).join('') + '</div>';

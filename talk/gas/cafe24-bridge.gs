@@ -138,7 +138,7 @@ function findOrders_(req) {
       amount: o.actual_order_amount ? o.actual_order_amount.payment_amount || o.actual_order_amount.order_price_amount : o.payment_amount,
       buyer: o.billing_name || '', member: o.member_id || '',
       items: (o.items || []).map(function (it) {
-        return { name: it.product_name, option: it.option_value || '', qty: it.quantity, status: it.order_status, statusText: it.status_text || '', invoice: it.tracking_no || '', courier: it.shipping_company_name || '' };
+        return { name: it.product_name, option: it.option_value || '', qty: it.quantity, status: it.order_status, statusText: it.status_text || '', invoice: it.tracking_no || '', courier: it.shipping_company_name || '', shipped: String(it.shipped_date || '').slice(0, 10), delivered: String(it.delivered_date || '').slice(0, 10) };
       })
     };
   });

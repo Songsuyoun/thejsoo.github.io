@@ -8,6 +8,9 @@ service firebase.storage {
     function isStaff() {
       return isOwner() || (verified() && firestore.exists(/databases/(default)/documents/staff/$(request.auth.token.email)));
     }
+    function isAdmin() {
+      return isOwner() || (verified() && firestore.get(/databases/(default)/documents/staff/$(request.auth.token.email)).data.role == 'admin');
+    }
     function convOwner(cid) {
       return request.auth != null
         && firestore.get(/databases/(default)/documents/conversations/$(cid)).data.customerUid == request.auth.uid;
@@ -20,6 +23,12 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
       allow update: if false;
       allow delete: if isOwner();
+    }
+    // 상담창 상단 이미지: 누구나 보기, 관리자만 올리기
+    match /public/{file} {
+      allow read: if true;
+      allow create: if isAdmin() && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      allow update, delete: if isOwner();
     }
     match /{all=**} { allow read, write: if false; }
   }

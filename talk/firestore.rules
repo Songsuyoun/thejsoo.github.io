@@ -21,6 +21,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // 상담창 공개 설정(상단 이미지): 누구나 읽기, 관리자만 수정
+    match /public/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // 매크로·설정: 직원만
     match /macros/{id} { allow read, write: if isStaff(); }
     match /settings/{id} { allow read, write: if isStaff(); }
