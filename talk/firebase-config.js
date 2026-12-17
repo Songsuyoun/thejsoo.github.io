@@ -11,3 +11,5 @@ window.JSOO_FIREBASE_CONFIG = {
   appId: '1:105452334616:web:18bf1c87d7a55504b41d6d'
 };
 window.JSOO_OWNER_EMAIL = 'so0474@gmail.com';
+// 카페24 주문 조회 다리 (Apps Script 웹 앱) — 직원 화면 오른쪽 칸에서 사용
+window.JSOO_CAFE24_BRIDGE = 'https://script.google.com/macros/s/AKfycbwaUeKLNSzi2wTHOqf866Yj-X5A-tJGHQhhY_pQcI9lBHQzJ1T-EINhouMnTuNqx8o/exec';

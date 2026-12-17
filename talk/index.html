@@ -322,9 +322,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261217b"></script>
-<script src="config.js?v=20261217b"></script>
-<script src="store.js?v=20261217b"></script>
+<script src="firebase-config.js?v=20261217c"></script>
+<script src="config.js?v=20261217c"></script>
+<script src="store.js?v=20261217c"></script>
 <script>
 (function () {
   'use strict';
@@ -550,11 +550,76 @@
       '<div><span class="k">연락처</span> ' + U.esc(c.customer.phone || '-') + '</div>' +
       '<div><span class="k">문의</span> ' + U.esc(c.categoryLabel) + (c.detail ? ' · ' + U.esc(c.detail) : '') + '</div>' +
       (c.order ? '<div style="border-top:1px solid #F0EEEB;padding-top:8px;margin-top:2px"><b>' + U.esc(c.order.name) + '</b><br><span class="k">' + U.esc([c.order.option, c.order.no].filter(Boolean).join(' · ')) + '</span>' + (c.order.status ? '<br>' + U.esc(c.order.status) : '') + '</div>' : '') + '</div>';
-    h += '<div class="soon">2단계에서 셀메이트 출고 상태·교환 재고가 여기 자동으로 떠요.</div>';
+    h += '<div class="box" id="c24"></div>';
     if (g.length) h += '<div><h3 style="margin-bottom:6px">처리 방법</h3><ol>' + g.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ol></div>';
     if (recs.length) h += '<div style="display:flex;flex-direction:column;gap:8px"><h3>추천 매크로</h3>' + recs.map(function (m) { return '<button class="rec" data-mid="' + m.id + '"><b>/' + U.esc(m.key) + '</b>' + U.esc(U.fill(m.text, c)) + '</button>'; }).join('') + '</div>';
     $('side').innerHTML = h;
     $('side').querySelectorAll('[data-mid]').forEach(function (b) { b.onclick = function () { insertMacro(b.getAttribute('data-mid'), false); }; });
+    renderC24(c);
+  }
+
+  /* ── 카페24 주문 (Apps Script 다리) ── */
+  var c24 = {};   // 상담별 조회 결과 {key, q, loading, orders, error}
+  function c24Query(c) {
+    var o = c.order || {};
+    if (o.no && /^\d{8}-\d{7}$/.test(o.no)) return { orderNo: o.no };
+    if (c.customer.memberId) return { memberId: c.customer.memberId };
+    if (c.customer.phone) return { phone: c.customer.phone.replace(/\D/g, '') };
+    if (c.customer.name) return { name: c.customer.name };
+    return null;
+  }
+  function c24Parse(t) {
+    t = t.trim(); if (!t) return null;
+    if (/^\d{8}-\d{7}$/.test(t)) return { orderNo: t };
+    if (/^[\d\-\s]{9,}$/.test(t)) return { phone: t.replace(/\D/g, '') };
+    if (/^[a-z0-9_@.\-]+$/i.test(t)) return { memberId: t };
+    return { name: t };
+  }
+  function c24Fetch(id, q) {
+    var url = window.JSOO_CAFE24_BRIDGE;
+    if (!url || !q) return;
+    c24[id] = { q: q, loading: true };
+    firebase.auth().currentUser.getIdToken().then(function (tok) {
+      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ idToken: tok, action: 'orders' }, q)) });
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      c24[id] = j.ok ? { q: q, orders: j.orders || [] } : { q: q, error: j.error || '조회하지 못했어요' };
+    }, function () { c24[id] = { q: q, error: '카페24 연결이 잠시 안 돼요' }; }).then(function () {
+      if (state.sel === id) { var cc = S.conversation(id); if (cc) renderC24(cc); }
+    });
+  }
+  function money(v) { var n = Math.round(+v || 0); return n ? n.toLocaleString('ko-KR') + '원' : ''; }
+  function renderC24(c) {
+    var el = $('c24'); if (!el) return;
+    var keep = $('c24q') ? { v: $('c24q').value, f: document.activeElement === $('c24q') } : null;
+    if (!window.JSOO_CAFE24_BRIDGE) { el.innerHTML = '<span class="k">카페24 연결 설정이 없어요</span>'; return; }
+    var r = c24[c.id];
+    if (!r) { var q = c24Query(c); if (q) { c24Fetch(c.id, q); r = c24[c.id]; } }
+    var label = { orderNo: '주문번호', memberId: '회원아이디', phone: '전화번호', name: '주문자명' };
+    var h = '<div style="display:flex;justify-content:space-between;align-items:center"><b>카페24 주문</b>' +
+      (r && r.q ? '<span class="k" style="font-size:11px">' + label[Object.keys(r.q)[0]] + '로 찾음</span>' : '') + '</div>';
+    if (!r) h += '<span class="k">고객 정보로 찾을 수 없어요. 아래에서 검색해 주세요.</span>';
+    else if (r.loading) h += '<span class="k">주문을 불러오는 중…</span>';
+    else if (r.error) h += '<span class="k">' + U.esc(r.error) + '</span>';
+    else if (!r.orders.length) h += '<span class="k">최근 90일 주문이 없어요.</span>';
+    else h += r.orders.slice(0, 5).map(function (o) {
+      return '<div style="border-top:1px solid #F0EEEB;padding-top:8px;margin-top:2px">' +
+        '<div style="display:flex;justify-content:space-between;gap:6px"><b>' + U.esc(o.no) + '</b><span class="k">' + U.esc(o.date) + '</span></div>' +
+        '<div class="k">' + U.esc(money(o.amount)) + (o.paid ? '' : ' · 입금 전') + (o.buyer ? ' · ' + U.esc(o.buyer) : '') + '</div>' +
+        (o.items || []).map(function (it) {
+          return '<div style="margin-top:4px;line-height:1.5">' + U.esc(it.name) + (it.qty > 1 ? ' ×' + it.qty : '') +
+            (it.option ? '<br><span class="k">' + U.esc(it.option) + '</span>' : '') +
+            '<br><span class="tag">' + U.esc(it.statusText || it.status || '') + '</span>' +
+            (it.invoice ? ' <span class="k">' + U.esc(it.courier) + ' ' + U.esc(it.invoice) + '</span> <button class="btn" style="min-height:24px;padding:0 8px;font-size:11px" data-inv="' + U.esc((it.courier ? it.courier + ' ' : '') + it.invoice) + '">송장 넣기</button>' : '') +
+            '</div>';
+        }).join('') + '</div>';
+    }).join('');
+    h += '<form id="c24f" style="display:flex;gap:6px;margin-top:6px"><input id="c24q" placeholder="주문번호·이름·전화번호" style="flex:1;min-width:0;height:34px;border:1px solid #E2DFDB;border-radius:8px;padding:0 10px;font-size:13px;background:#F8F7F5"><button class="btn" style="min-height:34px">찾기</button></form>';
+    el.innerHTML = h;
+    if (keep) { $('c24q').value = keep.v; if (keep.f) $('c24q').focus(); }
+    $('c24f').onsubmit = function (e) { e.preventDefault(); var q = c24Parse($('c24q').value); if (q) { c24Fetch(c.id, q); renderC24(c); } };
+    el.querySelectorAll('[data-inv]').forEach(function (b) {
+      b.onclick = function () { var t = $('reply'); if (t) { t.value += (t.value && !/\s$/.test(t.value) ? ' ' : '') + b.getAttribute('data-inv'); t.focus(); } };
+    });
   }
 
   /* ── 답변 + 매크로 ── */
