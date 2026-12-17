@@ -104,13 +104,16 @@
 
   function sendPage() { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ jsooTalkPage: pageInfo() }, '*'); sendMember(); }
 
+  // 알림톡 '답변 확인하기' 링크(?talk=…)로 들어오면 상담창을 바로 열어요
+  var talkKey = (function () { try { var t = new URLSearchParams(location.search).get('talk') || ''; return /^[A-Za-z0-9]{10,40}\.[A-Za-z0-9]{32,64}$/.test(t) ? t : ''; } catch (e) { return ''; } })();
+
   var frame = null;
   function open() {
     if (!frame) {
       frame = document.createElement('iframe');
       frame.id = 'jsoo-talk-frame';
       frame.title = '더제이수 고객센터';
-      frame.src = base + 'customer.html?v=' + encodeURIComponent(ver) + '&member=' + encodeURIComponent(member === '0' ? '0' : member === 'demo' ? 'demo' : 'auto');
+      frame.src = base + 'customer.html?v=' + encodeURIComponent(ver) + '&member=' + encodeURIComponent(member === '0' ? '0' : member === 'demo' ? 'demo' : 'auto') + (talkKey ? '&talk=' + encodeURIComponent(talkKey) : '');
       frame.addEventListener('load', sendPage);
       document.body.appendChild(frame);
     } else sendPage();
@@ -127,6 +130,6 @@
     if (e.data && e.data.jsooTalk === 'close' && frame && e.source === frame.contentWindow) close();
   });
 
-  function mount() { document.body.appendChild(btn); }
+  function mount() { document.body.appendChild(btn); if (talkKey) open(); }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 })();

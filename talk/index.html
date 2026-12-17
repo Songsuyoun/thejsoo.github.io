@@ -810,6 +810,24 @@
 
   /* ── 카페24 주문 (Apps Script 다리) ── */
   var c24 = {};   // 상담별 조회 결과 {key, q, loading, orders, error}
+  /* 답변 알림톡: 직원이 답하면 고객에게 '답변 도착' 알림 (고객이 보고 있거나 30분 안에 보냈으면 건너뜀) */
+  var notifyBusy = {};
+  S.onStaffReply = function (cid) {
+    if (!window.JSOO_CAFE24_BRIDGE || notifyBusy[cid]) return;
+    var c = S.conversation(cid);
+    if (!c || !c.customer || !/^01\d{8,9}$/.test(String(c.customer.phone || '').replace(/\D/g, ''))) return;
+    var now = Date.now();
+    if (c.seenAt && now - c.seenAt < 90000) return;
+    if (c.notifiedAt && now - c.notifiedAt < 30 * 60000) return;
+    notifyBusy[cid] = true;
+    firebase.auth().currentUser.getIdToken().then(function (tok) {
+      return fetch(window.JSOO_CAFE24_BRIDGE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ idToken: tok, action: 'notify', convId: cid }) });
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ok && j.sent) toast('고객님께 답변 알림톡을 보냈어요');
+      else if (!j.ok) { console.warn('알림톡', j.error); toast('알림톡을 보내지 못했어요 · ' + String(j.error || '').slice(0, 40)); }
+    }).catch(function (e) { console.warn('알림톡', e); }).then(function () { delete notifyBusy[cid]; });
+  };
+
   function c24Query(c) {
     var o = c.order || {};
     if (o.no && /^\d{8}-\d{7}$/.test(o.no)) return { orderNo: o.no };

@@ -278,6 +278,7 @@
 
   var flow = null;   // 접수 전 진행 상태 {step, cat, order, type}
   var convId = null;
+  var linkConv = null;   // 알림톡 링크로 연 상담
 
   /* 홈 그리기 */
   $('brandEn').textContent = CFG.brand;
@@ -328,7 +329,7 @@
   function show(view) {
     $('home').classList.toggle('hidden', view !== 'home');
     $('chat').classList.toggle('hidden', view !== 'chat');
-    if (view === 'chat') openChat(); else { refreshResume(); }
+    if (view === 'chat') { openChat(); setTimeout(touchSeen, 800); } else { refreshResume(); }
   }
   $('startBtn').onclick = function () { show('chat'); };
   $('resumeBtn').onclick = function () { show('chat'); };
@@ -342,7 +343,8 @@
   function openChat() {
     $('chatTitle').textContent = CFG.brandCs;
     var c = currentConv();
-    if (c && c.status !== 'closed') { convId = c.id; flow = null; }
+    if (linkConv && S.conversation(linkConv)) { convId = linkConv; flow = null; S.watch(linkConv); linkConv = null; }
+    else if (c && c.status !== 'closed') { convId = c.id; flow = null; }
     else { convId = null; if (!flow) flow = { step: 'cat' }; }
     render();
   }
@@ -441,7 +443,7 @@
       h += '<form class="pick" id="guestForm"><div class="q">원활한 상담을 위해 성함과 연락처를 알려 주세요.</div>' +
         '<label class="field">성함<input id="gName" autocomplete="name" required></label>' +
         '<label class="field">연락처<input id="gPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" required></label>' +
-        '<div class="note">답변이 오면 이 번호로 문자를 보내드려요.</div>' +
+        '<div class="note">답변이 도착하면 이 번호로 카카오톡 알림을 보내드려요. 연락처는 상담 답변 안내에만 사용돼요.</div>' +
         '<button class="small">다음</button><div class="note">로그인하시면 주문을 자동으로 불러와 더 빠르게 상담할 수 있어요.</div></form>';
       setInput(false, '성함과 연락처를 먼저 입력해 주세요');
       return h;
@@ -567,9 +569,42 @@
   S.onError = function (e) { console.error(e); };
   setInterval(function () { if (convId && !$('chat').classList.contains('hidden') && document.activeElement !== $('input')) { var c = S.conversation(convId); if (c && c.typing && Date.now() - c.typing.at < 9000) render(); } }, 2500);
   $('startBtn').disabled = true;
+  /* 고객이 상담창을 보고 있으면 1분마다 표시 (보는 중엔 알림톡을 안 보내요) */
+  var lastSeenTouch = 0;
+  function touchSeen() {
+    if (!convId || $('chat').classList.contains('hidden') || document.visibilityState !== 'visible') return;
+    if (Date.now() - lastSeenTouch < 40000) return;
+    lastSeenTouch = Date.now(); S.touchSeen(convId);
+  }
+  setInterval(touchSeen, 45000);
+  document.addEventListener('visibilitychange', touchSeen);
+
+  /* 알림톡 링크로 열었을 때 (?talk=상담번호.열쇠): 어느 기기에서든 그 상담을 이어서 보여줘요 */
+  function openFromLink() {
+    var m = /^([A-Za-z0-9]{10,40})\.([A-Za-z0-9]{32,64})$/.exec(params.get('talk') || '');
+    if (!m) return Promise.resolve(false);
+    var cid = m[1];
+    return S.claim(cid, m[2]).then(function () {
+      return new Promise(function (res) {
+        var t0 = Date.now();
+        (function wait() {
+          var c = S.conversation(cid);
+          if (c) {
+            if (!me() && c.customer && c.customer.name) {
+              try { localStorage.setItem(GUEST_KEY, JSON.stringify({ id: 'g-' + String(c.customer.phone || '').replace(/\D/g, ''), name: c.customer.name, phone: c.customer.phone || '', member: false })); } catch (e) {}
+            }
+            linkConv = cid; res(true);
+          } else if (Date.now() - t0 > 6000) res(false); else setTimeout(wait, 300);
+        })();
+      });
+    }, function () { return false; });
+  }
+
   S.startCustomer().then(function () {
     $('startBtn').disabled = false;
-    if (params.get('open') === 'chat') show('chat'); else show('home');
+    return openFromLink().then(function (ok) {
+      if (ok || params.get('open') === 'chat') { show('chat'); lastSeenTouch = 0; touchSeen(); } else show('home');
+    });
   }, function () {
     $('stateText').textContent = '연결이 원활하지 않아요. 전화로 문의해 주세요.';
   });

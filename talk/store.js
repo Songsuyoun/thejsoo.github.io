@@ -111,6 +111,7 @@
 
   var Store = {
     onError: null,
+    onStaffReply: null,
     subscribe: function (fn) { listeners.push(fn); },
 
     /* ── 시작 ── */
@@ -210,7 +211,9 @@
     },
     findOpenByCustomer: function () {
       var uid = Store.uid();
-      return Store.conversations().filter(function (c) { return c.customerUid === uid; })[0] || null;
+      var mine = Store.conversations().filter(function (c) { return c.customerUid === uid; });
+      mine.sort(function (a, b) { return ((a.status === 'closed') - (b.status === 'closed')) || ((b.updatedAt || 0) - (a.updatedAt || 0)); });
+      return mine[0] || null;
     },
 
     createConversation: function (customer, meta) {
@@ -299,7 +302,18 @@
       }
       batch.update(convRef(convId), patch);
       // 메시지를 먼저 만들어야 고객 규칙(자기 상담) 확인이 돼요 — 새 상담은 생성 직후라 순서를 지켜 보냅니다
-      return batch.commit().catch(fail);
+      return batch.commit().then(function () {
+        if (msg.from === 'staff' && Store.onStaffReply) { try { Store.onStaffReply(convId); } catch (e) {} }
+      }).catch(fail);
+    },
+
+    // 고객이 상담창을 보고 있다는 표시 (보고 있으면 알림톡을 안 보내요)
+    touchSeen: function (convId) {
+      return convRef(convId).update({ seenAt: Date.now() }).catch(function () {});
+    },
+    // 알림톡 링크(상담번호.열쇠)로 다른 기기에서 열 때 이 기기로 상담을 옮겨요
+    claim: function (convId, key) {
+      return convRef(convId).update({ customerUid: Store.uid(), claimKey: key });
     },
 
     update: function (convId, patch) { return convRef(convId).update(patch).catch(fail); },

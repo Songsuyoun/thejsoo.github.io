@@ -10,6 +10,11 @@
  *  CAFE24_MALL_ID        : 카페24 쇼핑몰 아이디
  *  CAFE24_CLIENT_ID      : 개발자센터 앱의 Client ID
  *  CAFE24_CLIENT_SECRET  : 개발자센터 앱의 Client Secret (비밀번호처럼 관리)
+ *  SOLAPI_API_KEY        : 솔라피 API Key (알림톡 발송 전용)
+ *  SOLAPI_API_SECRET     : 솔라피 API Secret (비밀번호처럼 관리)
+ *
+ *  3) 답변 알림톡: 직원이 답하면 고객에게 "답변이 도착했어요" 알림톡을 보냄
+ *     - 고객이 상담창을 보고 있으면 안 보내고, 한 상담에 30분에 한 번까지만 보내요
  */
 
 var FIREBASE_PROJECT = 'jsoo-talk';
@@ -98,10 +103,14 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents || '{}');
     var staff = verifyStaff_(req.idToken);
     if (!staff) throw new Error('등록된 직원만 조회할 수 있어요');
-    if (!prop_('CAFE24_REFRESH_TOKEN')) throw new Error('카페24가 아직 연결되지 않았어요');
-    if (req.action === 'orders') out = { ok: true, orders: findOrders_(req) };
-    else if (req.action === 'status') out = { ok: true, connected: true };
-    else throw new Error('알 수 없는 요청');
+    if (req.action === 'notify') out = notify_(req, req.idToken);
+    else if (req.action === 'solapiCheck') out = solapiCheck_();
+    else {
+      if (!prop_('CAFE24_REFRESH_TOKEN')) throw new Error('카페24가 아직 연결되지 않았어요');
+      if (req.action === 'orders') out = { ok: true, orders: findOrders_(req) };
+      else if (req.action === 'status') out = { ok: true, connected: true };
+      else throw new Error('알 수 없는 요청');
+    }
   } catch (err) {
     out = { ok: false, error: String(err.message || err) };
   }
@@ -142,4 +151,80 @@ function findOrders_(req) {
       })
     };
   });
+}
+
+/* ── 3. 답변 알림톡 (솔라피) ── */
+var SOLAPI_PFID = 'KA01PF261217103855165PfMB8iCQh9n';          // 카카오 채널 '더제이수'
+var SOLAPI_TEMPLATE = 'KA01TP261217104227322IUN9eE1iMcb';      // 상담 답변 도착 안내
+var NOTIFY_GAP_MS = 30 * 60 * 1000;                              // 한 상담에 30분에 한 번
+var SEEN_MS = 90 * 1000;                                         // 고객이 90초 안에 상담창을 봤으면 안 보냄
+
+function fsUrl_(path) { return 'https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT + '/databases/(default)/documents/' + path; }
+function num_(v) { return v ? Number(v.integerValue || v.doubleValue || 0) : 0; }
+function str_(v) { return v ? String(v.stringValue || '') : ''; }
+
+function fsPatch_(cid, idToken, fields) {
+  var mask = Object.keys(fields).map(function (k) { return 'updateMask.fieldPaths=' + k; }).join('&');
+  var res = UrlFetchApp.fetch(fsUrl_('conversations/' + cid) + '?' + mask + '&currentDocument.exists=true', {
+    method: 'patch', contentType: 'application/json', headers: { Authorization: 'Bearer ' + idToken },
+    payload: JSON.stringify({ fields: fields }), muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) throw new Error('상담 기록을 고치지 못했어요 (' + res.getResponseCode() + ')');
+}
+
+function notify_(req, idToken) {
+  var cid = String(req.convId || '');
+  if (!/^[A-Za-z0-9]{10,40}$/.test(cid)) throw new Error('상담 번호가 이상해요');
+  if (!prop_('SOLAPI_API_KEY') || !prop_('SOLAPI_API_SECRET')) return { ok: true, sent: false, reason: '솔라피 키가 아직 없어요' };
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var res = UrlFetchApp.fetch(fsUrl_('conversations/' + cid), { headers: { Authorization: 'Bearer ' + idToken }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('상담을 찾지 못했어요');
+    var f = JSON.parse(res.getContentText()).fields || {};
+    var cust = (f.customer && f.customer.mapValue && f.customer.mapValue.fields) || {};
+    var name = str_(cust.name).slice(0, 20) || '고객';
+    var phone = str_(cust.phone).replace(/\D/g, '');
+    var now = Date.now();
+    if (!/^01\d{8,9}$/.test(phone)) return { ok: true, sent: false, reason: '휴대폰 번호가 없어요' };
+    if (now - num_(f.seenAt) < SEEN_MS) return { ok: true, sent: false, reason: '고객이 상담창을 보고 있어요' };
+    var prev = num_(f.notifiedAt);
+    if (now - prev < NOTIFY_GAP_MS) return { ok: true, sent: false, reason: '30분 안에 이미 알림을 보냈어요' };
+
+    var key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+    fsPatch_(cid, idToken, { linkKey: { stringValue: key }, notifiedAt: { integerValue: String(now) } });
+    try {
+      var msg = { to: phone, kakaoOptions: { pfId: SOLAPI_PFID, templateId: SOLAPI_TEMPLATE, disableSms: true,
+        variables: { '#{고객명}': name, '#{링크키}': cid + '.' + key } } };
+      if (prop_('SOLAPI_FROM')) msg.from = prop_('SOLAPI_FROM');
+      var r = solapi_('post', '/messages/v4/send', { message: msg });
+      var code = String(r.statusCode || '');
+      if (code && !/^[23]/.test(code)) throw new Error(r.statusMessage || code);
+    } catch (err) {
+      fsPatch_(cid, idToken, { notifiedAt: { integerValue: String(prev) } });   // 실패하면 30분 제한을 되돌려요
+      throw new Error('알림톡을 보내지 못했어요: ' + String(err.message || err).slice(0, 160));
+    }
+    return { ok: true, sent: true };
+  } finally { lock.releaseLock(); }
+}
+
+function solapiCheck_() {
+  if (!prop_('SOLAPI_API_KEY') || !prop_('SOLAPI_API_SECRET')) return { ok: false, error: '솔라피 키가 스크립트 속성에 없어요' };
+  solapi_('get', '/messages/v4/list?limit=1');
+  return { ok: true, solapi: 'connected' };
+}
+
+function solapi_(method, path, body) {
+  var date = new Date().toISOString();
+  var salt = Utilities.getUuid().replace(/-/g, '');
+  var sig = Utilities.computeHmacSha256Signature(date + salt, prop_('SOLAPI_API_SECRET'))
+    .map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+  var opt = { method: method, muteHttpExceptions: true, contentType: 'application/json',
+    headers: { Authorization: 'HMAC-SHA256 apiKey=' + prop_('SOLAPI_API_KEY') + ', date=' + date + ', salt=' + salt + ', signature=' + sig } };
+  if (body) opt.payload = JSON.stringify(body);
+  var res = UrlFetchApp.fetch('https://api.solapi.com' + path, opt);
+  var j = {};
+  try { j = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
+  if (res.getResponseCode() !== 200) throw new Error('솔라피 ' + res.getResponseCode() + ': ' + (j.errorMessage || j.errorCode || res.getContentText()).toString().slice(0, 160));
+  return j;
 }

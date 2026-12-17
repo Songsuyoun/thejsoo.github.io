@@ -43,8 +43,15 @@ service cloud.firestore {
         signedIn()
         && resource.data.customerUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['updatedAt', 'lastCustomerAt', 'unread', 'status', 'lastText'])
+             .hasOnly(['updatedAt', 'lastCustomerAt', 'unread', 'status', 'lastText', 'seenAt'])
         && request.resource.data.status in ['waiting', resource.data.status]
+      ) || (
+        // 알림톡 링크로 다른 기기에서 열 때: 링크 열쇠가 맞으면 이 기기로 상담을 옮겨요
+        signedIn()
+        && resource.data.linkKey is string && resource.data.linkKey.size() >= 32
+        && request.resource.data.claimKey == resource.data.linkKey
+        && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customerUid', 'claimKey'])
       );
 
       allow delete: if isAdmin();
