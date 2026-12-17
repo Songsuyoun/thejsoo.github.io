@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>the J.Soo 톡 · 상담 관리</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1E1B19">
+<link rel="icon" href="app-icon-192.png">
+<link rel="apple-touch-icon" href="app-icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -177,7 +181,7 @@
     .top{padding:8px 12px;gap:10px;min-height:52px}
     .top .title{font-size:15px}
     .top .nav button{margin-right:8px}
-    #notiBtn,.top .me{display:none}
+    #notiBtn,#installBtn,.top .me{display:none}
     .settings{right:12px;top:50px;width:calc(100vw - 24px)}
     .main{position:relative}
     .list{width:100%;border-right:0}
@@ -244,6 +248,7 @@
     <div class="title">the J.Soo 톡</div>
     <div class="nav"><button id="navChat" class="on">상담</button><button id="navFlow">워크플로우</button><button id="navMacro">매크로 관리</button><button id="navStaff" class="hidden">직원 관리</button></div>
     <div class="sp"></div>
+    <button class="mini hidden" id="installBtn" title="바탕화면·작업표시줄에 앱으로 설치">💻 PC 앱 설치</button>
     <button class="mini" id="notiBtn">PC 알림 켜기</button>
     <button class="mini" id="setBtn">테스트 설정</button>
     <span class="me" id="staffLabel"></span>
@@ -580,7 +585,24 @@
     if (staff) lastCustAt = top;
     var w = all.filter(function (c) { return c.status === 'waiting'; }).length;
     document.title = (w ? '(' + w + ') ' : '') + 'the J.Soo 톡 · 상담 관리';
+    setBadge(w);
   }
+  /* 작업표시줄 아이콘 숫자(앱으로 설치했을 때) */
+  var lastBadge = -1;
+  function setBadge(n) {
+    if (n === lastBadge || !('setAppBadge' in navigator)) return;
+    lastBadge = n;
+    try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(function () {}); } catch (e) {}
+  }
+  /* PC 앱 설치 */
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  var installEvt = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; $('installBtn').classList.remove('hidden'); });
+  window.addEventListener('appinstalled', function () { installEvt = null; $('installBtn').classList.add('hidden'); toast('설치됐어요! 바탕화면·작업표시줄의 더제이수 톡 아이콘으로 열면 돼요'); });
+  $('installBtn').onclick = function () {
+    if (!installEvt) { toast('크롬 주소창 오른쪽의 설치 아이콘(모니터 모양)을 눌러 주세요'); return; }
+    installEvt.prompt(); installEvt.userChoice.then(function () { installEvt = null; $('installBtn').classList.add('hidden'); });
+  };
   function popNew(c) {
     var box = $('npops'); if (!box) { box = document.createElement('div'); box.id = 'npops'; box.className = 'npops'; document.body.appendChild(box); }
     var old = box.querySelector('[data-id="' + c.id + '"]'); if (old) old.remove();
