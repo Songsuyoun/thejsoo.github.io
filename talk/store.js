@@ -6,9 +6,11 @@
 (function () {
   'use strict';
   var CFG = window.JSOO_TALK_CONFIG;
-  firebase.initializeApp(window.JSOO_FIREBASE_CONFIG);
-  var auth = firebase.auth();
-  var db = firebase.firestore();
+  // 고객 화면은 별도 이름으로 로그인 정보를 보관 → 같은 PC에서 고객 화면을 열어도 직원 로그인이 풀리지 않아요
+  var isCustomerPage = /customer\.html$/.test(location.pathname);
+  var app = isCustomerPage ? firebase.initializeApp(window.JSOO_FIREBASE_CONFIG, 'jsoo-customer') : firebase.initializeApp(window.JSOO_FIREBASE_CONFIG);
+  var auth = app.auth();
+  var db = app.firestore();
   var FV = firebase.firestore.FieldValue;
 
   var listeners = [];
