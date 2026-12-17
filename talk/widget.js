@@ -13,7 +13,7 @@
   var member = (me && me.getAttribute('data-member')) || '1';
 
   var css = '' +
-    '#jsoo-talk-btn{position:fixed;right:16px;bottom:' + bottom + 'px;width:56px;height:56px;border-radius:20px;border:0;background:#EDE5D6;color:#3A2F28;' +
+    '#jsoo-talk-btn{position:fixed;right:16px;bottom:' + bottom + 'px;width:56px;height:56px;border-radius:24px;border:0;background:#EDE5D6;color:#3A2F28;' +
     'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;cursor:pointer;z-index:2147483000;box-shadow:0 4px 14px rgba(35,31,32,.18);font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif;padding:0;line-height:1.15}' +
     '#jsoo-talk-btn b{font-size:15px;font-weight:700;letter-spacing:.2px}' +
     '#jsoo-talk-btn span{font-size:13px;font-weight:700}' +
