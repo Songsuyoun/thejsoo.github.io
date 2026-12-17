@@ -30,15 +30,28 @@
   btn.setAttribute('aria-label', '1:1 문의 열기');
   btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>1:1 문의</span>';
 
+  // 고객이 보고 있던 페이지(상품) 정보 — 상담창에 넘겨서 직원 화면에 '보던 상품'으로 표시
+  function meta(n) { var el = document.querySelector('meta[property="' + n + '"],meta[name="' + n + '"]'); return el ? el.getAttribute('content') || '' : ''; }
+  function pageInfo() {
+    var href = location.href.split('#')[0];
+    var no = (href.match(/[?&]product_no=(\d+)/) || href.match(/\/product\/[^\/]+\/(\d+)/) || [])[1] || '';
+    var title = (meta('og:title') || document.title || '').replace(/\s+/g, ' ').trim();
+    var img = meta('og:image');
+    if (img && img.indexOf('//') === 0) img = 'https:' + img;
+    return { url: href.slice(0, 500), title: title.slice(0, 120), img: /^https:\/\//.test(img) ? img.slice(0, 500) : '', productNo: no };
+  }
+  function sendPage() { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ jsooTalkPage: pageInfo() }, '*'); }
+
   var frame = null;
   function open() {
     if (!frame) {
       frame = document.createElement('iframe');
       frame.id = 'jsoo-talk-frame';
       frame.title = '더제이수 고객센터';
-      frame.src = base + 'customer.html?v=20261217e&member=' + encodeURIComponent(member);
+      frame.src = base + 'customer.html?v=20261217f&member=' + encodeURIComponent(member);
+      frame.addEventListener('load', sendPage);
       document.body.appendChild(frame);
-    }
+    } else sendPage();
     frame.classList.add('open');
     btn.style.display = 'none';
   }
@@ -48,6 +61,7 @@
   }
   btn.addEventListener('click', open);
   window.addEventListener('message', function (e) {
+    if (e.data && e.data.jsooTalk === 'ready' && frame && e.source === frame.contentWindow) sendPage();
     if (e.data && e.data.jsooTalk === 'close' && frame && e.source === frame.contentWindow) close();
   });
 

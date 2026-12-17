@@ -79,6 +79,10 @@
   .field input{height:44px;border:1px solid #E2DFDB;border-radius:10px;padding:0 12px;font-size:15px;color:#231F20;background:#FAF9F7}
   .small{min-height:44px;border-radius:10px;border:0;background:#231F20;color:#fff;font-size:14px;font-weight:500;cursor:pointer}
   .link{border:0;background:none;font-size:12px;color:#5A5651;text-decoration:underline;cursor:pointer;padding:6px 0}
+  .pagecard{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #E2DFDB;border-radius:12px;padding:8px 10px;max-width:92%;font-size:12px;color:#5A5651}
+  .pagecard img,.pagecard .ph{width:40px;height:50px;border-radius:6px;object-fit:cover;background:#E7E4E0;flex-shrink:0}
+  .pagecard b{display:block;color:#231F20;font-size:13px;font-weight:500;line-height:1.4}
+  .pageref{margin-top:6px;font-size:11px;opacity:.8}
   .ordercard{background:rgba(255,255,255,.12);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:12px;line-height:1.5}
   .foot{background:#fff;border-top:1px solid #ECEAE7;padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;flex-shrink:0}
   .foot textarea{flex:1;min-height:44px;max-height:120px;border:0;border-radius:22px;padding:11px 16px;font-size:15px;background:#F2F0EB;resize:none;line-height:1.45}
@@ -151,9 +155,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261217e"></script>
-<script src="config.js?v=20261217e"></script>
-<script src="store.js?v=20261217e"></script>
+<script src="firebase-config.js?v=20261217f"></script>
+<script src="config.js?v=20261217f"></script>
+<script src="store.js?v=20261217f"></script>
 <script>
 (function () {
   'use strict';
@@ -239,6 +243,29 @@
     render();
   }
 
+  /* 고객이 보고 있던 상품 (쇼핑몰 버튼이 알려줌) */
+  var viewPage = null;
+  function cleanPage(p) {
+    if (!p || typeof p !== 'object' || !/^https?:\/\//.test(String(p.url || ''))) return null;
+    return { url: String(p.url).slice(0, 500), title: String(p.title || '').slice(0, 120), img: /^https:\/\//.test(String(p.img || '')) ? String(p.img).slice(0, 500) : '', productNo: String(p.productNo || '').replace(/\D/g, '').slice(0, 12) };
+  }
+  window.addEventListener('message', function (e) {
+    if (e.source !== window.parent || !e.data || !e.data.jsooTalkPage) return;
+    var p = cleanPage(e.data.jsooTalkPage);
+    if (p && (!viewPage || viewPage.url !== p.url)) { viewPage = p; if ($('msgs')) render(); }
+  });
+  if (window.parent !== window) window.parent.postMessage({ jsooTalk: 'ready' }, '*');
+  var PAGE_KEY = 'jsoo_talk_page_';
+  function pageForMessage(cid) {
+    if (!viewPage) return undefined;
+    try { if (sessionStorage.getItem(PAGE_KEY + cid) === viewPage.url) return undefined; sessionStorage.setItem(PAGE_KEY + cid, viewPage.url); } catch (e) {}
+    return viewPage;
+  }
+  function pageCard(p) {
+    return '<div class="pagecard">' + (p.img ? '<img src="' + U.esc(p.img) + '" alt="">' : '<span class="ph"></span>') +
+      '<span>보고 계신 상품<b>' + U.esc(p.title || '상품 페이지') + '</b></span></div>';
+  }
+
   /* 메시지 그리기 */
   function bubble(m) {
     if (m.from === 'system') return '<div class="sys">' + U.esc(m.text) + '</div>';
@@ -251,6 +278,7 @@
       var sub = [o.option, o.date ? o.date + ' 주문' : ''].filter(Boolean).join(' · ');
       card = '<div class="ordercard">' + U.esc(o.name) + (sub ? '<br>' + U.esc(sub) : '') + (m.card.type ? '<br><b>' + U.esc(m.card.type) + '</b>' : '') + '</div>';
     }
+    if (m.page && mine) card += '<div class="pageref">📎 ' + U.esc(m.page.title || '보던 페이지') + '</div>';
     html += '<div class="b ' + (mine ? 'me' : 'them') + '">' + U.esc(m.text) + card + '</div>';
     html += '<div class="at' + (mine ? '' : ' l') + '">' + U.time(m.at) + '</div>';
     return html;
@@ -279,6 +307,7 @@
   function renderFlow() {
     var t = Date.now();
     var h = '<div class="by">' + U.esc(CFG.brand) + '</div><div class="b them">' + U.esc(CFG.greeting) + '</div>';
+    if (viewPage && viewPage.productNo) h += pageCard(viewPage);
     var cat = flow.cat ? CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] : null;
     h += '<div class="chips">' + CFG.categories.map(function (x) {
       var on = flow.cat === x.id;
@@ -367,17 +396,17 @@
       // 워크플로우 완료 → 상담 생성
       var cat = CFG.categories.filter(function (x) { return x.id === flow.cat; })[0];
       var order = flow.order && flow.order !== 'none' ? flow.order : null;
-      var c = S.createConversation(who, { category: cat.id, categoryLabel: cat.label, order: order, detail: flow.type || '' });
+      var c = S.createConversation(who, { category: cat.id, categoryLabel: cat.label, order: order, detail: flow.type || '', page: viewPage || null });
       convId = c.id;
       S.addMessage(c.id, { from: 'bot', text: CFG.greeting });
       var summary = cat.label + (flow.type ? ' · ' + flow.type : '');
       S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type } : null });
-      S.addMessage(c.id, { from: 'customer', text: text });
+      S.addMessage(c.id, { from: 'customer', text: text, page: pageForMessage(c.id) });
       var st = H.state();
       S.addMessage(c.id, { from: 'bot', text: st.open ? CFG.receivedMessage : CFG.offHoursMessage.replace('{다음운영}', st.next) });
       flow = null;
     } else {
-      S.addMessage(convId, { from: 'customer', text: text });
+      S.addMessage(convId, { from: 'customer', text: text, page: pageForMessage(convId) });
     }
     $('input').value = '';
     autosize();

@@ -182,7 +182,7 @@
         customerUid: Store.uid(),
         customer: clean({ name: customer.name, phone: customer.phone || '', member: !!customer.member, grade: customer.grade || '' }),
         category: meta.category || 'etc', categoryLabel: meta.categoryLabel || '기타',
-        order: meta.order || null, detail: meta.detail || '', tags: [], status: 'waiting',
+        order: meta.order || null, page: meta.page || null, detail: meta.detail || '', tags: [], status: 'waiting',
         createdAt: now, updatedAt: now, lastCustomerAt: now, lastStaffAt: 0, unread: 0, lastText: ''
       };
       cache.convs[ref.id] = Object.assign({ id: ref.id }, c);
@@ -194,7 +194,7 @@
       var now = stamp();
       var c = cache.convs[convId] || {};
       var text = String(msg.text || '').slice(0, 2000);
-      var m = clean({ from: msg.from, text: text, by: msg.by || '', at: now, card: msg.card || null });
+      var m = clean({ from: msg.from, text: text, by: msg.by || '', at: now, card: msg.card || null, page: msg.page || undefined });
       var batch = db.batch();
       batch.set(convRef(convId).collection('messages').doc(), m);
       var patch = { updatedAt: now, lastText: text };
