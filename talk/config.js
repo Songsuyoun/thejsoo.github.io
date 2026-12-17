@@ -4,6 +4,7 @@
  */
 window.JSOO_TALK_CONFIG = {
   brand: '더제이수',
+  brandCs: '더제이수 고객센터',
   brandEn: 'the J.Soo',
   slogan: '단정한 우아함, 더제이수입니다',
 

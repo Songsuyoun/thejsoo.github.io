@@ -17,7 +17,7 @@
   .hidden{display:none!important}
 
   /* 홈 */
-  .hero{position:relative;aspect-ratio:780/320;min-height:150px;flex-shrink:0;background:#E4DED3 url('hero-default.jpg') center/cover no-repeat}
+  .hero{position:relative;aspect-ratio:390/250;min-height:200px;flex-shrink:0;background:#E4DED3 url('hero-default.jpg') center/cover no-repeat}
   .hero::after{content:'';position:absolute;left:0;right:0;bottom:0;height:70%;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.28))}
   .hero .logo{position:absolute;left:20px;bottom:16px;font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.4px;color:#fff;z-index:1}
   .hero .hlink{position:absolute;right:14px;bottom:18px;font-size:13px;line-height:18px;color:rgba(255,255,255,.92);z-index:1;background:none;border:0;cursor:pointer;display:flex;align-items:center;gap:2px;padding:4px}
@@ -173,7 +173,7 @@
     <div class="scroll">
       <div class="home-body">
         <div class="card">
-          <div class="welcome"><img class="mark" src="avatar.jpg" alt="더제이수"><div class="wtxt"><span class="wname">더제이수</span><div id="welcomeText"></div></div></div>
+          <div class="welcome"><img class="mark" src="avatar.jpg" alt="더제이수"><div class="wtxt"><span class="wname">더제이수 고객센터</span><div id="welcomeText"></div></div></div>
           <button class="primary" id="startBtn">문의하기 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
           <div class="state"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="stateText"></span></div>
         </div>
@@ -225,9 +225,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261217n"></script>
-<script src="config.js?v=20261217n"></script>
-<script src="store.js?v=20261217n"></script>
+<script src="firebase-config.js?v=20261217q"></script>
+<script src="config.js?v=20261217q"></script>
+<script src="store.js?v=20261217q"></script>
 <script>
 (function () {
   'use strict';
@@ -265,7 +265,9 @@
   /* 홈 그리기 */
   $('brandEn').textContent = CFG.brand;
   S.publicHome().then(function (p) { if (p && /^https:\/\//.test(p.heroUrl || '')) document.querySelector('.hero').style.backgroundImage = 'url("' + p.heroUrl.replace(/"/g, '') + '")'; }, function () {});
-  $('welcomeText').innerHTML = U.esc(CFG.homeWelcome || '').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+  function paintWelcome() { $('welcomeText').innerHTML = U.esc(CFG.homeWelcome || '').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>'); }
+  paintWelcome();
+  S.loadWorkflow().then(function () { paintWelcome(); if ($('msgs') && !convId && flow) render(); });
   $('hoursLink').onclick = function () { $('hoursSheet').classList.remove('hidden'); };
   $('hoursClose').onclick = function () { $('hoursSheet').classList.add('hidden'); };
   $('hoursSheet').onclick = function (e) { if (e.target === $('hoursSheet')) $('hoursSheet').classList.add('hidden'); };
@@ -321,7 +323,7 @@
 
 
   function openChat() {
-    $('chatTitle').textContent = CFG.brand;
+    $('chatTitle').textContent = CFG.brandCs;
     var c = currentConv();
     if (c && c.status !== 'closed') { convId = c.id; flow = null; }
     else { convId = null; if (!flow) flow = { step: 'cat' }; }
@@ -379,7 +381,7 @@
     }
     if (m.page && mine) card += '<div class="pageref">📎 ' + U.esc(m.page.title || '보던 페이지') + '</div>';
     var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : (mine ? U.esc(m.text) : fmt(m.text));
-    if (!mine) html += metaLine(m.from === 'staff' ? CFG.brand + (m.by ? ' · ' + m.by : '') : CFG.brand, m.at);
+    if (!mine) html += metaLine(m.from === 'staff' ? CFG.brandCs + (m.by ? ' · ' + m.by : '') : CFG.brandCs, m.at);
     html += '<div class="b ' + (mine ? 'me' : 'them') + '"' + (m.image && mine ? ' style="padding:6px"' : '') + '>' + body + card + '</div>';
     if (mine) html += '<div class="at">' + U.time(m.at) + '</div>';
     return html;
@@ -408,7 +410,7 @@
   /* 접수 전 워크플로우 */
   function renderFlow() {
     var t = Date.now();
-    var h = metaLine(CFG.brand, 0) + '<div class="b them">' + fmt(CFG.greeting) + '</div>';
+    var h = metaLine(CFG.brandCs, 0) + '<div class="b them">' + fmt(CFG.greeting) + '</div>';
     if (viewPage && viewPage.productNo) h += pageCard(viewPage);
     var cat = flow.cat ? CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] : null;
     h += '<div class="chips">' + CFG.categories.map(function (x) {

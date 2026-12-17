@@ -47,6 +47,22 @@
       img.src = url;
     });
   }
+  var WF_DEFAULT = null;
+  function applyWorkflow(d) {
+    if (!WF_DEFAULT) WF_DEFAULT = { greeting: CFG.greeting, homeWelcome: CFG.homeWelcome, receivedMessage: CFG.receivedMessage, offHoursMessage: CFG.offHoursMessage, autoClose: Object.assign({}, CFG.autoClose) };
+    var b = WF_DEFAULT; d = d || {};
+    function str(v, def) { return typeof v === 'string' && v.trim() ? v : def; }
+    CFG.greeting = str(d.greeting, b.greeting);
+    CFG.homeWelcome = str(d.homeWelcome, b.homeWelcome);
+    CFG.receivedMessage = str(d.receivedMessage, b.receivedMessage);
+    CFG.offHoursMessage = str(d.offHoursMessage, b.offHoursMessage);
+    CFG.autoClose = {
+      on: typeof d.autoCloseOn === 'boolean' ? d.autoCloseOn : b.autoClose.on !== false,
+      hours: +d.autoCloseHours > 0 ? +d.autoCloseHours : b.autoClose.hours,
+      countOnlyBusinessHours: typeof d.autoCloseBusinessOnly === 'boolean' ? d.autoCloseBusinessOnly : b.autoClose.countOnlyBusinessHours,
+      message: str(d.autoCloseMessage, b.autoClose.message)
+    };
+  }
   function clean(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
 
   function listenConvsStaff() {
@@ -112,7 +128,7 @@
         db.collection('staff').doc(email).get().then(function (d) {
           if (d.exists) {
             me = Object.assign({ email: email }, d.data());
-            listenConvsStaff(); listenStaffData();
+            listenConvsStaff(); listenStaffData(); unsubs.push(Store.watchWorkflow());
             cb({ status: 'in', email: email });
           } else if (email === window.JSOO_OWNER_EMAIL) {
             cb({ status: 'setup', email: email });
@@ -206,6 +222,25 @@
     },
 
     // 상담창 공개 설정(상단 이미지 등) — 고객도 읽을 수 있는 public/home 문서
+    // 워크플로우(자동 멘트·자동 종료) — public/workflow 문서, 없으면 config.js 기본값
+    loadWorkflow: function () {
+      return db.collection('public').doc('workflow').get().then(function (d) { applyWorkflow(d.exists ? d.data() : null); return Store.workflow(); }, function () { return Store.workflow(); });
+    },
+    watchWorkflow: function (cb) {
+      return db.collection('public').doc('workflow').onSnapshot(function (d) { applyWorkflow(d.exists ? d.data() : null); if (cb) cb(Store.workflow()); }, function () {});
+    },
+    workflow: function () {
+      return { greeting: CFG.greeting, homeWelcome: CFG.homeWelcome, receivedMessage: CFG.receivedMessage, offHoursMessage: CFG.offHoursMessage,
+        autoCloseOn: CFG.autoClose.on !== false, autoCloseHours: CFG.autoClose.hours, autoCloseBusinessOnly: !!CFG.autoClose.countOnlyBusinessHours, autoCloseMessage: CFG.autoClose.message };
+    },
+    saveWorkflow: function (w) {
+      var data = clean({ greeting: w.greeting, homeWelcome: w.homeWelcome, receivedMessage: w.receivedMessage, offHoursMessage: w.offHoursMessage,
+        autoCloseOn: !!w.autoCloseOn, autoCloseHours: Math.max(0.5, Math.min(72, +w.autoCloseHours || 4)), autoCloseBusinessOnly: !!w.autoCloseBusinessOnly, autoCloseMessage: w.autoCloseMessage,
+        updatedAt: Date.now(), by: (me && me.nick) || '' });
+      return db.collection('public').doc('workflow').set(data, { merge: true });
+    },
+    resetWorkflow: function () { return db.collection('public').doc('workflow').delete().then(function () { applyWorkflow(null); }); },
+
     publicHome: function () {
       return db.collection('public').doc('home').get().then(function (d) { return d.exists ? d.data() : {}; });
     },
@@ -276,6 +311,7 @@
 
     // 자동 종료: 직원이 마지막으로 답했고, 고객 답이 없이 기준 시간이 지나면 종료
     autoCloseDueAt: function (c) {
+      if (CFG.autoClose.on === false) return null;
       if (c.status !== 'open' || !c.lastStaffAt || c.lastCustomerAt > c.lastStaffAt) return null;
       if (cache.settings.testAutoClose) return c.lastStaffAt + 60 * 1000;
       var need = CFG.autoClose.hours * 3600 * 1000;
