@@ -140,6 +140,12 @@
   .vars button{min-height:30px;padding:0 10px;border-radius:15px;border:1px solid #E2DFDB;background:#F8F7F5;font-size:12px}
   .chk{display:flex;gap:8px;align-items:center;font-size:13px}
   .chk input{width:18px;height:18px;accent-color:#231F20}
+  .npops{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:60;width:300px;max-width:calc(100vw - 40px)}
+  .npop{display:block;width:100%;text-align:left;background:#fff;border:1px solid #E2DFDB;border-left:4px solid #231F20;border-radius:12px;padding:11px 32px 11px 14px;box-shadow:0 10px 28px rgba(35,31,32,.18);font-size:13px;line-height:1.45;cursor:pointer;position:relative;animation:npIn .2s ease-out}
+  .npop b{font-size:13px}.npop .k{color:#6B6762;font-size:12px}
+  .npop .np-t{margin-top:3px;color:#3D3935;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .npop .np-x{position:absolute;top:6px;right:6px;width:24px;height:24px;border:0;background:none;color:#6B6762;font-size:16px;line-height:1;cursor:pointer}
+  @keyframes npIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#231F20;color:#fff;border-radius:20px;padding:10px 18px;font-size:13px;z-index:50}
   @media (max-width:1180px){.side{display:none}}
   .backbtn{display:none}
@@ -322,9 +328,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261217c"></script>
-<script src="config.js?v=20261217c"></script>
-<script src="store.js?v=20261217c"></script>
+<script src="firebase-config.js?v=20261217d"></script>
+<script src="config.js?v=20261217d"></script>
+<script src="store.js?v=20261217d"></script>
 <script>
 (function () {
   'use strict';
@@ -421,6 +427,7 @@
     var top = newest ? newest.lastCustomerAt : 0;
     if (lastCustAt !== null && top > lastCustAt && newest) {
       beep();
+      if (!(state.sel === newest.id && document.hasFocus())) popNew(newest);
       if (('Notification' in window) && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
         var n = new Notification('새 문의 · ' + newest.customer.name, { body: String(newest.lastText || '').slice(0, 80), tag: newest.id });
         n.onclick = function () { window.focus(); select(newest.id); n.close(); };
@@ -429,6 +436,18 @@
     if (staff) lastCustAt = top;
     var w = all.filter(function (c) { return c.status === 'waiting'; }).length;
     document.title = (w ? '(' + w + ') ' : '') + 'the J.Soo 톡 · 상담 관리';
+  }
+  function popNew(c) {
+    var box = $('npops'); if (!box) { box = document.createElement('div'); box.id = 'npops'; box.className = 'npops'; document.body.appendChild(box); }
+    var old = box.querySelector('[data-id="' + c.id + '"]'); if (old) old.remove();
+    var who = c.assignee ? whoLabel(c.assignee) + '님 담당' : '미배정';
+    var b = document.createElement('div'); b.className = 'npop'; b.setAttribute('data-id', c.id);
+    b.innerHTML = '<b>새 문의 · ' + U.esc(c.customer.name) + '</b> <span class="k">' + U.esc(c.categoryLabel || '') + ' · ' + U.esc(who) + '</span>' +
+      '<div class="np-t">' + U.esc(String(c.lastText || '')) + '</div><button class="np-x" title="닫기">×</button>';
+    b.onclick = function (e) { b.remove(); if (e.target.classList.contains('np-x')) return; nav('navChat'); select(c.id); };
+    box.insertBefore(b, box.firstChild);
+    while (box.children.length > 3) box.lastChild.remove();
+    setTimeout(function () { b.remove(); }, 10000);
   }
   function beep() {
     try {
