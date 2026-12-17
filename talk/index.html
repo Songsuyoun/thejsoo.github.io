@@ -544,7 +544,7 @@
   /* 오른쪽 도우미 */
   function renderSide(c) {
     var g = CFG.guides[c.category] || [];
-    var recs = S.macros().filter(function (m) { var cat = CFG.categories.filter(function (x) { return x.id === c.category; })[0]; return cat && m.cat && m.cat.indexOf(cat.label.split('·')[0]) >= 0; }).slice(0, 3);
+    var recWord = { delivery: '배송', exchange: '교환', size: '상품', restock: '배송', etc: '인사' }[c.category] || ''; var recs = S.macros().filter(function (m) { return recWord && m.cat && m.cat.indexOf(recWord) >= 0; }).slice(0, 3);
     var h = '<h3>CS 도우미</h3>';
     h += '<div class="box"><div><span class="k">고객</span> ' + U.esc(c.customer.name) + (c.customer.member ? ' · 회원' : ' · 비회원') + '</div>' +
       '<div><span class="k">연락처</span> ' + U.esc(c.customer.phone || '-') + '</div>' +
