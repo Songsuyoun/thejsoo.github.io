@@ -503,7 +503,7 @@
   }
   var wfHolidays = [];
   function paintHolidays(admin) {
-    var today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    var today = new Date(S.now() + 9 * 3600e3).toISOString().slice(0, 10);
     $('wfHolList').innerHTML = wfHolidays.slice().sort().map(function (d) {
       var dt = new Date(d + 'T00:00:00+09:00'), past = d < today;
       return '<span class="tag" style="font-size:12px;padding:3px 10px;' + (past ? 'opacity:.45' : '') + '">' + d.slice(5).replace('-', '/') + '(' + '일월화수목금토'[dt.getDay()] + ')' + (admin ? ' <a href="#" data-hol="' + d + '" style="color:#B3261E;text-decoration:none;margin-left:4px">×</a>' : '') + '</span>';
@@ -619,7 +619,7 @@
   /* 답변 지연 경고: 기준 시간을 넘긴 순간 한 번 울리고 팝업 */
   var delayAlerted = {};
   function checkDelays() {
-    var now = Date.now();
+    var now = S.now();
     S.conversations().forEach(function (c) {
       var due = S.delayDueAt(c); if (!due || now < due) return;
       var key = c.id + ':' + c.lastCustomerAt; if (delayAlerted[key]) return; delayAlerted[key] = 1;
@@ -643,7 +643,7 @@
     S.conversations().forEach(function (c) {
       if (c.category !== 'delivery' || c.autoShip || shipTried[c.id] || c.status === 'closed') return;
       if (c.detail && c.detail !== '배송 조회') return;   // 취소·변경 문의엔 배송 현황 자동 답변 안 함
-      if (!c.order || !/^\d{8}-\d{7}$/.test(c.order.no || '') || Date.now() - (c.createdAt || 0) > 6 * 3600e3) return;
+      if (!c.order || !/^\d{8}-\d{7}$/.test(c.order.no || '') || S.now() - (c.createdAt || 0) > 6 * 3600e3) return;
       shipTried[c.id] = 1;
       S.claimAutoShip(c.id).then(function (ok) {
         if (!ok) return;
@@ -707,10 +707,10 @@
       return;
     }
     $('items').innerHTML = rows.map(function (c) {
-      var dd = S.delayDueAt(c), late = dd && Date.now() >= dd;
+      var dd = S.delayDueAt(c), late = dd && S.now() >= dd;
       return '<button class="item' + (state.sel === c.id ? ' on' : '') + (late ? ' late' : '') + '" data-id="' + c.id + '"><div class="r1"><b>' + U.esc(c.customer.name) + '</b><span class="tag">' + U.esc(c.categoryLabel) + '</span>' +
         (late ? '<span class="lateb">⏰ ' + CFG.delay.minutes + '분+</span>' : '') +
-        (function () { var ad = S.autoCloseDueAt(c); return ad ? '<span class="acb" title="고객 답이 없으면 이 시간 뒤 자동 종료">⏱ ' + U.left(Math.max(0, ad - Date.now())) + '</span>' : ''; })() +
+        (function () { var ad = S.autoCloseDueAt(c); return ad ? '<span class="acb" title="고객 답이 없으면 이 시간 뒤 자동 종료">⏱ ' + U.left(Math.max(0, ad - S.now())) + '</span>' : ''; })() +
         (c.assignee ? '<span class="ab' + (c.assignee === staff.nick ? ' mine' : '') + '">' + U.esc(c.assignee === staff.nick ? '나' : c.assignee) + '</span>' : (c.status !== 'closed' ? '<span class="ab none">미배정</span>' : '')) +
         (c.unread && c.status !== 'closed' ? '<span class="unread">' + c.unread + '</span>' : '') + '<span class="tm">' + U.ago(c.updatedAt) + '</span></div>' +
         '<div class="last">' + U.esc(c.lastText || '') + '</div></button>';
@@ -751,7 +751,7 @@
       html += '<div class="m ' + cls + '">' + body + card + '</div>';
     });
     var due = S.autoCloseDueAt(c);
-    if (due) html += '<div class="sys"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>고객 답이 없으면 <b>' + U.left(due - Date.now()) + ' 뒤</b> 종료 멘트를 보내고 자동 종료돼요</div>';
+    if (due) html += '<div class="sys"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>고객 답이 없으면 <b>' + U.left(due - S.now()) + ' 뒤</b> 종료 멘트를 보내고 자동 종료돼요</div>';
     var box = $('msgs'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
     var changed = box.getAttribute('data-id') !== c.id;
     box.innerHTML = html;
@@ -761,7 +761,7 @@
     var other = c.assignee && c.assignee !== staff.nick;
     $('ownerBar').classList.toggle('hidden', !(other && !closed));
     if (other) $('ownerBar').innerHTML = '<b>' + U.esc(whoLabel(c.assignee, c.assigneeReal)) + '</b>님이 맡은 상담이에요. 내가 답하면 담당이 <b>' + U.esc(staff.nick) + '</b>(으)로 바뀌어요.';
-    var ty = c.typing && c.typing.who !== staff.nick && Date.now() - c.typing.at < 6000;
+    var ty = c.typing && c.typing.who !== staff.nick && S.now() - c.typing.at < 6000;
     if (ty) box.insertAdjacentHTML('beforeend', '<div class="typing">' + U.esc(whoLabel(c.typing.who)) + '님이 답변 입력 중…</div>');
     $('composer').classList.toggle('hidden', closed);
     $('closedbar').classList.toggle('hidden', !closed);
@@ -819,7 +819,7 @@
     if (!window.JSOO_CAFE24_BRIDGE || notifyBusy[cid]) return;
     var c = S.conversation(cid);
     if (!c || !c.customer || !/^01\d{8,9}$/.test(String(c.customer.phone || '').replace(/\D/g, ''))) return;
-    var now = Date.now();
+    var now = S.now();
     if (c.seenAt && now - c.seenAt < 90000) return;
     if (c.notifiedAt && now - c.notifiedAt < 30 * 60000) return;
     notifyBusy[cid] = true;
@@ -861,7 +861,7 @@
   // 받은 날(배송완료일) 포함 며칠째인지 — 교환·반품 7일 기준으로 색 표시
   function kstDay(d) { var t = new Date(d + 'T00:00:00+09:00').getTime(); return isNaN(t) ? null : Math.floor((t + 9 * 3600e3) / 864e5); }
   function dayBadge(it) {
-    var today = Math.floor((Date.now() + 9 * 3600e3) / 864e5);
+    var today = Math.floor((S.now() + 9 * 3600e3) / 864e5);
     if (it.delivered) {
       var n = today - kstDay(it.delivered) + 1; if (isNaN(n)) return '';
       var ok = n <= 7;
@@ -986,7 +986,7 @@
     S.sendImage(cid, it[0].getAsFile(), { from: 'staff', by: staff.nick }).then(function () { toast('사진을 보냈어요'); }, function (er) { toast((er && er.message) || '사진을 보내지 못했어요'); });
   });
   var lastTyping = 0;
-  $('reply').addEventListener('input', function () { if (state.sel && $('reply').value && Date.now() - lastTyping > 3000) { lastTyping = Date.now(); S.setTyping(state.sel, staff.nick); } });
+  $('reply').addEventListener('input', function () { if (state.sel && $('reply').value && S.now() - lastTyping > 3000) { lastTyping = S.now(); S.setTyping(state.sel, staff.nick); } });
   $('reply').addEventListener('input', function () { if (!$('reply').value) { state.pendingMacro = null; $('pending').classList.add('hidden'); } updatePop(); autosize(); });
   $('reply').addEventListener('click', updatePop);
   $('reply').addEventListener('blur', function () { setTimeout(closePop, 150); });
@@ -1062,7 +1062,7 @@
     else renderStaff();
   });
   setInterval(function () { S.sweepAutoClose(); if (staff) { checkDelays(); autoShipSweep(); renderList(); var p = $('pop').classList.contains('hidden'); if (p) renderConv(); } }, 20000);
-  setInterval(function () { var c = staff && state.sel && S.conversation(state.sel); if (c && c.typing && Date.now() - c.typing.at < 9000 && $('pop').classList.contains('hidden')) renderConv(); }, 2500);
+  setInterval(function () { var c = staff && state.sel && S.conversation(state.sel); if (c && c.typing && S.now() - c.typing.at < 9000 && $('pop').classList.contains('hidden')) renderConv(); }, 2500);
   S.sweepAutoClose();
   checkNew();
   fillEditor();

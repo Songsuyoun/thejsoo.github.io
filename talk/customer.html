@@ -415,8 +415,8 @@
       var c = S.conversation(convId);
       if (!c) { convId = null; flow = { step: 'cat' }; return render(); }
       c.messages.forEach(function (m) { out += bubble(m); });
-      if (c.typing && Date.now() - c.typing.at < 6000) out += '<div class="by">' + U.esc(CFG.brand + ' · ' + c.typing.who) + '님이 답변을 작성하고 있어요…</div>';
-      try { localStorage.setItem(SEEN_KEY + c.id, Date.now()); } catch (e) {}
+      if (c.typing && S.now() - c.typing.at < 6000) out += '<div class="by">' + U.esc(CFG.brand + ' · ' + c.typing.who) + '님이 답변을 작성하고 있어요…</div>';
+      try { localStorage.setItem(SEEN_KEY + c.id, S.now()); } catch (e) {}
       $('input').placeholder = '메시지를 입력해 주세요';
       $('input').disabled = false;
       $('attachBtn').disabled = false;
@@ -431,7 +431,7 @@
 
   /* 접수 전 워크플로우 */
   function renderFlow() {
-    var t = Date.now();
+    var t = S.now();
     var h = metaLine(CFG.brandCs, 0) + '<div class="b them">' + fmt(CFG.greeting) + '</div>';
     if (viewPage && viewPage.productNo) h += pageCard(viewPage);
     var cat = flow.cat ? CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] : null;
@@ -578,14 +578,14 @@
   refreshState();
   setInterval(refreshState, 60000);
   S.onError = function (e) { console.error(e); };
-  setInterval(function () { if (convId && !$('chat').classList.contains('hidden') && document.activeElement !== $('input')) { var c = S.conversation(convId); if (c && c.typing && Date.now() - c.typing.at < 9000) render(); } }, 2500);
+  setInterval(function () { if (convId && !$('chat').classList.contains('hidden') && document.activeElement !== $('input')) { var c = S.conversation(convId); if (c && c.typing && S.now() - c.typing.at < 9000) render(); } }, 2500);
   $('startBtn').disabled = true;
   /* 고객이 상담창을 보고 있으면 1분마다 표시 (보는 중엔 알림톡을 안 보내요) */
   var lastSeenTouch = 0;
   function touchSeen() {
     if (!convId || $('chat').classList.contains('hidden') || document.visibilityState !== 'visible') return;
-    if (Date.now() - lastSeenTouch < 40000) return;
-    lastSeenTouch = Date.now(); S.touchSeen(convId);
+    if (S.now() - lastSeenTouch < 40000) return;
+    lastSeenTouch = S.now(); S.touchSeen(convId);
   }
   setInterval(touchSeen, 45000);
   document.addEventListener('visibilitychange', touchSeen);
@@ -597,7 +597,7 @@
     var cid = m[1];
     return S.claim(cid, m[2]).then(function () {
       return new Promise(function (res) {
-        var t0 = Date.now();
+        var t0 = S.now();
         (function wait() {
           var c = S.conversation(cid);
           if (c) {
@@ -605,7 +605,7 @@
               try { localStorage.setItem(GUEST_KEY, JSON.stringify({ id: 'g-' + String(c.customer.phone || '').replace(/\D/g, ''), name: c.customer.name, phone: c.customer.phone || '', member: false })); } catch (e) {}
             }
             linkConv = cid; res(true);
-          } else if (Date.now() - t0 > 6000) res(false); else setTimeout(wait, 300);
+          } else if (S.now() - t0 > 6000) res(false); else setTimeout(wait, 300);
         })();
       });
     }, function () { return false; });

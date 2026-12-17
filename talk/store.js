@@ -21,7 +21,21 @@
   var me = null; // 직원: {email, name, nick, role}
   var emitTimer = null;
   var lastAt = 0;
-  function stamp() { lastAt = Math.max(Date.now(), lastAt + 1); return lastAt; }
+  // 시계 보정: PC 시계가 틀려도 서버(깃허브 페이지) 시간 기준으로 계산해요
+  var skew = 0;
+  function clockNow() { return Date.now() + skew; }
+  (function syncClock() {
+    try {
+      var base = (document.currentScript && document.currentScript.src) || location.href;
+      var t0 = Date.now();
+      fetch(new URL('config.js?clock=' + t0, base).href, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+        var d = Date.parse(r.headers.get('Date') || ''), t1 = Date.now();
+        if (!isNaN(d) && t1 - t0 < 3000) { var s = d + 500 - (t0 + t1) / 2; skew = Math.abs(s) > 1500 ? Math.round(s) : 0; }
+      }).catch(function () {});
+    } catch (e) {}
+    setTimeout(syncClock, 30 * 60 * 1000);
+  })();
+  function stamp() { lastAt = Math.max(clockNow(), lastAt + 1); return lastAt; }
 
   function emit() {
     if (emitTimer) return;
@@ -129,6 +143,7 @@
   }
 
   var Store = {
+    now: clockNow,
     onError: null,
     onStaffReply: null,
     subscribe: function (fn) { listeners.push(fn); },
@@ -183,13 +198,13 @@
     saveStaff: function (s) {
       var email = String(s.email || '').trim().toLowerCase();
       if (!email) return Promise.reject(new Error('email'));
-      return db.collection('staff').doc(email).set({ name: s.name || '', nick: s.nick || '', role: s.role || 'staff', updatedAt: Date.now() }, { merge: true });
+      return db.collection('staff').doc(email).set({ name: s.name || '', nick: s.nick || '', role: s.role || 'staff', updatedAt: clockNow() }, { merge: true });
     },
     deleteStaff: function (email) { return db.collection('staff').doc(email).delete(); },
     // 대표 첫 로그인: 본인 정보 등록 + 기본 매크로 넣기
     setupOwner: function (name, nick) {
       var email = auth.currentUser.email;
-      return db.collection('staff').doc(email).set({ name: name, nick: nick, role: 'admin', updatedAt: Date.now() }).then(function () {
+      return db.collection('staff').doc(email).set({ name: name, nick: nick, role: 'admin', updatedAt: clockNow() }).then(function () {
         return db.collection('macros').limit(1).get();
       }).then(function (snap) {
         if (!snap.empty) return;
@@ -237,7 +252,7 @@
 
     createConversation: function (customer, meta) {
       var ref = db.collection('conversations').doc();
-      var now = Date.now();
+      var now = clockNow();
       var c = {
         customerUid: Store.uid(),
         customer: clean({ name: customer.name, phone: customer.phone || '', member: !!customer.member, grade: customer.grade || '', memberId: customer.member && customer.id && !/^g-/.test(customer.id) ? String(customer.id) : undefined }),
@@ -269,7 +284,7 @@
         autoCloseOn: !!w.autoCloseOn, autoCloseHours: Math.max(0.5, Math.min(72, +w.autoCloseHours || 4)), autoCloseBusinessOnly: !!w.autoCloseBusinessOnly, autoCloseMessage: w.autoCloseMessage,
         holidays: Array.isArray(w.holidays) ? w.holidays : undefined, delayOn: !!w.delayOn, delayMinutes: Math.max(5, Math.min(480, +w.delayMinutes || 30)),
         remindOn: !!w.remindOn, remindMinutes: Math.max(10, Math.min(600, +w.remindMinutes || 60)), remindMessage: w.remindMessage, shipOn: !!w.shipOn,
-        updatedAt: Date.now(), by: (me && me.nick) || '' });
+        updatedAt: clockNow(), by: (me && me.nick) || '' });
       return db.collection('public').doc('workflow').set(data, { merge: true });
     },
     resetWorkflow: function () { return db.collection('public').doc('workflow').delete().then(function () { applyWorkflow(null); }); },
@@ -280,19 +295,19 @@
     setHeroImage: function (file) {
       if (!file || !/^image\//.test(file.type || 'image/')) return Promise.reject(new Error('사진 파일만 올릴 수 있어요'));
       return shrinkImage(file, 1560, 0.86).then(function (r) {
-        var ref = app.storage().ref('public/hero-' + Date.now() + '.jpg');
+        var ref = app.storage().ref('public/hero-' + clockNow() + '.jpg');
         return ref.put(r.blob, { contentType: 'image/jpeg' }).then(function () { return ref.getDownloadURL(); }).then(function (url) {
-          return db.collection('public').doc('home').set({ heroUrl: url, updatedAt: Date.now(), by: (me && me.nick) || '' }, { merge: true }).then(function () { return url; });
+          return db.collection('public').doc('home').set({ heroUrl: url, updatedAt: clockNow(), by: (me && me.nick) || '' }, { merge: true }).then(function () { return url; });
         });
       });
     },
-    resetHeroImage: function () { return db.collection('public').doc('home').set({ heroUrl: '', updatedAt: Date.now() }, { merge: true }); },
+    resetHeroImage: function () { return db.collection('public').doc('home').set({ heroUrl: '', updatedAt: clockNow() }, { merge: true }); },
 
     // 사진 보내기: 휴대폰에서 먼저 가로·세로 최대 1280px JPG로 줄여서 올려요 (보통 3~5MB → 0.2~0.4MB)
     sendImage: function (convId, file, msg) {
       if (!file || !/^image\//.test(file.type || 'image/')) return Promise.reject(new Error('사진 파일만 보낼 수 있어요'));
       return shrinkImage(file, 1280, 0.82).then(function (r) {
-        var path = 'chat/' + convId + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+        var path = 'chat/' + convId + '/' + clockNow() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
         var ref = app.storage().ref(path);
         return ref.put(r.blob, { contentType: 'image/jpeg' }).then(function () { return ref.getDownloadURL(); }).then(function (url) {
           return Store.addMessage(convId, Object.assign({}, msg, { text: msg.text || '(사진)', image: { url: url, path: path, w: r.w, h: r.h, kb: Math.round(r.blob.size / 1024) } }));
@@ -328,7 +343,7 @@
 
     // 고객이 상담창을 보고 있다는 표시 (보고 있으면 알림톡을 안 보내요)
     touchSeen: function (convId) {
-      return convRef(convId).update({ seenAt: Date.now() }).catch(function () {});
+      return convRef(convId).update({ seenAt: clockNow() }).catch(function () {});
     },
     // 알림톡 링크(상담번호.열쇠)로 다른 기기에서 열 때 이 기기로 상담을 옮겨요
     claim: function (convId, key) {
@@ -350,8 +365,8 @@
       batch.update(convRef(convId), { status: 'closed', closedAt: now, updatedAt: now, lastText: byText || '상담이 종료됐어요', typing: FV.delete() });
       return batch.commit().catch(fail);
     },
-    reopen: function (convId) { return convRef(convId).update({ status: 'open', updatedAt: Date.now() }).catch(fail); },
-    setTyping: function (convId, who) { return convRef(convId).update({ typing: { who: who, at: Date.now() } }).catch(function () {}); },
+    reopen: function (convId) { return convRef(convId).update({ status: 'open', updatedAt: clockNow() }).catch(fail); },
+    setTyping: function (convId, who) { return convRef(convId).update({ typing: { who: who, at: clockNow() } }).catch(function () {}); },
 
     // 자동 종료: 직원이 마지막으로 답했고, 고객 답이 없이 기준 시간이 지나면 종료
     autoCloseDueAt: function (c) {
@@ -365,7 +380,7 @@
     // (자동 종료는 아래 autoCloseOnce로 — 직원 화면이 여러 개 열려 있어도 딱 한 번만 종료돼요)
     sweepAutoClose: function () {
       if (role !== 'staff' || !me) return;
-      var now = Date.now();
+      var now = clockNow();
       Object.keys(cache.convs).forEach(function (id) {
         var c = cache.convs[id], due = Store.autoCloseDueAt(c);
         if (!due) return;
@@ -393,14 +408,14 @@
     claimAutoShip: function (id) {
       var ref = convRef(id);
       return db.runTransaction(function (tx) {
-        return tx.get(ref).then(function (d) { var x = d.data() || {}; if (x.autoShip) return false; tx.update(ref, { autoShip: Date.now() }); return true; });
+        return tx.get(ref).then(function (d) { var x = d.data() || {}; if (x.autoShip) return false; tx.update(ref, { autoShip: clockNow() }); return true; });
       }).catch(function () { return false; });
     },
 
     /* ── 매크로 ── */
     macros: function () { return Object.keys(cache.macros).map(function (k) { return cache.macros[k]; }).sort(function (a, b) { return (b.uses || 0) - (a.uses || 0); }); },
     saveMacro: function (m) {
-      var data = clean({ key: m.key, cat: m.cat || '', text: m.text, tag: m.tag || '', closeAfter: !!m.closeAfter, fav: !!m.fav, by: m.by, updatedAt: Date.now() });
+      var data = clean({ key: m.key, cat: m.cat || '', text: m.text, tag: m.tag || '', closeAfter: !!m.closeAfter, fav: !!m.fav, by: m.by, updatedAt: clockNow() });
       if (m.id) { db.collection('macros').doc(m.id).set(data, { merge: true }).catch(fail); return Object.assign({}, m); }
       var ref = db.collection('macros').doc();
       data.uses = 0;
@@ -443,7 +458,7 @@
   }
   var Hours = {
     state: function (now) {
-      now = now || new Date();
+      now = now || new Date(clockNow());
       var min = now.getHours() * 60 + now.getMinutes();
       if (isWorkday(now)) {
         var w = windows();
@@ -505,7 +520,7 @@
       return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + m;
     },
     ago: function (t) {
-      var s = Math.floor((Date.now() - t) / 1000);
+      var s = Math.floor((clockNow() - t) / 1000);
       if (s < 60) return '방금';
       if (s < 3600) return Math.floor(s / 60) + '분';
       if (s < 86400) return Math.floor(s / 3600) + '시간';
