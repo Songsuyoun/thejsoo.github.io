@@ -356,9 +356,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261217l"></script>
-<script src="config.js?v=20261217l"></script>
-<script src="store.js?v=20261217j"></script>
+<script src="firebase-config.js?v=20261217m"></script>
+<script src="config.js?v=20261217m"></script>
+<script src="store.js?v=20261217m"></script>
 <script>
 (function () {
   'use strict';
@@ -572,7 +572,7 @@
       html += '<div class="meta' + (m.from === 'customer' ? '' : ' r') + '">' + U.esc(who) + ' · ' + U.time(m.at) + '</div>';
       var card = m.card && m.card.order ? '<div class="ocard">' + U.esc(m.card.order.name) + (m.card.order.option ? ' · ' + U.esc(m.card.order.option) : '') + (m.card.order.no ? '<br>주문번호 ' + U.esc(m.card.order.no) : '') + '</div>' : '';
       if (m.page) card += '<div class="ocard">📎 보던 페이지 · <a href="' + U.esc(m.page.url) + '" target="_blank" rel="noopener">' + U.esc(m.page.title || m.page.url) + '</a></div>';
-      var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : U.esc(m.text);
+      var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : U.esc(m.from === 'bot' ? String(m.text || '').replace(/\*\*/g, '') : m.text);
       html += '<div class="m ' + cls + '">' + body + card + '</div>';
     });
     var due = S.autoCloseDueAt(c);

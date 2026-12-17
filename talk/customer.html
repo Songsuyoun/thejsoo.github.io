@@ -9,10 +9,10 @@
 <style>
   *,*::before,*::after{box-sizing:border-box}
   html,body{margin:0;height:100%}
-  body{font-family:NotoSansKR,'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Helvetica Neue','맑은 고딕','Segoe UI',Roboto,system-ui,sans-serif;color:rgba(0,0,0,.85);letter-spacing:-.1px;background:#F6F4EF;-webkit-font-smoothing:antialiased}
+  body{font-family:NotoSansKR,'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Helvetica Neue','맑은 고딕','Segoe UI',Roboto,system-ui,sans-serif;color:rgba(0,0,0,.85);letter-spacing:-.1px;background:#F7F7F8;-webkit-font-smoothing:antialiased}
   button,input,textarea{font-family:inherit;color:inherit}
   .serif{font-family:'Noto Sans KR',sans-serif;font-weight:700;letter-spacing:-.5px}
-  .app{height:100%;display:flex;flex-direction:column;max-width:480px;margin:0 auto;background:#F6F4EF;position:relative;overflow:hidden}
+  .app{height:100%;display:flex;flex-direction:column;max-width:480px;margin:0 auto;background:#F7F7F8;position:relative;overflow:hidden}
   .hidden{display:none!important}
 
   /* 홈 */
@@ -28,7 +28,7 @@
   .mark{width:40px;height:40px;border-radius:20px;border:1px solid #231F20;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
   .who b{display:block;font-size:16px;line-height:20px;font-weight:700}
   .who span{font-size:13px;line-height:18px;color:rgba(0,0,0,.55)}
-  .hours{display:grid;grid-template-columns:56px 1fr;row-gap:6px;font-size:15px;line-height:20px;background:#F6F4EF;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  .hours{display:grid;grid-template-columns:56px 1fr;row-gap:6px;font-size:15px;line-height:20px;background:#F7F7F8;border-radius:10px;padding:12px 14px;margin-bottom:14px}
   .hours span:nth-child(odd){color:#6B6762}
   .primary{width:100%;min-height:52px;border-radius:14px;border:0;background:#EDE5D6;color:rgba(0,0,0,.85);font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
   .state{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;line-height:18px;color:rgba(0,0,0,.55);margin-top:12px}
@@ -36,7 +36,7 @@
   .dot.on{background:#3A8F5C}
   .other{display:flex;align-items:center;gap:10px}
   .other div{flex:1;font-size:14px;color:rgba(0,0,0,.55)}
-  .circle{width:44px;height:44px;border-radius:22px;background:#F6F4EF;color:#231F20;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:none}
+  .circle{width:44px;height:44px;border-radius:22px;background:#F4F4F5;color:#231F20;display:flex;align-items:center;justify-content:center;font-weight:700;text-decoration:none}
   .resume{display:flex;align-items:center;gap:12px;cursor:pointer;border:0;width:100%;text-align:left;background:#fff}
   .resume .t{flex:1;min-width:0}
   .resume .t b{font-size:16px;line-height:20px;display:block}
@@ -44,24 +44,28 @@
   .badge{min-width:20px;height:20px;border-radius:10px;background:#231F20;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 6px}
 
   /* 채팅 */
-  .chead{background:#fff;border-bottom:1px solid #ECEAE7;padding:8px;display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .chead{background:#fff;border-bottom:0;padding:8px 8px 6px;display:flex;align-items:center;gap:8px;flex-shrink:0}
   .iconbtn{width:44px;height:44px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#231F20}
-  .chead .mark{width:36px;height:36px;font-size:14px}
+  .chead .mark{width:32px;height:32px;font-size:12px;border-color:#D9D4CC}
   .chead .t{flex:1}
   .chead .t b{display:block;font-size:16px;line-height:20px}
-  .chead .t span{font-size:12px;color:#5A5651}
-  .msgs{padding:16px;display:flex;flex-direction:column;gap:10px}
-  .b{max-width:82%;padding:11px 14px;font-size:16px;line-height:22px;white-space:pre-wrap;word-break:break-word}
-  .b.them{background:#fff;border-radius:4px 16px 16px 16px;align-self:flex-start}
-  .b.me{background:#231F20;color:#fff;border-radius:16px 4px 16px 16px;align-self:flex-end}
-  .by{font-size:13px;font-weight:700;color:#6B6762;margin:0 0 -6px 2px}
-  .at{font-size:11px;color:#8A857F;align-self:flex-end;margin-top:-6px}
+  .chead .t span{font-size:13px;line-height:18px;color:rgba(0,0,0,.45)}
+  .msgs{padding:14px 20px 20px;display:flex;flex-direction:column;gap:8px}
+  #chat .scroll{background:#fff}
+  .b{max-width:82%;padding:10px 14px;font-size:16px;line-height:24px;white-space:pre-wrap;word-break:break-word;color:rgba(0,0,0,.85)}
+  .b.them{background:transparent;padding:4px 0 0;max-width:100%;align-self:stretch}
+  .b.them b{font-weight:700}
+  .b.me{background:#F1F1F2;border-radius:18px;align-self:flex-end;margin-top:6px}
+  .by{font-size:13px;color:rgba(0,0,0,.45);margin:2px 0 0}
+  .meta{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:rgba(0,0,0,.45);margin:2px 0 10px}
+  .meta .av{width:18px;height:18px;border-radius:9px;border:1px solid #D9D4CC;font-size:7px;font-weight:700;display:flex;align-items:center;justify-content:center;color:#3A2F28;background:#fff;letter-spacing:-.3px}
+  .at{font-size:11px;color:rgba(0,0,0,.35);align-self:flex-end;margin-top:-2px}
   .at.l{align-self:flex-start}
-  .sys{align-self:center;font-size:13px;color:#5A5651;background:#ECE8E0;border-radius:12px;padding:6px 12px;text-align:center}
+  .sys{align-self:center;font-size:13px;color:rgba(0,0,0,.45);background:none;padding:8px 12px;text-align:center}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .chip{min-height:40px;padding:0 15px;border-radius:20px;border:1px solid #D6D1C7;background:#fff;font-size:15px;cursor:pointer}
+  .chip{min-height:40px;padding:0 16px;border-radius:20px;border:1px solid #E4E4E7;background:#fff;font-size:15px;color:rgba(0,0,0,.85);cursor:pointer}
   .chip:hover{border-color:#231F20}
-  .pick{background:#fff;border-radius:4px 16px 16px 16px;padding:14px;display:flex;flex-direction:column;gap:8px;max-width:92%}
+  .pick{background:#fff;border:1px solid #ECECEE;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;max-width:100%}
   .pick .q{font-size:16px;line-height:22px}
   .pick .note{font-size:13px;color:#5A5651;margin-top:-4px}
   .order{display:flex;gap:10px;align-items:center;border:1px solid #E2DFDB;border-radius:12px;padding:10px;background:#fff;cursor:pointer;text-align:left;width:100%}
@@ -81,17 +85,18 @@
   .lightbox .lbx{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:22px;cursor:pointer}
   .lightbox a{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;background:rgba(255,255,255,.15);border-radius:16px;padding:6px 14px;text-decoration:none}
   .mimg{display:block;margin-top:6px;max-width:220px;max-height:260px;border-radius:10px;cursor:zoom-in;background:#E7E4E0}
-  .attach{width:44px;height:44px;border:0;border-radius:22px;background:#F2F0EB;color:#231F20;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+  .attach{width:40px;height:40px;margin:2px;border:0;border-radius:20px;background:transparent;color:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
   .attach:disabled{opacity:.35;cursor:default}
   .pagecard{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #E2DFDB;border-radius:12px;padding:8px 10px;max-width:92%;font-size:13px;color:#5A5651}
   .pagecard img,.pagecard .ph{width:40px;height:50px;border-radius:6px;object-fit:cover;background:#E7E4E0;flex-shrink:0}
   .pagecard b{display:block;color:#231F20;font-size:15px;font-weight:500;line-height:1.4}
   .pageref{margin-top:6px;font-size:11px;opacity:.8}
-  .ordercard{background:rgba(255,255,255,.12);border-radius:10px;padding:8px 10px;margin-top:6px;font-size:12px;line-height:1.5}
-  .foot{background:#fff;border-top:1px solid #ECEAE7;padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;flex-shrink:0}
-  .foot textarea{flex:1;min-height:44px;max-height:120px;border:0;border-radius:22px;padding:11px 16px;font-size:16px;background:#F2F0EB;resize:none;line-height:1.45}
-  .send{width:44px;height:44px;border:0;border-radius:22px;background:#231F20;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
-  .send:disabled{background:#B8B3AD}
+  .ordercard{background:#fff;border:1px solid #E6E6E8;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:12px;line-height:1.5}
+  .foot{background:#fff;padding:8px 12px calc(12px + env(safe-area-inset-bottom));flex-shrink:0}
+  .fbox{display:flex;gap:4px;align-items:flex-end;background:#F4F4F5;border-radius:18px;padding:4px}
+  .foot textarea{flex:1;min-height:44px;max-height:120px;border:0;border-radius:14px;padding:11px 6px;font-size:16px;background:transparent;resize:none;line-height:1.45;outline:none}
+  .send{width:38px;height:38px;margin:3px;border:0;border-radius:19px;background:#231F20;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+  .send:disabled{background:#D9D9DC}
   .tabs{height:58px;flex-shrink:0;background:#fff;border-top:1px solid #ECEAE7;display:grid;grid-template-columns:1fr 1fr}
   .tabs button{border:0;background:#fff;font-size:13px;color:#6B6762;cursor:pointer}
   .tabs button.on{color:#231F20;font-weight:700}
@@ -139,12 +144,13 @@
       <button class="iconbtn" data-close aria-label="상담창 닫기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
     <div class="scroll" id="scroller"><div class="msgs" id="msgs"></div></div>
-    <form class="foot" id="sendForm">
+    <form class="foot" id="sendForm"><div class="fbox">
       <button type="button" class="attach" id="attachBtn" aria-label="사진 보내기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M8 5l1.5-2h5L16 5"/></svg></button>
       <input type="file" id="fileIn" accept="image/*" multiple hidden>
       <label for="input" class="sr">메시지 입력</label>
       <textarea id="input" rows="1" placeholder="메시지를 입력해 주세요"></textarea>
       <button class="send" id="sendBtn" aria-label="보내기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
     </form>
   </section>
 </div>
@@ -153,9 +159,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261217l"></script>
-<script src="config.js?v=20261217l"></script>
-<script src="store.js?v=20261217j"></script>
+<script src="firebase-config.js?v=20261217m"></script>
+<script src="config.js?v=20261217m"></script>
+<script src="store.js?v=20261217m"></script>
 <script>
 (function () {
   'use strict';
@@ -291,11 +297,13 @@
   function imgHtml(m) { return m.image && /^https:\/\/firebasestorage\.googleapis\.com\//.test(m.image.url) ? '<img class="mimg" loading="lazy" alt="첨부 사진" src="' + U.esc(m.image.url) + '"' + (m.image.w ? ' width="' + Math.min(220, m.image.w) + '"' : '') + '>' : ''; }
 
   /* 메시지 그리기 */
+  // **굵게** 표시 (안내 문구용)
+  function fmt(t) { return U.esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>'); }
+  function metaLine(who, at) { return '<div class="meta"><span class="av">J.S</span>' + U.esc(who) + (at ? ', ' + U.time(at) : '') + '</div>'; }
   function bubble(m) {
     if (m.from === 'system') return '<div class="sys">' + U.esc(m.text) + '</div>';
     var mine = m.from === 'customer';
     var html = '';
-    if (!mine) html += '<div class="by">' + U.esc(m.from === 'staff' ? CFG.brand + (m.by ? ' · ' + m.by : '') : CFG.brand) + '</div>';
     var card = '';
     if (m.card && m.card.order) {
       var o = m.card.order;
@@ -303,9 +311,10 @@
       card = '<div class="ordercard">' + U.esc(o.name) + (sub ? '<br>' + U.esc(sub) : '') + (m.card.type ? '<br><b>' + U.esc(m.card.type) + '</b>' : '') + '</div>';
     }
     if (m.page && mine) card += '<div class="pageref">📎 ' + U.esc(m.page.title || '보던 페이지') + '</div>';
-    var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : U.esc(m.text);
-    html += '<div class="b ' + (mine ? 'me' : 'them') + '"' + (m.image ? ' style="padding:6px"' : '') + '>' + body + card + '</div>';
-    html += '<div class="at' + (mine ? '' : ' l') + '">' + U.time(m.at) + '</div>';
+    var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : (mine ? U.esc(m.text) : fmt(m.text));
+    html += '<div class="b ' + (mine ? 'me' : 'them') + '"' + (m.image && mine ? ' style="padding:6px"' : '') + '>' + body + card + '</div>';
+    if (mine) html += '<div class="at">' + U.time(m.at) + '</div>';
+    else html += metaLine(m.from === 'staff' ? CFG.brand + (m.by ? ' · ' + m.by : '') : CFG.brand, m.at);
     return html;
   }
 
@@ -332,7 +341,7 @@
   /* 접수 전 워크플로우 */
   function renderFlow() {
     var t = Date.now();
-    var h = '<div class="by">' + U.esc(CFG.brand) + '</div><div class="b them">' + U.esc(CFG.greeting) + '</div>';
+    var h = '<div class="b them">' + fmt(CFG.greeting) + '</div>' + metaLine(CFG.brand, 0);
     if (viewPage && viewPage.productNo) h += pageCard(viewPage);
     var cat = flow.cat ? CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] : null;
     h += '<div class="chips">' + CFG.categories.map(function (x) {
@@ -376,7 +385,7 @@
     }
     // 마지막: 자세한 내용 입력
     var ask = cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.') : cat.ask;
-    h += '<div class="b them">' + U.esc(ask) + '</div>';
+    h += '<div class="b them">' + fmt(ask) + '</div>';
     setInput(true, '내용을 입력하고 보내 주세요');
     return h;
   }
