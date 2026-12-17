@@ -6,6 +6,7 @@
 <title>더제이수 고객센터</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   *,*::before,*::after{box-sizing:border-box}
   html,body{margin:0;height:100%}
@@ -112,6 +113,50 @@
   .tabs button.on{color:#231F20;font-weight:700}
   .hours{margin:8px 0 0}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  /* ── 더제이수 고급 톤 (아이보리·차콜·가는 선) ── */
+  body,.app{font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#1E1B19;letter-spacing:-.2px;background:#F8F6F2}
+  .hero::after{height:75%;background:linear-gradient(rgba(20,16,12,0),rgba(20,16,12,.38))}
+  .hero .kicker{position:absolute;left:22px;bottom:50px;z-index:1;color:rgba(255,255,255,.85);font-size:10px;letter-spacing:2.6px;font-weight:500}
+  .hero .logo{left:22px;bottom:18px;font-size:25px;font-weight:600;letter-spacing:-.6px}
+  .hero .hlink{top:14px;left:14px;right:auto;bottom:auto;background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35);border-radius:16px;padding:6px 12px 6px 10px;font-size:12px;gap:5px;color:#fff}
+  .xbtn{width:36px;height:36px;top:14px;right:14px;background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.35)}
+  .home-body{padding:0 14px 16px;margin-top:-14px;position:relative;z-index:2}
+  .card{border-radius:16px;border:1px solid #ECE6DC;box-shadow:0 1px 2px rgba(30,27,25,.03)}
+  .wname{font-size:12px;letter-spacing:.2px;color:#8A8178;font-weight:600}
+  #welcomeText{font-size:15.5px;line-height:24px;color:#2A2522}
+  .primary{background:#1E1B19;color:#F8F4EC;border-radius:12px;font-size:15px;font-weight:600;letter-spacing:.3px;min-height:50px}
+  .primary:hover{background:#2E2925}
+  .state{color:#8A8178;font-size:12.5px}
+  .other div{color:#8A8178;font-size:13.5px}
+  .circle{background:#F4F0E9;color:#1E1B19;border:1px solid #ECE6DC}
+  .tabs{border-top:1px solid #EFEAE2;height:60px}
+  .tabs button{color:#B3ABA1;font-size:11px;letter-spacing:.4px;gap:3px;position:relative}
+  .tabs button.on{color:#1E1B19;font-weight:600}
+  .tabs button.on::after{content:'';position:absolute;bottom:7px;width:4px;height:4px;border-radius:2px;background:#1E1B19}
+  .sheet-card{border-radius:22px 22px 0 0}
+  .hours{background:#F8F6F2;border:1px solid #EFEAE2}
+  /* 채팅 */
+  .chead{border-bottom:1px solid #F1ECE4}
+  .chead .t b{font-weight:600;font-size:15.5px}
+  .chead .t span{color:#8A8178}
+  #chat .scroll{background:#FFFFFF}
+  .meta{margin:12px 0 4px;color:#8A8178;font-size:12px;gap:7px}
+  .meta .nm{color:#1E1B19;font-weight:600}
+  .meta .av{width:22px;height:22px;border:1px solid #ECE6DC}
+  .b.them{padding:0 0 2px 29px;color:#2A2522;font-size:15.5px;line-height:25px}
+  .b.me{background:#F3EEE6;color:#1E1B19;border-radius:18px 18px 4px 18px;font-size:15.5px;line-height:24px}
+  .at{color:#B3ABA1}
+  .chip{border-color:#E2DBD0;color:#2A2522;font-size:14.5px;min-height:38px;padding:0 15px}
+  .chip:hover{border-color:#1E1B19}
+  .pick{border-color:#ECE6DC;margin-left:29px}
+  .chips{margin-left:29px}
+  .pagecard{margin-left:29px;border-color:#ECE6DC}
+  .fbox{background:#F8F6F2;border:1px solid #EFEAE2}
+  .send{background:#1E1B19}
+  .send:disabled{background:#DDD6CC}
+  .sys{color:#8A8178}
+  .by{color:#8A8178;padding-left:29px}
 </style>
 </head>
 <body>
@@ -121,8 +166,9 @@
   <section id="home" style="display:flex;flex-direction:column;height:100%">
     <div class="hero">
       <button class="xbtn" data-close aria-label="상담창 닫기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="kicker">CUSTOMER CARE</div>
       <div class="logo" id="brandEn">더제이수</div>
-      <button class="hlink" id="hoursLink" type="button">운영시간 보기 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="hlink" id="hoursLink" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>운영시간</button>
     </div>
     <div class="scroll">
       <div class="home-body">
@@ -143,8 +189,8 @@
       </div>
     </div>
     <nav class="tabs">
-      <button class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2 3 10.5V20a1 1 0 0 0 1 1h5.5v-6h5v6H20a1 1 0 0 0 1-1v-9.5z"/></svg>홈</button>
-      <button id="tabChat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3.5c-4.97 0-9 3.4-9 7.6 0 2.4 1.3 4.5 3.4 5.9L5.8 20.5l4.1-2.1c.7.1 1.4.2 2.1.2 4.97 0 9-3.4 9-7.6S16.97 3.5 12 3.5z"/><circle cx="8.3" cy="11.2" r=".9" fill="currentColor"/><circle cx="12" cy="11.2" r=".9" fill="currentColor"/><circle cx="15.7" cy="11.2" r=".9" fill="currentColor"/></svg>대화</button>
+      <button class="on"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20H14.5v-5.5h-5V20H4z"/></svg>HOME</button>
+      <button id="tabChat"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3.5c-4.97 0-9 3.4-9 7.6 0 2.4 1.3 4.5 3.4 5.9L5.8 20.5l4.1-2.1c.7.1 1.4.2 2.1.2 4.97 0 9-3.4 9-7.6S16.97 3.5 12 3.5z"/></svg>CHAT</button>
     </nav>
     <div class="sheet hidden" id="hoursSheet">
       <div class="sheet-card">
@@ -320,7 +366,7 @@
   /* 메시지 그리기 */
   // **굵게** 표시 (안내 문구용)
   function fmt(t) { return U.esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>'); }
-  function metaLine(who, at) { return '<div class="meta"><img class="av" src="avatar.jpg" alt="">' + U.esc(who) + (at ? ', ' + U.time(at) : '') + '</div>'; }
+  function metaLine(who, at) { return '<div class="meta"><img class="av" src="avatar.jpg" alt=""><span class="nm">' + U.esc(who) + '</span>' + (at ? '<span>' + U.time(at) + '</span>' : '') + '</div>'; }
   function bubble(m) {
     if (m.from === 'system') return '<div class="sys">' + U.esc(m.text) + '</div>';
     var mine = m.from === 'customer';
@@ -333,9 +379,9 @@
     }
     if (m.page && mine) card += '<div class="pageref">📎 ' + U.esc(m.page.title || '보던 페이지') + '</div>';
     var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : (mine ? U.esc(m.text) : fmt(m.text));
+    if (!mine) html += metaLine(m.from === 'staff' ? CFG.brand + (m.by ? ' · ' + m.by : '') : CFG.brand, m.at);
     html += '<div class="b ' + (mine ? 'me' : 'them') + '"' + (m.image && mine ? ' style="padding:6px"' : '') + '>' + body + card + '</div>';
     if (mine) html += '<div class="at">' + U.time(m.at) + '</div>';
-    else html += metaLine(m.from === 'staff' ? CFG.brand + (m.by ? ' · ' + m.by : '') : CFG.brand, m.at);
     return html;
   }
 
@@ -362,7 +408,7 @@
   /* 접수 전 워크플로우 */
   function renderFlow() {
     var t = Date.now();
-    var h = '<div class="b them">' + fmt(CFG.greeting) + '</div>' + metaLine(CFG.brand, 0);
+    var h = metaLine(CFG.brand, 0) + '<div class="b them">' + fmt(CFG.greeting) + '</div>';
     if (viewPage && viewPage.productNo) h += pageCard(viewPage);
     var cat = flow.cat ? CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] : null;
     h += '<div class="chips">' + CFG.categories.map(function (x) {
