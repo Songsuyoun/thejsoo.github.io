@@ -13,9 +13,11 @@
   var member = (me && me.getAttribute('data-member')) || '1';
 
   var css = '' +
-    '#jsoo-talk-btn{position:fixed;right:16px;bottom:' + bottom + 'px;width:62px;height:62px;border-radius:31px;border:0;background:#231F20;color:#fff;' +
-    'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;z-index:2147483000;box-shadow:0 6px 18px rgba(35,31,32,.28);font-family:"Noto Sans KR",sans-serif}' +
-    '#jsoo-talk-btn span{font-size:10px;letter-spacing:.2px}' +
+    '#jsoo-talk-btn{position:fixed;right:16px;bottom:' + bottom + 'px;width:58px;height:58px;border-radius:29px;border:0;background:#EDE5D6;color:#3A2F28;' +
+    'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;cursor:pointer;z-index:2147483000;box-shadow:0 4px 14px rgba(35,31,32,.18);font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif;padding:0;line-height:1.15}' +
+    '#jsoo-talk-btn b{font-size:15px;font-weight:700;letter-spacing:.2px}' +
+    '#jsoo-talk-btn span{font-size:13px;font-weight:700}' +
+    '#jsoo-talk-btn:hover{background:#E6DCC9}' +
     '#jsoo-talk-frame{position:fixed;z-index:2147483001;border:0;background:#F6F4EF;display:none;box-shadow:0 12px 40px rgba(35,31,32,.25)}' +
     '#jsoo-talk-frame.open{display:block}' +
     '@media (max-width:600px){#jsoo-talk-frame{inset:0;width:100%;height:100%}}' +
@@ -28,7 +30,7 @@
   btn.id = 'jsoo-talk-btn';
   btn.type = 'button';
   btn.setAttribute('aria-label', '1:1 문의 열기');
-  btn.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>1:1 문의</span>';
+  btn.innerHTML = '<b>1:1</b><span>문의</span>';
 
   // 고객이 보고 있던 페이지(상품) 정보 — 상담창에 넘겨서 직원 화면에 '보던 상품'으로 표시
   function meta(n) { var el = document.querySelector('meta[property="' + n + '"],meta[name="' + n + '"]'); return el ? el.getAttribute('content') || '' : ''; }
