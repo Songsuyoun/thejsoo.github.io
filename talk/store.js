@@ -109,6 +109,25 @@
     cache.convs = {}; cache.msgs = {};
   }
 
+  // 자동 종료 잠금: 서버에서 다시 확인해 아직 열려 있고, 그사이 고객·직원 새 메시지가 없을 때만 한 번 종료
+  var closingNow = {};
+  function autoCloseOnce(id, staffAt) {
+    if (closingNow[id]) return;
+    closingNow[id] = true;
+    var ref = convRef(id);
+    db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (d) {
+        var x = d.data() || {};
+        if (x.status !== 'open' || x.lastStaffAt !== staffAt || (x.lastCustomerAt || 0) > staffAt) return false;
+        var now = stamp();
+        tx.set(ref.collection('messages').doc(), { from: 'bot', text: CFG.autoClose.message, by: '', at: now });
+        tx.set(ref.collection('messages').doc(), { from: 'system', text: '상담이 종료됐어요', by: '', at: now + 1 });
+        tx.update(ref, { status: 'closed', closedAt: now, closedBy: 'auto', updatedAt: now, lastText: CFG.autoClose.message, typing: FV.delete() });
+        return true;
+      });
+    }).catch(function () {}).then(function () { setTimeout(function () { delete closingNow[id]; }, 30000); });
+  }
+
   var Store = {
     onError: null,
     onStaffReply: null,
@@ -343,13 +362,14 @@
       if (!CFG.autoClose.countOnlyBusinessHours) return c.lastStaffAt + need;
       return Hours.addBusinessMs(c.lastStaffAt, need);
     },
+    // (자동 종료는 아래 autoCloseOnce로 — 직원 화면이 여러 개 열려 있어도 딱 한 번만 종료돼요)
     sweepAutoClose: function () {
       if (role !== 'staff' || !me) return;
       var now = Date.now();
       Object.keys(cache.convs).forEach(function (id) {
         var c = cache.convs[id], due = Store.autoCloseDueAt(c);
         if (!due) return;
-        if (now >= due) { Store.close(id, CFG.autoClose.message); return; }
+        if (now >= due) { autoCloseOnce(id, c.lastStaffAt); return; }
         // 종료 전 확인 메시지 (한 번만 — 여러 직원 화면이 열려 있어도 중복 안 되게 잠금)
         var lead = CFG.remind.minutes * 60000;
         if (CFG.remind.on && !cache.settings.testAutoClose && lead < CFG.autoClose.hours * 3600000 && now >= due - lead && c.remindedFor !== c.lastStaffAt) {

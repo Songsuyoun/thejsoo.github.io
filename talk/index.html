@@ -166,6 +166,7 @@
   .wf-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13px}
   .wf-row input[type=number]{border:1px solid #E2DFDB;border-radius:6px;padding:5px 8px;font-size:14px}
   .item.late{box-shadow:inset 3px 0 0 #C0392B;background:#FFF7F6}
+  .acb{white-space:nowrap;font-size:11px;font-weight:500;color:#5A5651;background:#EFEBE4;border-radius:10px;padding:1px 7px}
   .lateb{white-space:nowrap;font-size:11px;font-weight:700;color:#B3261E;background:#FBE3E1;border-radius:10px;padding:1px 7px}
   .npop.warn{border-left-color:#C0392B}
   .npops{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:60;width:300px;max-width:calc(100vw - 40px)}
@@ -708,6 +709,7 @@
       var dd = S.delayDueAt(c), late = dd && Date.now() >= dd;
       return '<button class="item' + (state.sel === c.id ? ' on' : '') + (late ? ' late' : '') + '" data-id="' + c.id + '"><div class="r1"><b>' + U.esc(c.customer.name) + '</b><span class="tag">' + U.esc(c.categoryLabel) + '</span>' +
         (late ? '<span class="lateb">⏰ ' + CFG.delay.minutes + '분+</span>' : '') +
+        (function () { var ad = S.autoCloseDueAt(c); return ad ? '<span class="acb" title="고객 답이 없으면 이 시간 뒤 자동 종료">⏱ ' + U.left(Math.max(0, ad - Date.now())) + '</span>' : ''; })() +
         (c.assignee ? '<span class="ab' + (c.assignee === staff.nick ? ' mine' : '') + '">' + U.esc(c.assignee === staff.nick ? '나' : c.assignee) + '</span>' : (c.status !== 'closed' ? '<span class="ab none">미배정</span>' : '')) +
         (c.unread && c.status !== 'closed' ? '<span class="unread">' + c.unread + '</span>' : '') + '<span class="tm">' + U.ago(c.updatedAt) + '</span></div>' +
         '<div class="last">' + U.esc(c.lastText || '') + '</div></button>';
