@@ -1,0 +1,26 @@
+rules_version = '2';
+// 더제이수 톡 사진 보관함 규칙 — Firebase 콘솔 > Storage > 규칙 에 붙여넣기
+// 고객은 자기 상담방에만, 직원은 모든 상담방에 사진을 올리고 볼 수 있어요. 사진만, 3MB 이하.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+    function isOwner() { return verified() && request.auth.token.email == 'so0474@gmail.com'; }
+    function isStaff() {
+      return isOwner() || (verified() && firestore.exists(/databases/(default)/documents/staff/$(request.auth.token.email)));
+    }
+    function convOwner(cid) {
+      return request.auth != null
+        && firestore.get(/databases/(default)/documents/conversations/$(cid)).data.customerUid == request.auth.uid;
+    }
+
+    match /chat/{cid}/{file} {
+      allow read: if isStaff() || convOwner(cid);
+      allow create: if (isStaff() || convOwner(cid))
+        && request.resource.size < 3 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow update: if false;
+      allow delete: if isOwner();
+    }
+    match /{all=**} { allow read, write: if false; }
+  }
+}

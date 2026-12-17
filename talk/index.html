@@ -105,6 +105,18 @@
   .pop .pi div{font-size:12px;color:#5A5651;line-height:1.5;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .noconv{flex:1;display:flex;align-items:center;justify-content:center;color:#8A857F;font-size:14px}
 
+  /* 사진 크게 보기 */
+  function openLightbox(src) {
+    var d = document.createElement('div'); d.className = 'lightbox';
+    d.innerHTML = '<img alt="첨부 사진"><button class="lbx" aria-label="닫기">×</button><a target="_blank" rel="noopener">원본 새 창으로 열기</a>';
+    d.querySelector('img').src = src; d.querySelector('a').href = src;
+    d.onclick = function (e) { if (e.target.tagName !== 'A') d.remove(); };
+    document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { d.remove(); document.removeEventListener('keydown', esc); } });
+    document.body.appendChild(d);
+  }
+  document.addEventListener('click', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('mimg')) { e.preventDefault(); openLightbox(t.getAttribute('data-full') || t.src); } });
+  function imgHtml(m) { return m.image && /^https:\/\/firebasestorage\.googleapis\.com\//.test(m.image.url) ? '<img class="mimg" loading="lazy" alt="첨부 사진" src="' + U.esc(m.image.url) + '"' + (m.image.w ? ' width="' + Math.min(220, m.image.w) + '"' : '') + '>' : ''; }
+
   /* 오른쪽 도우미 */
   .side{width:360px;flex-shrink:0;background:#fff;border-left:1px solid #E2DFDB;padding:18px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
   .side h3{margin:0;font-size:14px}
@@ -141,6 +153,13 @@
   .vars button{min-height:30px;padding:0 10px;border-radius:15px;border:1px solid #E2DFDB;background:#F8F7F5;font-size:12px}
   .chk{display:flex;gap:8px;align-items:center;font-size:13px}
   .chk input{width:18px;height:18px;accent-color:#231F20}
+  .lightbox{position:fixed;inset:0;background:rgba(20,18,18,.9);display:flex;align-items:center;justify-content:center;z-index:100;cursor:zoom-out;padding:16px}
+  .lightbox img{max-width:100%;max-height:100%;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+  .lightbox .lbx{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:22px;cursor:pointer}
+  .lightbox a{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;background:rgba(255,255,255,.15);border-radius:16px;padding:6px 14px;text-decoration:none}
+  .mimg{display:block;margin-top:6px;max-width:220px;max-height:260px;border-radius:10px;cursor:zoom-in;background:#E7E4E0}
+  .attach{min-width:44px;border-radius:10px;border:1px solid #E2DFDB;background:#fff;color:#231F20;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .attach:hover{border-color:#231F20}
   .npops{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:60;width:300px;max-width:calc(100vw - 40px)}
   .npop{display:block;width:100%;text-align:left;background:#fff;border:1px solid #E2DFDB;border-left:4px solid #231F20;border-radius:12px;padding:11px 32px 11px 14px;box-shadow:0 10px 28px rgba(35,31,32,.18);font-size:13px;line-height:1.45;cursor:pointer;position:relative;animation:npIn .2s ease-out}
   .npop b{font-size:13px}.npop .k{color:#6B6762;font-size:12px}
@@ -266,6 +285,8 @@
           <div class="row">
             <label class="sr" for="reply">답변 입력</label>
             <textarea id="reply" placeholder="답변을 입력하세요 · / 로 매크로 · Enter 전송, Shift+Enter 줄바꿈"></textarea>
+            <button type="button" class="attach" id="attachBtn" title="사진 보내기" aria-label="사진 보내기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M8 5l1.5-2h5L16 5"/></svg></button>
+            <input type="file" id="fileIn" accept="image/*" multiple hidden>
             <button class="send" id="sendBtn">전송</button>
           </div>
           <div class="pending hidden" id="pending"></div>
@@ -329,9 +350,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261217f"></script>
-<script src="config.js?v=20261217f"></script>
-<script src="store.js?v=20261217f"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="firebase-config.js?v=20261217g"></script>
+<script src="config.js?v=20261217g"></script>
+<script src="store.js?v=20261217g"></script>
 <script>
 (function () {
   'use strict';
@@ -530,7 +552,8 @@
       html += '<div class="meta' + (m.from === 'customer' ? '' : ' r') + '">' + U.esc(who) + ' · ' + U.time(m.at) + '</div>';
       var card = m.card && m.card.order ? '<div class="ocard">' + U.esc(m.card.order.name) + (m.card.order.option ? ' · ' + U.esc(m.card.order.option) : '') + (m.card.order.no ? '<br>주문번호 ' + U.esc(m.card.order.no) : '') + '</div>' : '';
       if (m.page) card += '<div class="ocard">📎 보던 페이지 · <a href="' + U.esc(m.page.url) + '" target="_blank" rel="noopener">' + U.esc(m.page.title || m.page.url) + '</a></div>';
-      html += '<div class="m ' + cls + '">' + U.esc(m.text) + card + '</div>';
+      var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : U.esc(m.text);
+      html += '<div class="m ' + cls + '">' + body + card + '</div>';
     });
     var due = S.autoCloseDueAt(c);
     if (due) html += '<div class="sys"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>고객 답이 없으면 <b>' + U.left(due - Date.now()) + ' 뒤</b> 종료 멘트를 보내고 자동 종료돼요</div>';
@@ -711,6 +734,23 @@
     renderAll();
   }
   $('sendBtn').onclick = sendReply;
+  $('attachBtn').onclick = function () { if (state.sel) $('fileIn').click(); };
+  $('fileIn').onchange = function () {
+    var files = Array.prototype.slice.call($('fileIn').files || [], 0, 5); $('fileIn').value = '';
+    var cid = state.sel; if (!files.length || !cid) return;
+    toast('사진을 줄여서 보내는 중…');
+    var chain = Promise.resolve();
+    files.forEach(function (f) { chain = chain.then(function () { return S.sendImage(cid, f, { from: 'staff', by: staff.nick }); }); });
+    chain.then(function () { toast('사진을 보냈어요'); }, function (e) { toast((e && e.message) || '사진을 보내지 못했어요'); });
+  };
+  // 답변창에 사진 붙여넣기(Ctrl+V)
+  $('reply').addEventListener('paste', function (e) {
+    var it = Array.prototype.filter.call((e.clipboardData && e.clipboardData.items) || [], function (x) { return x.kind === 'file' && /^image\//.test(x.type); });
+    if (!it.length || !state.sel) return;
+    e.preventDefault(); var cid = state.sel;
+    toast('사진을 줄여서 보내는 중…');
+    S.sendImage(cid, it[0].getAsFile(), { from: 'staff', by: staff.nick }).then(function () { toast('사진을 보냈어요'); }, function (er) { toast((er && er.message) || '사진을 보내지 못했어요'); });
+  });
   var lastTyping = 0;
   $('reply').addEventListener('input', function () { if (state.sel && $('reply').value && Date.now() - lastTyping > 3000) { lastTyping = Date.now(); S.setTyping(state.sel, staff.nick); } });
   $('reply').addEventListener('input', function () { if (!$('reply').value) { state.pendingMacro = null; $('pending').classList.add('hidden'); } updatePop(); autosize(); });

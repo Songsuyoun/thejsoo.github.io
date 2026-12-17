@@ -32,6 +32,21 @@
   }
   function fail(e) { console.error('[jsoo-talk]', e); if (window.TalkStore && TalkStore.onError) TalkStore.onError(e); }
   function convRef(id) { return db.collection('conversations').doc(id); }
+  function shrinkImage(file, max, q) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+        var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+        var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cw, ch); cx.drawImage(img, 0, 0, cw, ch);
+        URL.revokeObjectURL(url);
+        cv.toBlob(function (b) { b ? resolve({ blob: b, w: cw, h: ch }) : reject(new Error('사진을 줄이지 못했어요')); }, 'image/jpeg', q);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('이 사진 형식은 열 수 없어요. 다른 사진으로 보내 주세요')); };
+      img.src = url;
+    });
+  }
   function clean(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
 
   function listenConvsStaff() {
@@ -190,11 +205,23 @@
       return Object.assign({ id: ref.id, messages: [] }, c);
     },
 
+    // 사진 보내기: 휴대폰에서 먼저 가로·세로 최대 1280px JPG로 줄여서 올려요 (보통 3~5MB → 0.2~0.4MB)
+    sendImage: function (convId, file, msg) {
+      if (!file || !/^image\//.test(file.type || 'image/')) return Promise.reject(new Error('사진 파일만 보낼 수 있어요'));
+      return shrinkImage(file, 1280, 0.82).then(function (r) {
+        var path = 'chat/' + convId + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+        var ref = app.storage().ref(path);
+        return ref.put(r.blob, { contentType: 'image/jpeg' }).then(function () { return ref.getDownloadURL(); }).then(function (url) {
+          return Store.addMessage(convId, Object.assign({}, msg, { text: msg.text || '(사진)', image: { url: url, path: path, w: r.w, h: r.h, kb: Math.round(r.blob.size / 1024) } }));
+        });
+      });
+    },
+
     addMessage: function (convId, msg) {
       var now = stamp();
       var c = cache.convs[convId] || {};
       var text = String(msg.text || '').slice(0, 2000);
-      var m = clean({ from: msg.from, text: text, by: msg.by || '', at: now, card: msg.card || null, page: msg.page || undefined });
+      var m = clean({ from: msg.from, text: text, by: msg.by || '', at: now, card: msg.card || null, page: msg.page || undefined, image: msg.image || undefined });
       var batch = db.batch();
       batch.set(convRef(convId).collection('messages').doc(), m);
       var patch = { updatedAt: now, lastText: text };

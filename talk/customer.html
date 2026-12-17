@@ -79,6 +79,13 @@
   .field input{height:44px;border:1px solid #E2DFDB;border-radius:10px;padding:0 12px;font-size:15px;color:#231F20;background:#FAF9F7}
   .small{min-height:44px;border-radius:10px;border:0;background:#231F20;color:#fff;font-size:14px;font-weight:500;cursor:pointer}
   .link{border:0;background:none;font-size:12px;color:#5A5651;text-decoration:underline;cursor:pointer;padding:6px 0}
+  .lightbox{position:fixed;inset:0;background:rgba(20,18,18,.9);display:flex;align-items:center;justify-content:center;z-index:100;cursor:zoom-out;padding:16px}
+  .lightbox img{max-width:100%;max-height:100%;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+  .lightbox .lbx{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:22px;cursor:pointer}
+  .lightbox a{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;background:rgba(255,255,255,.15);border-radius:16px;padding:6px 14px;text-decoration:none}
+  .mimg{display:block;margin-top:6px;max-width:220px;max-height:260px;border-radius:10px;cursor:zoom-in;background:#E7E4E0}
+  .attach{width:44px;height:44px;border:0;border-radius:22px;background:#F2F0EB;color:#231F20;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+  .attach:disabled{opacity:.35;cursor:default}
   .pagecard{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #E2DFDB;border-radius:12px;padding:8px 10px;max-width:92%;font-size:12px;color:#5A5651}
   .pagecard img,.pagecard .ph{width:40px;height:50px;border-radius:6px;object-fit:cover;background:#E7E4E0;flex-shrink:0}
   .pagecard b{display:block;color:#231F20;font-size:13px;font-weight:500;line-height:1.4}
@@ -145,6 +152,8 @@
     </header>
     <div class="scroll" id="scroller"><div class="msgs" id="msgs"></div></div>
     <form class="foot" id="sendForm">
+      <button type="button" class="attach" id="attachBtn" aria-label="사진 보내기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M8 5l1.5-2h5L16 5"/></svg></button>
+      <input type="file" id="fileIn" accept="image/*" multiple hidden>
       <label for="input" class="sr">메시지 입력</label>
       <textarea id="input" rows="1" placeholder="메시지를 입력해 주세요"></textarea>
       <button class="send" id="sendBtn" aria-label="보내기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
@@ -155,9 +164,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=20261217f"></script>
-<script src="config.js?v=20261217f"></script>
-<script src="store.js?v=20261217f"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="firebase-config.js?v=20261217g"></script>
+<script src="config.js?v=20261217g"></script>
+<script src="store.js?v=20261217g"></script>
 <script>
 (function () {
   'use strict';
@@ -266,6 +276,18 @@
       '<span>보고 계신 상품<b>' + U.esc(p.title || '상품 페이지') + '</b></span></div>';
   }
 
+  /* 사진 크게 보기 */
+  function openLightbox(src) {
+    var d = document.createElement('div'); d.className = 'lightbox';
+    d.innerHTML = '<img alt="첨부 사진"><button class="lbx" aria-label="닫기">×</button><a target="_blank" rel="noopener">원본 새 창으로 열기</a>';
+    d.querySelector('img').src = src; d.querySelector('a').href = src;
+    d.onclick = function (e) { if (e.target.tagName !== 'A') d.remove(); };
+    document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { d.remove(); document.removeEventListener('keydown', esc); } });
+    document.body.appendChild(d);
+  }
+  document.addEventListener('click', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('mimg')) { e.preventDefault(); openLightbox(t.getAttribute('data-full') || t.src); } });
+  function imgHtml(m) { return m.image && /^https:\/\/firebasestorage\.googleapis\.com\//.test(m.image.url) ? '<img class="mimg" loading="lazy" alt="첨부 사진" src="' + U.esc(m.image.url) + '"' + (m.image.w ? ' width="' + Math.min(220, m.image.w) + '"' : '') + '>' : ''; }
+
   /* 메시지 그리기 */
   function bubble(m) {
     if (m.from === 'system') return '<div class="sys">' + U.esc(m.text) + '</div>';
@@ -279,7 +301,8 @@
       card = '<div class="ordercard">' + U.esc(o.name) + (sub ? '<br>' + U.esc(sub) : '') + (m.card.type ? '<br><b>' + U.esc(m.card.type) + '</b>' : '') + '</div>';
     }
     if (m.page && mine) card += '<div class="pageref">📎 ' + U.esc(m.page.title || '보던 페이지') + '</div>';
-    html += '<div class="b ' + (mine ? 'me' : 'them') + '">' + U.esc(m.text) + card + '</div>';
+    var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : U.esc(m.text);
+    html += '<div class="b ' + (mine ? 'me' : 'them') + '"' + (m.image ? ' style="padding:6px"' : '') + '>' + body + card + '</div>';
     html += '<div class="at' + (mine ? '' : ' l') + '">' + U.time(m.at) + '</div>';
     return html;
   }
@@ -295,6 +318,7 @@
       try { localStorage.setItem(SEEN_KEY + c.id, Date.now()); } catch (e) {}
       $('input').placeholder = '메시지를 입력해 주세요';
       $('input').disabled = false;
+      $('attachBtn').disabled = false;
     } else {
       out += renderFlow();
     }
@@ -348,13 +372,13 @@
       return h;
     }
     // 마지막: 자세한 내용 입력
-    var ask = cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. (사진은 상담원이 요청드리면 보내 주세요)' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.') : cat.ask;
+    var ask = cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.') : cat.ask;
     h += '<div class="b them">' + U.esc(ask) + '</div>';
     setInput(true, '내용을 입력하고 보내 주세요');
     return h;
   }
 
-  function setInput(on, ph) { $('input').disabled = !on; $('input').placeholder = ph; $('sendBtn').disabled = !on; }
+  function setInput(on, ph) { $('input').disabled = !on; $('input').placeholder = ph; $('sendBtn').disabled = !on; $('attachBtn').disabled = true; }
 
   function bindFlow() {
     document.querySelectorAll('[data-cat]').forEach(function (b) {
@@ -412,6 +436,15 @@
     autosize();
     render();
   }
+  $('attachBtn').onclick = function () { if (convId) $('fileIn').click(); };
+  $('fileIn').onchange = function () {
+    var files = Array.prototype.slice.call($('fileIn').files || [], 0, 5); $('fileIn').value = '';
+    if (!files.length || !convId) return;
+    var cid = convId, btn = $('attachBtn'); btn.disabled = true;
+    var chain = Promise.resolve();
+    files.forEach(function (f) { chain = chain.then(function () { return S.sendImage(cid, f, { from: 'customer', page: pageForMessage(cid) }); }); });
+    chain.catch(function (e) { alert((e && e.message) || '사진을 보내지 못했어요. 잠시 후 다시 시도해 주세요.'); }).then(function () { btn.disabled = false; });
+  };
   $('sendForm').onsubmit = function (e) { e.preventDefault(); send($('input').value); };
   $('input').addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches) { e.preventDefault(); send($('input').value); }
