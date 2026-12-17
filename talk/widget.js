@@ -9,6 +9,8 @@
 
   var me = document.currentScript;
   var base = me ? me.src.replace(/widget\.js.*$/, '') : './';
+  // 상담창 새 버전이 바로 반영되도록: 버튼 코드의 버전(?v=) 또는 1시간 단위 값을 상담창 주소에 붙여요
+  var ver = (me && (me.src.match(/[?&]v=([^&#]+)/) || [])[1]) || String(Math.floor(Date.now() / 36e5));
   var bottom = (me && me.getAttribute('data-bottom')) || '84';
   var member = (me && me.getAttribute('data-member')) || 'auto';
 
@@ -108,7 +110,7 @@
       frame = document.createElement('iframe');
       frame.id = 'jsoo-talk-frame';
       frame.title = '더제이수 고객센터';
-      frame.src = base + 'customer.html?v=20261217j&member=' + encodeURIComponent(member === '0' ? '0' : member === 'demo' ? 'demo' : 'auto');
+      frame.src = base + 'customer.html?v=' + encodeURIComponent(ver) + '&member=' + encodeURIComponent(member === '0' ? '0' : member === 'demo' ? 'demo' : 'auto');
       frame.addEventListener('load', sendPage);
       document.body.appendChild(frame);
     } else sendPage();
