@@ -61,6 +61,14 @@
   .item .tm{margin-left:auto;font-size:11px;color:#6B6762}
   .item .last{font-size:13px;color:#5A5651;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
   .unread{min-width:18px;height:18px;border-radius:9px;background:#231F20;color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+  .ab{white-space:nowrap;font-size:11px;padding:1px 8px;border-radius:10px;border:1px solid #D6D1C7;color:#3D3935}
+  .ab.mine{background:#231F20;color:#fff;border-color:#231F20}
+  .ab.none{border-style:dashed;color:#6B6762}
+  .mineonly{display:flex;gap:8px;align-items:center;font-size:13px}
+  .mineonly input{width:18px;height:18px;accent-color:#231F20}
+  .owner{font-size:12px;color:#3D3935;background:#F4F0E8;border:1px solid #E6DFD2;border-radius:10px;padding:8px 12px}
+  .owner b{color:#231F20}
+  .typing{align-self:flex-end;font-size:12px;color:#5A5651;font-style:italic}
   .empty{padding:40px 20px;text-align:center;color:#8A857F;font-size:13px;line-height:1.7}
 
   /* 대화 */
@@ -181,10 +189,12 @@
   <form class="lcard" id="loginForm">
     <div class="serif">the J.Soo</div>
     <b style="font-size:15px">톡 상담 관리 · 직원 전용</b>
-    <p>테스트 버전이에요. 이름을 고르면 들어가요.<br>실제 운영 때는 회사 구글 계정으로 로그인해요.</p>
-    <label class="sr" for="staffName">상담 직원 이름</label>
-    <input id="staffName" list="staffList" placeholder="이름 (예: 수나)" required>
+    <p>테스트 버전이에요. 실제 이름과 상담명을 넣으면 들어가요.<br>실제 운영 때는 회사 구글 계정으로 로그인해요.</p>
+    <label class="sr" for="staffName">실제 이름</label>
+    <input id="staffName" list="staffList" placeholder="실제 이름 (예: 수나)" autocomplete="off" required>
     <datalist id="staffList"><option value="수나"><option value="아영"><option value="대표"></datalist>
+    <label class="sr" for="staffNick">상담명</label>
+    <input id="staffNick" placeholder="상담명 · 고객에게 보이는 이름 (예: 젬마)" autocomplete="off" required>
     <button class="btn dark wide">들어가기</button>
   </form>
 </div>
@@ -216,6 +226,7 @@
         <label class="sr" for="q">이름·전화번호·주문번호 검색</label>
         <input id="q" placeholder="이름·전화번호·주문번호로 찾기">
         <div class="cats" id="cats"></div>
+        <label class="mineonly"><input type="checkbox" id="mineOnly">내가 맡은 상담만 보기</label>
       </div>
       <div class="items" id="items"></div>
     </aside>
@@ -231,6 +242,7 @@
           <button class="btn dark" id="closeBtn">상담 종료</button>
         </div>
         <div class="msgs" id="msgs"></div>
+        <div class="owner hidden" id="ownerBar" style="margin:0 22px 8px"></div>
         <div class="composer" id="composer">
           <div class="pop hidden" id="pop"></div>
           <div class="favs" id="favs"></div>
@@ -291,7 +303,7 @@
   var CFG = window.JSOO_TALK_CONFIG, S = window.TalkStore, H = window.TalkHours, U = window.TalkUtil;
   var $ = function (id) { return document.getElementById(id); };
   var STAFF_KEY = 'jsoo_talk_staff';
-  var staff = localStorage.getItem(STAFF_KEY);
+  var staff = (function () { var r = localStorage.getItem(STAFF_KEY); if (!r) return null; try { var o = JSON.parse(r); if (o && o.nick) return o; } catch (e) {} return null; })();
   var state = { tab: 'open', cat: 'all', q: '', sel: null, pop: [], popIdx: 0, pendingMacro: null, mCat: '전체', mSel: null, mq: '' };
 
   function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2200); }
@@ -300,10 +312,18 @@
   function boot() {
     if (!staff) { $('login').classList.remove('hidden'); $('app').classList.add('hidden'); $('staffName').focus(); return; }
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-    $("staffLabel").textContent = staff + ' · 상담 중';
+    $("staffLabel").textContent = staff.nick + ' (' + staff.name + ') · 상담 중';
     renderAll();
   }
-  $('loginForm').onsubmit = function (e) { e.preventDefault(); var n = $('staffName').value.trim(); if (!n) return; staff = n; localStorage.setItem(STAFF_KEY, n); boot(); };
+  $('loginForm').onsubmit = function (e) {
+    e.preventDefault();
+    var n = $('staffName').value.trim(), k = $('staffNick').value.trim();
+    if (!n || !k) return;
+    staff = { name: n, nick: k };
+    localStorage.setItem(STAFF_KEY, JSON.stringify(staff));
+    boot();
+  };
+  function whoLabel(nick, real) { return nick ? nick + (real && real !== nick ? '(' + real + ')' : '') : ''; }
   $('logoutBtn').onclick = function () { localStorage.removeItem(STAFF_KEY); staff = null; $('settings').classList.add('hidden'); boot(); };
 
   /* ── 상단 ── */
@@ -353,6 +373,7 @@
   document.querySelectorAll('[data-st]').forEach(function (b) {
     b.onclick = function () { state.tab = b.getAttribute('data-st'); document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x === b); }); renderList(); };
   });
+  $('mineOnly').onchange = function () { state.mine = $('mineOnly').checked; renderList(); };
   $('q').oninput = function () { state.q = $('q').value.trim(); renderList(); };
   function renderCats() {
     var list = [{ id: 'all', label: '전체' }].concat(CFG.categories);
@@ -368,6 +389,7 @@
     var rows = all.filter(function (c) {
       if (c.status !== state.tab) return false;
       if (state.cat !== 'all' && c.category !== state.cat) return false;
+      if (state.mine && c.assignee !== staff.nick) return false;
       if (q) {
         var hay = (c.customer.name + (c.customer.phone || '') + (c.order ? c.order.no : '')).replace(/-/g, '');
         if (hay.indexOf(q) < 0) return false;
@@ -382,6 +404,7 @@
     $('items').innerHTML = rows.map(function (c) {
       var last = c.messages[c.messages.length - 1];
       return '<button class="item' + (state.sel === c.id ? ' on' : '') + '" data-id="' + c.id + '"><div class="r1"><b>' + U.esc(c.customer.name) + '</b><span class="tag">' + U.esc(c.categoryLabel) + '</span>' +
+        (c.assignee ? '<span class="ab' + (c.assignee === staff.nick ? ' mine' : '') + '">' + U.esc(c.assignee === staff.nick ? '나' : c.assignee) + '</span>' : (c.status !== 'closed' ? '<span class="ab none">미배정</span>' : '')) +
         (c.unread && c.status !== 'closed' ? '<span class="unread">' + c.unread + '</span>' : '') + '<span class="tm">' + U.ago(c.updatedAt) + '</span></div>' +
         '<div class="last">' + U.esc(last ? last.text : '') + '</div></button>';
     }).join('');
@@ -407,11 +430,11 @@
     $('convBody').classList.toggle('hidden', !c);
     if (!c) { $('side').innerHTML = '<div class="soon">상담을 고르면 고객 정보와 처리 방법이 여기 떠요.</div>'; return; }
     $('cName').textContent = c.customer.name + ' 고객님';
-    $('cInfo').textContent = [c.customer.member ? '로그인 회원' + (c.customer.grade ? ' · ' + c.customer.grade : '') : '비회원', c.customer.phone, c.assignee ? '담당 ' + c.assignee : ''].filter(Boolean).join(' · ');
+    $('cInfo').textContent = [c.customer.member ? '로그인 회원' + (c.customer.grade ? ' · ' + c.customer.grade : '') : '비회원', c.customer.phone, c.assignee ? '담당 ' + whoLabel(c.assignee, c.assigneeReal) : '담당 없음'].filter(Boolean).join(' · ');
     var html = '';
     c.messages.forEach(function (m) {
       if (m.from === 'system') { html += '<div class="sys">' + U.esc(m.text) + '</div>'; return; }
-      var who = m.from === 'customer' ? c.customer.name : m.from === 'staff' ? (m.by || '직원') : '자동 안내';
+      var who = m.from === 'customer' ? c.customer.name : m.from === 'staff' ? (whoLabel(m.by, m.byReal) || '직원') : '자동 안내';
       var cls = m.from === 'customer' ? 'cust' : m.from === 'staff' ? 'staff' : 'bot';
       html += '<div class="meta' + (m.from === 'customer' ? '' : ' r') + '">' + U.esc(who) + ' · ' + U.time(m.at) + '</div>';
       var card = m.card && m.card.order ? '<div class="ocard">' + U.esc(m.card.order.name) + (m.card.order.option ? ' · ' + U.esc(m.card.order.option) : '') + (m.card.order.no ? '<br>주문번호 ' + U.esc(m.card.order.no) : '') + '</div>' : '';
@@ -425,6 +448,11 @@
     if (changed || atBottom) box.scrollTop = box.scrollHeight;
     box.setAttribute('data-id', c.id);
     var closed = c.status === 'closed';
+    var other = c.assignee && c.assignee !== staff.nick;
+    $('ownerBar').classList.toggle('hidden', !(other && !closed));
+    if (other) $('ownerBar').innerHTML = '<b>' + U.esc(whoLabel(c.assignee, c.assigneeReal)) + '</b>님이 맡은 상담이에요. 내가 답하면 담당이 <b>' + U.esc(staff.nick) + '</b>(으)로 바뀌어요.';
+    var ty = c.typing && c.typing.who !== staff.nick && Date.now() - c.typing.at < 6000;
+    if (ty) box.insertAdjacentHTML('beforeend', '<div class="typing">' + U.esc(whoLabel(c.typing.who, c.typing.real)) + '님이 답변 입력 중…</div>');
     $('composer').classList.toggle('hidden', closed);
     $('closedbar').classList.toggle('hidden', !closed);
     $('closeBtn').classList.toggle('hidden', closed);
@@ -438,7 +466,7 @@
     var c = S.conversation(state.sel); if (!c) return;
     var last = c.messages.filter(function (m) { return m.from === 'customer'; }).slice(-1)[0];
     var t = '[CS 인수인계] ' + c.customer.name + ' (' + (c.customer.phone || '') + ')\n유형: ' + c.categoryLabel + (c.detail ? ' · ' + c.detail : '') +
-      (c.order ? '\n주문: ' + (c.order.no || '') + ' ' + c.order.name + ' ' + (c.order.option || '') : '') + '\n마지막 문의: ' + (last ? last.text : '') + '\n요청: ';
+      (c.order ? '\n주문: ' + (c.order.no || '') + ' ' + c.order.name + ' ' + (c.order.option || '') : '') + '\n담당: ' + whoLabel(c.assignee, c.assigneeReal) + '\n마지막 문의: ' + (last ? last.text : '') + '\n요청: ';
     navigator.clipboard.writeText(t).then(function () { toast('복사했어요 · 슬랙 #cs-인수인계에 붙여넣어 주세요'); }, function () { prompt('복사해서 쓰세요', t); });
   };
 
@@ -506,7 +534,7 @@
   function sendReply() {
     var text = $('reply').value.trim(), c = S.conversation(state.sel);
     if (!text || !c) return;
-    S.addMessage(c.id, { from: 'staff', text: text, by: staff });
+    S.addMessage(c.id, { from: 'staff', text: text, by: staff.nick, byReal: staff.name });
     var m = state.pendingMacro;
     if (m) {
       S.countMacroUse(m.id);
@@ -521,6 +549,8 @@
     renderAll();
   }
   $('sendBtn').onclick = sendReply;
+  var lastTyping = 0;
+  $('reply').addEventListener('input', function () { if (state.sel && $('reply').value && Date.now() - lastTyping > 3000) { lastTyping = Date.now(); S.setTyping(state.sel, staff.nick, staff.name); } });
   $('reply').addEventListener('input', function () { if (!$('reply').value) { state.pendingMacro = null; $('pending').classList.add('hidden'); } updatePop(); autosize(); });
   $('reply').addEventListener('click', updatePop);
   $('reply').addEventListener('blur', function () { setTimeout(closePop, 150); });
@@ -573,7 +603,7 @@
     var dup = S.macros().filter(function (x) { return x.key === key && x.id !== state.mSel; })[0];
     if (dup) { toast('같은 단축어가 이미 있어요'); return; }
     var m = { id: state.mSel || undefined, key: key, cat: $('meCat').value.trim(), text: text, tag: $('meTag').value.trim(), closeAfter: $('meClose').checked, fav: $('meFav').checked };
-    if (!state.mSel) m.by = staff;
+    if (!state.mSel) m.by = staff.nick;
     var saved = S.saveMacro(m);
     state.mSel = saved.id;
     toast('저장했어요 · 모든 직원 화면에 반영돼요');
@@ -595,6 +625,7 @@
     } else renderMacros();
   });
   setInterval(function () { S.sweepAutoClose(); if (staff) { renderList(); var p = $('pop').classList.contains('hidden'); if (p) renderConv(); } }, 20000);
+  setInterval(function () { var c = staff && state.sel && S.conversation(state.sel); if (c && c.typing && Date.now() - c.typing.at < 9000 && $('pop').classList.contains('hidden')) renderConv(); }, 2500);
   S.sweepAutoClose();
   checkNew();
   fillEditor();

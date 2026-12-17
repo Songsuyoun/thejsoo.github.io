@@ -67,7 +67,7 @@
       var c = db.convs[convId];
       if (!c) return null;
       var now = Date.now();
-      var m = { id: uid('x'), from: msg.from, text: String(msg.text || '').slice(0, 2000), by: msg.by || '', at: now, card: msg.card || null };
+      var m = { id: uid('x'), from: msg.from, text: String(msg.text || '').slice(0, 2000), by: msg.by || '', byReal: msg.byReal || '', at: now, card: msg.card || null };
       c.messages.push(m);
       c.updatedAt = now;
       if (msg.from === 'customer') {
@@ -79,6 +79,8 @@
         c.unread = 0;
         if (c.status === 'waiting') c.status = 'open';
         c.assignee = msg.by || c.assignee;
+        c.assigneeReal = msg.byReal || c.assigneeReal;
+        c.typing = null;
       }
       save(db);
       return m;
@@ -88,6 +90,12 @@
       var db = load();
       if (!db.convs[convId]) return;
       Object.assign(db.convs[convId], patch);
+      save(db);
+    },
+    setTyping: function (convId, who, real) {
+      var db = load();
+      if (!db.convs[convId]) return;
+      db.convs[convId].typing = { who: who, real: real || '', at: Date.now() };
       save(db);
     },
     markRead: function (convId) {

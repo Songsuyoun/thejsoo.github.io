@@ -258,6 +258,7 @@
       var c = S.conversation(convId);
       if (!c) { convId = null; flow = { step: 'cat' }; return render(); }
       c.messages.forEach(function (m) { out += bubble(m); });
+      if (c.typing && Date.now() - c.typing.at < 6000) out += '<div class="by">' + U.esc(CFG.brand + ' · ' + c.typing.who) + '님이 답변을 작성하고 있어요…</div>';
       try { localStorage.setItem(SEEN_KEY + c.id, Date.now()); } catch (e) {}
       $('input').placeholder = '메시지를 입력해 주세요';
       $('input').disabled = false;
@@ -398,6 +399,7 @@
 
   refreshState();
   setInterval(refreshState, 60000);
+  setInterval(function () { if (convId && !$('chat').classList.contains('hidden') && document.activeElement !== $('input')) { var c = S.conversation(convId); if (c && c.typing && Date.now() - c.typing.at < 9000) render(); } }, 2500);
   if (params.get('open') === 'chat') show('chat'); else show('home');
 })();
 </script>
