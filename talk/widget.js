@@ -10,7 +10,7 @@
   var me = document.currentScript;
   var base = me ? me.src.replace(/widget\.js.*$/, '') : './';
   var bottom = (me && me.getAttribute('data-bottom')) || '84';
-  var member = (me && me.getAttribute('data-member')) || '1';
+  var member = (me && me.getAttribute('data-member')) || 'auto';
 
   var css = '' +
     '#jsoo-talk-btn{position:fixed;right:16px;bottom:' + bottom + 'px;width:56px;height:56px;border-radius:24px;border:0;background:#EDE5D6;color:#3A2F28;' +
@@ -42,7 +42,65 @@
     if (img && img.indexOf('//') === 0) img = 'https:' + img;
     return { url: href.slice(0, 500), title: title.slice(0, 120), img: /^https:\/\//.test(img) ? img.slice(0, 500) : '', productNo: no };
   }
-  function sendPage() { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ jsooTalkPage: pageInfo() }, '*'); }
+  // 로그인 회원이면 '본인' 주문내역·회원정보 페이지를 읽어 최근 주문을 상담창에 넘겨요.
+  // 카페24가 로그인한 본인에게만 보여주는 화면이라 다른 사람 주문은 구조상 볼 수 없어요.
+  var memberInfo = null, memberLoading = null;
+  function txt(el) { return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+  function parseOrders(html) {
+    var d = new DOMParser().parseFromString(html, 'text/html'), seen = {}, out = [];
+    var STAT = /(입금전|입금 전|결제완료|상품준비중|배송준비중|배송대기|배송중|배송완료|구매확정|취소[가-힣]*|교환[가-힣]*|반품[가-힣]*|환불[가-힣]*)/;
+    Array.prototype.forEach.call(d.querySelectorAll('a, span, strong, p, td, div'), function (el) {
+      if (el.children.length > 2) return;
+      var m = txt(el).match(/^\[?(\d{8}-\d{7})\]?$/) || (el.tagName === 'A' && (el.getAttribute('href') || '').match(/order_id=(\d{8}-\d{7})/));
+      if (!m || seen[m[1]]) return;
+      var no = m[1], box = el;
+      for (var k = 0; k < 8 && box.parentElement; k++) { box = box.parentElement; if (box.querySelector('img') && txt(box).length > 20) break; }
+      seen[no] = 1;
+      var all = txt(box), date = (all.match(/(20\d{2})[-.](\d{2})[-.](\d{2})/) || []);
+      var names = [];
+      Array.prototype.forEach.call(box.querySelectorAll('strong, .name, .prdName, a[href*="product_no="]'), function (n) {
+        var t = txt(n).replace(/^상품명\s*:?\s*/, '');
+        if (t && t.length > 2 && !/^\d/.test(t) && !/^\[?\d{8}-/.test(t) && names.indexOf(t) < 0 && t.length < 80) names.push(t);
+      });
+      var opt = txt(box.querySelector('.option, .optionStr, .product_option')).replace(/^\[?옵션\]?\s*:?\s*/, '');
+      var img = box.querySelector('img'); img = img ? img.src : '';
+      out.push({ no: no, date: date[0] ? date[1] + '-' + date[2] + '-' + date[3] : '', name: names[0] || ('주문번호 ' + no), more: Math.max(0, names.length - 1), option: opt.slice(0, 80), status: (all.match(STAT) || [''])[0], img: /^https?:/.test(img) ? img : '' });
+    });
+    return out.slice(0, 6);
+  }
+  // 로그인 회원 본인 정보: 카페24 공식 고객용 기능(CAFE24API)으로 받아요 (로그인한 본인 것만 돌려줌)
+  function customerInfo() {
+    return new Promise(function (resolve) {
+      var api = window.CAFE24API;
+      if (!api || typeof api.getCustomerInfo !== 'function') return resolve(null);
+      var done = false; setTimeout(function () { if (!done) { done = true; resolve(null); } }, 5000);
+      try {
+        api.getCustomerInfo(function (err, res) {
+          if (done) return; done = true;
+          var c = !err && res && res.customer;
+          resolve(c && c.member_id ? { id: String(c.member_id).slice(0, 40), name: String(c.name || c.nick_name || '').slice(0, 30), phone: String(c.cellphone || c.phone || '').replace(/[^\d-]/g, '').slice(0, 15), grade: String(c.group_name || '').slice(0, 20) } : null);
+        });
+      } catch (e) { done = true; resolve(null); }
+    });
+  }
+  function loadMember() {
+    if (member === '0' || !window.fetch || !window.DOMParser) return Promise.resolve(null);
+    if (memberLoading) return memberLoading;
+    var end = new Date(), start = new Date(Date.now() - 180 * 864e5);
+    function ymd(x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
+    memberLoading = customerInfo().then(function (info) {
+      if (!info) return null;
+      return fetch('/myshop/order/list.html?order_status=all&history_start_date=' + ymd(start) + '&history_end_date=' + ymd(end), { credentials: 'include' })
+        .then(function (r2) { return r2.ok ? r2.text() : ''; })
+        .then(function (h2) { info.orders = h2 ? parseOrders(h2) : []; return info; }, function () { info.orders = []; return info; });
+    }).catch(function () { return null; }).then(function (info) { memberInfo = info; return info; });
+    return memberLoading;
+  }
+  function sendMember() {
+    loadMember().then(function (info) { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ jsooTalkMember: info || { guest: true } }, '*'); });
+  }
+
+  function sendPage() { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ jsooTalkPage: pageInfo() }, '*'); sendMember(); }
 
   var frame = null;
   function open() {
@@ -50,7 +108,7 @@
       frame = document.createElement('iframe');
       frame.id = 'jsoo-talk-frame';
       frame.title = '더제이수 고객센터';
-      frame.src = base + 'customer.html?v=20261217h&member=' + encodeURIComponent(member);
+      frame.src = base + 'customer.html?v=20261217i&member=' + encodeURIComponent(member === '0' ? '0' : member === 'demo' ? 'demo' : 'auto');
       frame.addEventListener('load', sendPage);
       document.body.appendChild(frame);
     } else sendPage();

@@ -165,9 +165,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261217h"></script>
-<script src="config.js?v=20261217h"></script>
-<script src="store.js?v=20261217h"></script>
+<script src="firebase-config.js?v=20261217i"></script>
+<script src="config.js?v=20261217i"></script>
+<script src="store.js?v=20261217i"></script>
 <script>
 (function () {
   'use strict';
@@ -175,12 +175,27 @@
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
 
-  /* 고객 정보: 1단계는 테스트 회원(?member=1) 또는 비회원 입력 */
-  var isMember = params.get('member') !== '0';
+  /* 고객 정보: 쇼핑몰 로그인 회원이면 버튼(widget.js)이 본인 정보·최근 주문을 넘겨줘요. 아니면 비회원 입력.
+     ?member=demo 는 예시 회원(테스트용) */
+  var isMember = params.get('member') === 'demo';
+  var shopMember = null;   // {name, phone, orders:[...]} — 쇼핑몰이 알려준 로그인 회원
+  var SHOP_ORIGIN = /^https:\/\/((www\.|m\.)?thejsoo\.com|suyoun6355\.cafe24\.com|(m\.)?suyoun6355\.cafe24\.com|songsuyoun\.github\.io)$/;
+  window.addEventListener('message', function (e) {
+    if (e.source !== window.parent || !e.data || !e.data.jsooTalkMember || !SHOP_ORIGIN.test(e.origin)) return;
+    var m = e.data.jsooTalkMember;
+    if (m.guest || !m.name) { shopMember = null; return; }
+    var orders = Array.isArray(m.orders) ? m.orders.slice(0, 6).map(function (o) {
+      return { no: String(o.no || '').slice(0, 20), name: String(o.name || '').slice(0, 80) + (o.more > 0 ? ' 외 ' + (+o.more) + '건' : ''), option: String(o.option || '').slice(0, 80), date: String(o.date || '').slice(0, 10), status: String(o.status || '').slice(0, 20), img: /^https:\/\//.test(o.img || '') ? String(o.img).slice(0, 400) : '' };
+    }).filter(function (o) { return /^\d{8}-\d{7}$/.test(o.no); }) : [];
+    var was = !!shopMember;
+    shopMember = { id: String(m.id || '').slice(0, 40), name: String(m.name).slice(0, 30), phone: String(m.phone || '').slice(0, 15), grade: String(m.grade || '').slice(0, 20), orders: orders };
+    if (!was && $('msgs') && !convId) render();
+  });
   var GUEST_KEY = 'jsoo_talk_guest';
   function guest() { try { return JSON.parse(localStorage.getItem(GUEST_KEY)) || null; } catch (e) { return null; } }
   function me() {
-    if (isMember) { var m = CFG.demoMember; return { id: m.id, name: m.name, phone: m.phone, grade: m.grade, member: true }; }
+    if (isMember) { var m = CFG.demoMember; return { id: m.id, name: m.name, phone: m.phone, grade: m.grade, member: true, orders: m.orders }; }
+    if (shopMember) return { id: shopMember.id, name: shopMember.name, phone: shopMember.phone, grade: shopMember.grade, member: true, orders: shopMember.orders };
     return guest();
   }
 
@@ -352,10 +367,11 @@
 
     if (cat.needOrder && !flow.order) {
       if (me().member) {
-        h += '<div class="pick"><div class="q">' + U.esc(cat.ask) + '</div><div class="note">로그인 회원이라 주문을 자동으로 불러왔어요</div>' +
-          CFG.demoMember.orders.map(function (o, i) {
-            return '<button class="order" data-order="' + i + '"><span class="thumb"></span><span><b>' + U.esc(o.name) + '</b><span>' + U.esc(o.option) + ' · ' + U.esc(o.date) + ' 주문</span></span></button>';
-          }).join('') + '<button class="link" data-order="none">목록에 없어요</button></div>';
+        h += '<div class="pick"><div class="q">' + U.esc(cat.ask) + '</div><div class="note">로그인 회원이라 최근 주문을 불러왔어요</div>' +
+          (me().orders && me().orders.length ? me().orders.map(function (o, i) {
+            var sub = [o.option, o.date ? o.date + ' 주문' : '', o.status].filter(Boolean).join(' · ');
+            return '<button class="order" data-order="' + i + '">' + (o.img ? '<img class="thumb" src="' + U.esc(o.img) + '" alt="" style="object-fit:cover">' : '<span class="thumb"></span>') + '<span><b>' + U.esc(o.name) + '</b><span>' + U.esc(sub) + '</span></span></button>';
+          }).join('') : '<div class="note">최근 6개월 주문이 없어요. 주문번호를 아시면 아래 \'목록에 없어요\'를 눌러 알려 주세요.</div>') + '<button class="link" data-order="none">목록에 없어요</button></div>';
         setInput(false, '주문을 골라 주세요');
       } else {
         h += '<form class="pick" id="orderNoForm"><div class="q">주문번호를 알려 주세요.</div>' +
@@ -402,7 +418,7 @@
     document.querySelectorAll('[data-order]').forEach(function (b) {
       b.onclick = function () {
         var v = b.getAttribute('data-order');
-        flow.order = v === 'none' ? 'none' : CFG.demoMember.orders[+v];
+        flow.order = v === 'none' ? 'none' : (me().orders || [])[+v];
         render();
       };
     });

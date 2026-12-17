@@ -195,7 +195,7 @@
       var now = Date.now();
       var c = {
         customerUid: Store.uid(),
-        customer: clean({ name: customer.name, phone: customer.phone || '', member: !!customer.member, grade: customer.grade || '' }),
+        customer: clean({ name: customer.name, phone: customer.phone || '', member: !!customer.member, grade: customer.grade || '', memberId: customer.member && customer.id && !/^g-/.test(customer.id) ? String(customer.id) : undefined }),
         category: meta.category || 'etc', categoryLabel: meta.categoryLabel || '기타',
         order: meta.order || null, page: meta.page || null, detail: meta.detail || '', tags: [], status: 'waiting',
         createdAt: now, updatedAt: now, lastCustomerAt: now, lastStaffAt: 0, unread: 0, lastText: ''
