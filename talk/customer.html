@@ -160,6 +160,20 @@
   .send:disabled{background:#DDD6CC}
   .sys{color:#8A8178}
   .by{color:#8A8178;padding-left:29px}
+
+  /* ── 상단 사진: 카드 뒤로 깔리고 아래로 은은하게 사라지게 ── */
+  #home{position:relative}
+  #home .hero{position:absolute;top:0;left:0;right:0;aspect-ratio:390/300;min-height:0;background:none!important}
+  #home .hero::after{display:none}
+  .hero-bg{position:absolute;inset:0;background:#E4DED3 url('hero-default.jpg') center top/cover no-repeat;
+    -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 52%,rgba(0,0,0,.55) 72%,transparent 100%);
+    mask-image:linear-gradient(to bottom,#000 0%,#000 52%,rgba(0,0,0,.55) 72%,transparent 100%)}
+  .hero-bg::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,rgba(20,16,12,.10) 0%,rgba(20,16,12,0) 22%,rgba(20,16,12,0) 34%,rgba(20,16,12,.30) 62%,rgba(20,16,12,0) 100%)}
+  #home .hero .logo{bottom:calc(33.3% + 20px);z-index:1;text-shadow:0 1px 12px rgba(20,16,12,.18)}
+  #home .hero .hlink,#home .hero .xbtn{z-index:5}
+  #home .scroll{position:relative;z-index:2}
+  #home .home-body{margin-top:calc(51.3% - 10px)}
+  #home .card{box-shadow:0 6px 24px rgba(30,27,25,.07),0 1px 2px rgba(30,27,25,.04);border-color:rgba(236,230,220,.9)}
 </style>
 </head>
 <body>
@@ -168,6 +182,7 @@
   <!-- 홈 -->
   <section id="home" style="display:flex;flex-direction:column;height:100%">
     <div class="hero">
+      <div class="hero-bg"></div>
       <button class="xbtn" data-close aria-label="상담창 닫기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div class="logo" id="brandEn">더제이수</div>
       <button class="hlink" id="hoursLink" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>운영시간</button>
@@ -266,7 +281,7 @@
 
   /* 홈 그리기 */
   $('brandEn').textContent = CFG.brand;
-  S.publicHome().then(function (p) { if (p && /^https:\/\//.test(p.heroUrl || '')) document.querySelector('.hero').style.backgroundImage = 'url("' + p.heroUrl.replace(/"/g, '') + '")'; }, function () {});
+  S.publicHome().then(function (p) { if (p && /^https:\/\//.test(p.heroUrl || '')) document.querySelector('.hero-bg').style.backgroundImage = 'url("' + p.heroUrl.replace(/"/g, '') + '")'; }, function () {});
   function paintWelcome() { $('welcomeText').innerHTML = U.esc(CFG.homeWelcome || '').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>'); }
   paintWelcome();
   S.loadWorkflow().then(function () { paintWelcome(); if ($('msgs') && !convId && flow) render(); });
