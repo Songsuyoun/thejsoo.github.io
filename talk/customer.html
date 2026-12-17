@@ -148,6 +148,10 @@
   </section>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
 <script src="config.js"></script>
 <script src="store.js"></script>
 <script>
@@ -187,7 +191,8 @@
   function currentConv() {
     var who = me();
     if (!who) return null;
-    var c = S.findOpenByCustomer(who.id);
+    var c = S.findOpenByCustomer();
+    if (c) S.watch(c.id);
     return c;
   }
 
@@ -195,8 +200,7 @@
     var c = currentConv();
     if (c && c.status !== 'closed') {
       $('resumeBtn').classList.remove('hidden');
-      var last = c.messages[c.messages.length - 1];
-      $('resumeText').textContent = last ? last.text : c.categoryLabel;
+      $('resumeText').textContent = c.lastText || c.categoryLabel;
       var unreadStaff = countUnreadStaff(c);
       $('resumeBadge').textContent = unreadStaff;
       $('resumeBadge').classList.toggle('hidden', !unreadStaff);
@@ -255,6 +259,7 @@
   function render() {
     var out = '';
     if (convId) {
+      S.watch(convId);
       var c = S.conversation(convId);
       if (!c) { convId = null; flow = { step: 'cat' }; return render(); }
       c.messages.forEach(function (m) { out += bubble(m); });
@@ -399,8 +404,16 @@
 
   refreshState();
   setInterval(refreshState, 60000);
+  S.onError = function (e) { console.error(e); };
   setInterval(function () { if (convId && !$('chat').classList.contains('hidden') && document.activeElement !== $('input')) { var c = S.conversation(convId); if (c && c.typing && Date.now() - c.typing.at < 9000) render(); } }, 2500);
-  if (params.get('open') === 'chat') show('chat'); else show('home');
+  $('startBtn').disabled = true;
+  S.startCustomer().then(function () {
+    $('startBtn').disabled = false;
+    if (params.get('open') === 'chat') show('chat'); else show('home');
+  }, function () {
+    $('stateText').textContent = '연결이 원활하지 않아요. 네이버 톡톡이나 전화로 문의해 주세요.';
+  });
+  if (params.get('open') !== 'chat') show('home');
 })();
 </script>
 </body>

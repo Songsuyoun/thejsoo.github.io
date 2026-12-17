@@ -1,0 +1,57 @@
+rules_version = '2';
+// 더제이수 톡 보안 규칙 — Firebase 콘솔 > Firestore > 규칙 에 이 내용 그대로 붙여넣기
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function email() { return request.auth.token.email; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    // 대표 계정은 항상 관리자
+    function isOwner() { return verified() && email() == 'so0474@gmail.com'; }
+    function staffDoc() { return /databases/$(database)/documents/staff/$(email()); }
+    function isStaff() { return isOwner() || (verified() && exists(staffDoc())); }
+    function isAdmin() { return isOwner() || (isStaff() && get(staffDoc()).data.role == 'admin'); }
+    function convOwner(cid) {
+      return signedIn() && get(/databases/$(database)/documents/conversations/$(cid)).data.customerUid == request.auth.uid;
+    }
+
+    // 직원 명단 (상담명): 직원은 읽기, 관리자만 수정
+    match /staff/{mail} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // 매크로·설정: 직원만
+    match /macros/{id} { allow read, write: if isStaff(); }
+    match /settings/{id} { allow read, write: if isStaff(); }
+
+    // 상담: 고객은 자기 상담만, 직원은 전부
+    match /conversations/{cid} {
+      allow read: if isStaff() || (signedIn() && resource.data.customerUid == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.status == 'waiting';
+
+      allow update: if isStaff() || (
+        signedIn()
+        && resource.data.customerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['updatedAt', 'lastCustomerAt', 'unread', 'status', 'lastText'])
+        && request.resource.data.status in ['waiting', resource.data.status]
+      );
+
+      allow delete: if isAdmin();
+
+      // 메시지: 쓰기만 가능, 수정·삭제 불가 (상담 기록 보존)
+      match /messages/{mid} {
+        allow read: if isStaff() || convOwner(cid);
+        allow create: if (isStaff() || (convOwner(cid) && request.resource.data.from in ['customer', 'bot']))
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 2000;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+  }
+}

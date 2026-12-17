@@ -1,158 +1,283 @@
-/* 더제이수 톡 — 데이터 저장소 + 공용 기능
- * 1단계: 이 브라우저 안(localStorage)에 저장하고, 탭끼리 실시간으로 주고받습니다.
- *        → 같은 PC 크롬에서 고객 탭과 직원 탭을 같이 열면 대화가 오갑니다.
- * 2단계: 아래 TalkStore 안쪽만 Firebase로 바꾸면 화면 코드는 그대로 씁니다.
+/* 더제이수 톡 — 데이터 저장소 (Firebase Firestore 실시간)
+ * 화면 코드는 TalkStore의 함수만 씁니다. 읽기는 메모리에 받아둔 값을 바로 돌려주고,
+ * 쓰기는 Firebase로 보내면 모든 직원·고객 화면에 실시간으로 반영돼요.
+ * 고객: 익명 로그인 (자기 상담만 볼 수 있음) / 직원: 회사 구글 계정 로그인 (등록된 직원만)
  */
 (function () {
   'use strict';
   var CFG = window.JSOO_TALK_CONFIG;
-  var KEY = 'jsoo_talk_v1';
+  firebase.initializeApp(window.JSOO_FIREBASE_CONFIG);
+  var auth = firebase.auth();
+  var db = firebase.firestore();
+  var FV = firebase.firestore.FieldValue;
+
   var listeners = [];
-  var bc = ('BroadcastChannel' in window) ? new BroadcastChannel('jsoo_talk') : null;
+  var cache = { convs: {}, msgs: {}, macros: {}, staff: {}, settings: { testAutoClose: false } };
+  var unsubs = [];
+  var msgUnsubs = {};
+  var role = null;
+  var me = null; // 직원: {email, name, nick, role}
+  var emitTimer = null;
+  var lastAt = 0;
+  function stamp() { lastAt = Math.max(Date.now(), lastAt + 1); return lastAt; }
 
-  function uid(p) { return (p || '') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function emit() {
+    if (emitTimer) return;
+    emitTimer = setTimeout(function () {
+      emitTimer = null;
+      listeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+    }, 0);
+  }
+  function fail(e) { console.error('[jsoo-talk]', e); if (window.TalkStore && TalkStore.onError) TalkStore.onError(e); }
+  function convRef(id) { return db.collection('conversations').doc(id); }
+  function clean(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
 
-  function load() {
-    var raw = null;
-    try { raw = localStorage.getItem(KEY); } catch (e) {}
-    var db = null;
-    try { db = raw ? JSON.parse(raw) : null; } catch (e) { db = null; }
-    if (!db || typeof db !== 'object') db = {};
-    if (!db.convs) db.convs = {};
-    if (!db.macros) {
-      db.macros = CFG.defaultMacros.map(function (m) {
-        return Object.assign({ id: uid('m'), uses: 0, by: '기본', fav: false, tag: '', closeAfter: false }, m);
-      });
-    }
-    if (!db.settings) db.settings = { testAutoClose: false };
-    return db;
+  function listenConvsStaff() {
+    unsubs.push(db.collection('conversations').orderBy('updatedAt', 'desc').limit(300).onSnapshot(function (snap) {
+      cache.convs = {};
+      snap.forEach(function (d) { cache.convs[d.id] = Object.assign({ id: d.id }, d.data()); });
+      emit();
+    }, fail));
   }
-  function save(db) {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('저장 공간이 부족해요. 오래된 테스트 대화를 지워 주세요.'); }
-    emit();
-    if (bc) bc.postMessage('changed');
+  function listenConvsCustomer(uid) {
+    unsubs.push(db.collection('conversations').where('customerUid', '==', uid).onSnapshot(function (snap) {
+      cache.convs = {};
+      snap.forEach(function (d) { cache.convs[d.id] = Object.assign({ id: d.id }, d.data()); });
+      emit();
+    }, fail));
   }
-  function emit() { listeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }
-  window.addEventListener('storage', function (e) { if (e.key === KEY) emit(); });
-  if (bc) bc.onmessage = function () { emit(); };
+  function listenStaffData() {
+    unsubs.push(db.collection('macros').onSnapshot(function (snap) {
+      cache.macros = {};
+      snap.forEach(function (d) { cache.macros[d.id] = Object.assign({ id: d.id }, d.data()); });
+      emit();
+    }, fail));
+    unsubs.push(db.collection('staff').onSnapshot(function (snap) {
+      cache.staff = {};
+      snap.forEach(function (d) { cache.staff[d.id] = Object.assign({ email: d.id }, d.data()); });
+      if (me && cache.staff[me.email]) Object.assign(me, cache.staff[me.email]);
+      emit();
+    }, fail));
+    unsubs.push(db.collection('settings').doc('main').onSnapshot(function (d) {
+      cache.settings = Object.assign({ testAutoClose: false }, d.exists ? d.data() : {});
+      emit();
+    }, fail));
+  }
+  function stopAll() {
+    unsubs.forEach(function (u) { u(); }); unsubs = [];
+    Object.keys(msgUnsubs).forEach(function (k) { msgUnsubs[k](); }); msgUnsubs = {};
+    cache.convs = {}; cache.msgs = {};
+  }
 
   var Store = {
+    onError: null,
     subscribe: function (fn) { listeners.push(fn); },
 
-    conversations: function () {
-      var db = load();
-      return Object.keys(db.convs).map(function (k) { return db.convs[k]; })
-        .sort(function (a, b) { return b.updatedAt - a.updatedAt; });
+    /* ── 시작 ── */
+    // 고객: 익명 로그인 후 자기 상담 받기
+    startCustomer: function () {
+      role = 'customer';
+      return new Promise(function (resolve, reject) {
+        var off = auth.onAuthStateChanged(function (u) {
+          if (u) { off(); listenConvsCustomer(u.uid); resolve(u); }
+        });
+        if (!auth.currentUser) auth.signInAnonymously().catch(function (e) { fail(e); reject(e); });
+      });
     },
-    conversation: function (id) { return load().convs[id] || null; },
-    findOpenByCustomer: function (customerId) {
-      return Store.conversations().filter(function (c) { return c.customer.id === customerId; })[0] || null;
+    // 직원: 로그인 상태 감시. cb(state) state = {status:'out'|'unregistered'|'setup'|'in', email}
+    startStaff: function (cb) {
+      role = 'staff';
+      auth.onAuthStateChanged(function (u) {
+        stopAll();
+        me = null;
+        if (!u || u.isAnonymous) { cb({ status: 'out' }); return; }
+        var email = u.email;
+        db.collection('staff').doc(email).get().then(function (d) {
+          if (d.exists) {
+            me = Object.assign({ email: email }, d.data());
+            listenConvsStaff(); listenStaffData();
+            cb({ status: 'in', email: email });
+          } else if (email === window.JSOO_OWNER_EMAIL) {
+            cb({ status: 'setup', email: email });
+          } else {
+            cb({ status: 'unregistered', email: email });
+          }
+        }).catch(function (e) {
+          // 규칙상 직원이 아니면 읽기가 막혀요
+          cb({ status: 'unregistered', email: email, error: e });
+        });
+      });
+    },
+    signInGoogle: function () {
+      var p = new firebase.auth.GoogleAuthProvider();
+      p.setCustomParameters({ prompt: 'select_account' });
+      return auth.signInWithPopup(p);
+    },
+    signOut: function () { return auth.signOut(); },
+    uid: function () { return auth.currentUser ? auth.currentUser.uid : null; },
+    me: function () { return me; },
+
+    /* ── 직원 명단 ── */
+    staffList: function () { return Object.keys(cache.staff).map(function (k) { return cache.staff[k]; }).sort(function (a, b) { return (a.nick || '').localeCompare(b.nick || ''); }); },
+    staffByNick: function (nick) { var s = Store.staffList().filter(function (x) { return x.nick === nick; })[0]; return s || null; },
+    saveStaff: function (s) {
+      var email = String(s.email || '').trim().toLowerCase();
+      if (!email) return Promise.reject(new Error('email'));
+      return db.collection('staff').doc(email).set({ name: s.name || '', nick: s.nick || '', role: s.role || 'staff', updatedAt: Date.now() }, { merge: true });
+    },
+    deleteStaff: function (email) { return db.collection('staff').doc(email).delete(); },
+    // 대표 첫 로그인: 본인 정보 등록 + 기본 매크로 넣기
+    setupOwner: function (name, nick) {
+      var email = auth.currentUser.email;
+      return db.collection('staff').doc(email).set({ name: name, nick: nick, role: 'admin', updatedAt: Date.now() }).then(function () {
+        return db.collection('macros').limit(1).get();
+      }).then(function (snap) {
+        if (!snap.empty) return;
+        var batch = db.batch();
+        CFG.defaultMacros.forEach(function (m) {
+          batch.set(db.collection('macros').doc(), clean(Object.assign({ uses: 0, by: '기본', fav: false, tag: '', closeAfter: false }, m)));
+        });
+        return batch.commit();
+      });
+    },
+
+    /* ── 상담 목록·대화 ── */
+    conversations: function () {
+      return Object.keys(cache.convs).map(function (k) { return Store.conversation(k); })
+        .sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+    },
+    conversation: function (id) {
+      var c = cache.convs[id];
+      if (!c) return null;
+      var out = Object.assign({}, c);
+      out.tags = c.tags || [];
+      out.messages = cache.msgs[id] || [];
+      return out;
+    },
+    // 대화 내용(메시지) 실시간 받기 — 열어 둔 상담만 받아서 비용을 아껴요
+    watch: function (id) {
+      if (!id || msgUnsubs[id]) return;
+      Object.keys(msgUnsubs).forEach(function (k) { if (k !== id) { msgUnsubs[k](); delete msgUnsubs[k]; delete cache.msgs[k]; } });
+      msgUnsubs[id] = convRef(id).collection('messages').orderBy('at').onSnapshot(function (snap) {
+        cache.msgs[id] = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+        emit();
+      }, function (e) {
+        // 방금 만든 상담은 서버 저장 전이라 잠깐 거절될 수 있어요 → 잠시 후 다시 연결
+        delete msgUnsubs[id];
+        if (e && e.code === 'permission-denied') setTimeout(function () { if (cache.convs[id]) Store.watch(id); }, 1500);
+        else fail(e);
+      });
+    },
+    findOpenByCustomer: function () {
+      var uid = Store.uid();
+      return Store.conversations().filter(function (c) { return c.customerUid === uid; })[0] || null;
     },
 
     createConversation: function (customer, meta) {
-      var db = load();
+      var ref = db.collection('conversations').doc();
       var now = Date.now();
       var c = {
-        id: uid('c'), customer: customer, category: meta.category || 'etc', categoryLabel: meta.categoryLabel || '기타',
+        customerUid: Store.uid(),
+        customer: clean({ name: customer.name, phone: customer.phone || '', member: !!customer.member, grade: customer.grade || '' }),
+        category: meta.category || 'etc', categoryLabel: meta.categoryLabel || '기타',
         order: meta.order || null, detail: meta.detail || '', tags: [], status: 'waiting',
-        createdAt: now, updatedAt: now, lastCustomerAt: now, lastStaffAt: 0, unread: 0, messages: []
+        createdAt: now, updatedAt: now, lastCustomerAt: now, lastStaffAt: 0, unread: 0, lastText: ''
       };
-      db.convs[c.id] = c;
-      save(db);
-      return c;
+      cache.convs[ref.id] = Object.assign({ id: ref.id }, c);
+      ref.set(c).catch(fail);
+      return Object.assign({ id: ref.id, messages: [] }, c);
     },
 
     addMessage: function (convId, msg) {
-      var db = load();
-      var c = db.convs[convId];
-      if (!c) return null;
-      var now = Date.now();
-      var m = { id: uid('x'), from: msg.from, text: String(msg.text || '').slice(0, 2000), by: msg.by || '', byReal: msg.byReal || '', at: now, card: msg.card || null };
-      c.messages.push(m);
-      c.updatedAt = now;
+      var now = stamp();
+      var c = cache.convs[convId] || {};
+      var text = String(msg.text || '').slice(0, 2000);
+      var m = clean({ from: msg.from, text: text, by: msg.by || '', at: now, card: msg.card || null });
+      var batch = db.batch();
+      batch.set(convRef(convId).collection('messages').doc(), m);
+      var patch = { updatedAt: now, lastText: text };
       if (msg.from === 'customer') {
-        c.lastCustomerAt = now;
-        c.unread = (c.unread || 0) + 1;
-        if (c.status === 'closed') c.status = 'waiting';
+        patch.lastCustomerAt = now;
+        patch.unread = FV.increment(1);
+        if (c.status === 'closed') patch.status = 'waiting';
       } else if (msg.from === 'staff') {
-        c.lastStaffAt = now;
-        c.unread = 0;
-        if (c.status === 'waiting') c.status = 'open';
-        c.assignee = msg.by || c.assignee;
-        c.assigneeReal = msg.byReal || c.assigneeReal;
-        c.typing = null;
+        patch.lastStaffAt = now;
+        patch.unread = 0;
+        if (c.status === 'waiting' || !c.status) patch.status = 'open';
+        if (msg.by) patch.assignee = msg.by;
+        patch.typing = FV.delete();
       }
-      save(db);
-      return m;
+      batch.update(convRef(convId), patch);
+      // 메시지를 먼저 만들어야 고객 규칙(자기 상담) 확인이 돼요 — 새 상담은 생성 직후라 순서를 지켜 보냅니다
+      return batch.commit().catch(fail);
     },
 
-    update: function (convId, patch) {
-      var db = load();
-      if (!db.convs[convId]) return;
-      Object.assign(db.convs[convId], patch);
-      save(db);
-    },
-    setTyping: function (convId, who, real) {
-      var db = load();
-      if (!db.convs[convId]) return;
-      db.convs[convId].typing = { who: who, real: real || '', at: Date.now() };
-      save(db);
-    },
+    update: function (convId, patch) { return convRef(convId).update(patch).catch(fail); },
     markRead: function (convId) {
-      var db = load();
-      if (db.convs[convId] && db.convs[convId].unread) { db.convs[convId].unread = 0; save(db); }
+      var c = cache.convs[convId];
+      if (c && c.unread) convRef(convId).update({ unread: 0 }).catch(fail);
     },
     close: function (convId, byText) {
-      var db = load();
-      var c = db.convs[convId];
+      var c = cache.convs[convId];
       if (!c || c.status === 'closed') return;
-      if (byText) {
-        c.messages.push({ id: uid('x'), from: 'bot', text: byText, at: Date.now() });
-      }
-      c.messages.push({ id: uid('x'), from: 'system', text: '상담이 종료됐어요', at: Date.now() });
-      c.status = 'closed';
-      c.closedAt = Date.now();
-      c.updatedAt = Date.now();
-      save(db);
+      var now = stamp();
+      var batch = db.batch();
+      if (byText) batch.set(convRef(convId).collection('messages').doc(), { from: 'bot', text: byText, by: '', at: now });
+      batch.set(convRef(convId).collection('messages').doc(), { from: 'system', text: '상담이 종료됐어요', by: '', at: now + 1 });
+      batch.update(convRef(convId), { status: 'closed', closedAt: now, updatedAt: now, lastText: byText || '상담이 종료됐어요', typing: FV.delete() });
+      return batch.commit().catch(fail);
     },
-    reopen: function (convId) { Store.update(convId, { status: 'open', updatedAt: Date.now() }); },
+    reopen: function (convId) { return convRef(convId).update({ status: 'open', updatedAt: Date.now() }).catch(fail); },
+    setTyping: function (convId, who) { return convRef(convId).update({ typing: { who: who, at: Date.now() } }).catch(function () {}); },
 
     // 자동 종료: 직원이 마지막으로 답했고, 고객 답이 없이 기준 시간이 지나면 종료
     autoCloseDueAt: function (c) {
       if (c.status !== 'open' || !c.lastStaffAt || c.lastCustomerAt > c.lastStaffAt) return null;
-      var s = load().settings;
-      if (s.testAutoClose) return c.lastStaffAt + 60 * 1000;
+      if (cache.settings.testAutoClose) return c.lastStaffAt + 60 * 1000;
       var need = CFG.autoClose.hours * 3600 * 1000;
       if (!CFG.autoClose.countOnlyBusinessHours) return c.lastStaffAt + need;
       return Hours.addBusinessMs(c.lastStaffAt, need);
     },
     sweepAutoClose: function () {
+      if (role !== 'staff' || !me) return;
       var now = Date.now();
-      Store.conversations().forEach(function (c) {
-        var due = Store.autoCloseDueAt(c);
-        if (due && now >= due) Store.close(c.id, CFG.autoClose.message);
+      Object.keys(cache.convs).forEach(function (id) {
+        var due = Store.autoCloseDueAt(cache.convs[id]);
+        if (due && now >= due) Store.close(id, CFG.autoClose.message);
       });
     },
 
-    macros: function () { return load().macros.slice().sort(function (a, b) { return (b.uses || 0) - (a.uses || 0); }); },
+    /* ── 매크로 ── */
+    macros: function () { return Object.keys(cache.macros).map(function (k) { return cache.macros[k]; }).sort(function (a, b) { return (b.uses || 0) - (a.uses || 0); }); },
     saveMacro: function (m) {
-      var db = load();
-      if (!m.id) { m.id = uid('m'); m.uses = 0; db.macros.push(m); }
-      else { db.macros = db.macros.map(function (x) { return x.id === m.id ? Object.assign({}, x, m) : x; }); }
-      save(db);
-      return m;
+      var data = clean({ key: m.key, cat: m.cat || '', text: m.text, tag: m.tag || '', closeAfter: !!m.closeAfter, fav: !!m.fav, by: m.by, updatedAt: Date.now() });
+      if (m.id) { db.collection('macros').doc(m.id).set(data, { merge: true }).catch(fail); return Object.assign({}, m); }
+      var ref = db.collection('macros').doc();
+      data.uses = 0;
+      cache.macros[ref.id] = Object.assign({ id: ref.id }, data);
+      ref.set(data).catch(fail);
+      return Object.assign({ id: ref.id }, data);
     },
-    deleteMacro: function (id) { var db = load(); db.macros = db.macros.filter(function (x) { return x.id !== id; }); save(db); },
-    countMacroUse: function (id) {
-      var db = load();
-      db.macros.forEach(function (x) { if (x.id === id) x.uses = (x.uses || 0) + 1; });
-      save(db);
-    },
+    deleteMacro: function (id) { delete cache.macros[id]; return db.collection('macros').doc(id).delete().catch(fail); },
+    countMacroUse: function (id) { return db.collection('macros').doc(id).update({ uses: FV.increment(1) }).catch(fail); },
 
-    settings: function () { return load().settings; },
-    setSetting: function (k, v) { var db = load(); db.settings[k] = v; save(db); },
+    /* ── 설정 ── */
+    settings: function () { return cache.settings; },
+    setSetting: function (k, v) { var p = {}; p[k] = v; return db.collection('settings').doc('main').set(p, { merge: true }).catch(fail); },
 
-    resetAll: function () { try { localStorage.removeItem(KEY); } catch (e) {} emit(); if (bc) bc.postMessage('changed'); }
+    // 테스트 대화 모두 지우기 (관리자만)
+    resetConversations: function () {
+      return db.collection('conversations').get().then(function (snap) {
+        return Promise.all(snap.docs.map(function (d) {
+          return d.ref.collection('messages').get().then(function (ms) {
+            var b = db.batch();
+            ms.forEach(function (m) { b.delete(m.ref); });
+            b.delete(d.ref);
+            return b.commit();
+          });
+        }));
+      });
+    }
   };
 
   /* ── 운영시간 계산 ── */
@@ -251,6 +376,7 @@
         .replace(/\{옵션\}/g, o.option || '');
     }
   };
+
 
   window.TalkStore = Store;
   window.TalkHours = Hours;

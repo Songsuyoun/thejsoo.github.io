@@ -186,23 +186,33 @@
 
 <!-- 로그인 (1단계: 이름 선택 / 2단계: 회사 구글 계정) -->
 <div id="login" class="hidden">
-  <form class="lcard" id="loginForm">
+  <div class="lcard">
     <div class="serif">the J.Soo</div>
     <b style="font-size:15px">톡 상담 관리 · 직원 전용</b>
-    <p>테스트 버전이에요. 실제 이름과 상담명을 넣으면 들어가요.<br>실제 운영 때는 회사 구글 계정으로 로그인해요.</p>
-    <label class="sr" for="staffName">실제 이름</label>
-    <input id="staffName" list="staffList" placeholder="실제 이름 (예: 수나)" autocomplete="off" required>
-    <datalist id="staffList"><option value="수나"><option value="아영"><option value="대표"></datalist>
-    <label class="sr" for="staffNick">상담명</label>
-    <input id="staffNick" placeholder="상담명 · 고객에게 보이는 이름 (예: 젬마)" autocomplete="off" required>
-    <button class="btn dark wide">들어가기</button>
-  </form>
+    <div id="lgOut" class="hidden" style="display:flex;flex-direction:column;gap:12px;width:100%;align-items:center">
+      <p>등록된 회사 구글 계정으로만 들어올 수 있어요.</p>
+      <button class="btn dark wide" id="googleBtn">구글 계정으로 로그인</button>
+    </div>
+    <div id="lgWait"><p>연결하는 중…</p></div>
+    <div id="lgUnreg" class="hidden" style="display:flex;flex-direction:column;gap:12px;width:100%;align-items:center">
+      <p><b id="unregMail"></b><br>아직 직원으로 등록되지 않은 계정이에요.<br>대표님께 이 메일 주소 등록을 요청해 주세요.</p>
+      <button class="btn wide" id="lgOut2">다른 계정으로 로그인</button>
+    </div>
+    <form id="lgSetup" class="hidden" style="display:flex;flex-direction:column;gap:12px;width:100%">
+      <p>처음 오셨네요! 대표님 정보를 등록할게요.<br>상담명은 고객에게 보이는 이름이에요.</p>
+      <label class="sr" for="setName">실제 이름</label>
+      <input id="setName" placeholder="실제 이름 (예: 수연)" required>
+      <label class="sr" for="setNick">상담명</label>
+      <input id="setNick" placeholder="상담명 (예: 제니)" required>
+      <button class="btn dark wide">등록하고 들어가기</button>
+    </form>
+  </div>
 </div>
 
 <div id="app" class="hidden">
   <header class="top" style="position:relative">
     <div class="title">the J.Soo 톡</div>
-    <div class="nav"><button id="navChat" class="on">상담</button><button id="navMacro">매크로 관리</button></div>
+    <div class="nav"><button id="navChat" class="on">상담</button><button id="navMacro">매크로 관리</button><button id="navStaff" class="hidden">직원 관리</button></div>
     <div class="sp"></div>
     <button class="mini" id="notiBtn">PC 알림 켜기</button>
     <button class="mini" id="setBtn">테스트 설정</button>
@@ -210,7 +220,7 @@
     <div class="settings hidden" id="settings">
       <b>테스트 설정</b>
       <label><input type="checkbox" id="testClose"><span>자동 종료를 <b>1분</b>으로 줄여서 테스트<br><span style="color:#6B6762;font-size:12px">끄면 운영시간 기준 4시간</span></span></label>
-      <button class="btn" id="resetBtn">테스트 대화·매크로 모두 지우기</button>
+      <button class="btn" id="resetBtn">테스트 대화 모두 지우기</button>
       <button class="btn" id="logoutBtn">로그아웃</button>
     </div>
   </header>
@@ -293,8 +303,26 @@
       </div>
     </aside>
   </div>
+  <div id="staffView" class="hidden" style="flex:1;overflow-y:auto;padding:24px">
+    <div style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px">
+      <h2 style="margin:0;font-size:18px">직원 관리 <span style="font-size:13px;font-weight:400;color:#5A5651">등록된 구글 계정만 상담 화면에 들어올 수 있어요</span></h2>
+      <table><thead><tr><th>구글 계정</th><th style="width:110px">실제 이름</th><th style="width:110px">상담명</th><th style="width:80px">권한</th><th style="width:70px"></th></tr></thead><tbody id="staffRows"></tbody></table>
+      <form id="staffForm" style="background:#fff;border:1px solid #E2DFDB;border-radius:12px;padding:16px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end">
+        <label class="f">구글 계정<input id="sfMail" type="email" placeholder="name@gmail.com" required></label>
+        <label class="f">실제 이름<input id="sfName" placeholder="수나" required></label>
+        <label class="f">상담명<input id="sfNick" placeholder="젬마" required></label>
+        <label class="f">권한<select id="sfRole" style="border:1px solid #E2DFDB;border-radius:8px;padding:9px 8px;font-size:14px"><option value="staff">직원</option><option value="admin">관리자</option></select></label>
+        <button class="btn dark" style="min-height:40px">추가·수정</button>
+      </form>
+      <div class="soon">퇴사한 직원은 '삭제'를 누르면 바로 상담 화면에 못 들어와요. 관리자는 직원 관리와 테스트 대화 지우기를 할 수 있어요.</div>
+    </div>
+  </div>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
 <script src="config.js"></script>
 <script src="store.js"></script>
 <script>
@@ -303,36 +331,78 @@
   var CFG = window.JSOO_TALK_CONFIG, S = window.TalkStore, H = window.TalkHours, U = window.TalkUtil;
   var $ = function (id) { return document.getElementById(id); };
   var STAFF_KEY = 'jsoo_talk_staff';
-  var staff = (function () { var r = localStorage.getItem(STAFF_KEY); if (!r) return null; try { var o = JSON.parse(r); if (o && o.nick) return o; } catch (e) {} return null; })();
+  var staff = null;
   var state = { tab: 'open', cat: 'all', q: '', sel: null, pop: [], popIdx: 0, pendingMacro: null, mCat: '전체', mSel: null, mq: '' };
 
   function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2200); }
 
   /* ── 로그인 ── */
-  function boot() {
-    if (!staff) { $('login').classList.remove('hidden'); $('app').classList.add('hidden'); $('staffName').focus(); return; }
+  function showLogin(which) {
+    $('login').classList.remove('hidden'); $('app').classList.add('hidden');
+    ['lgOut', 'lgWait', 'lgUnreg', 'lgSetup'].forEach(function (k) { $(k).classList.toggle('hidden', k !== which); });
+  }
+  function enterApp() {
+    staff = S.me();
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
-    $("staffLabel").textContent = staff.nick + ' (' + staff.name + ') · 상담 중';
+    $('staffLabel').textContent = staff.nick + ' (' + staff.name + ') · 상담 중';
+    var admin = staff.role === 'admin' || staff.email === window.JSOO_OWNER_EMAIL;
+    $('navStaff').classList.toggle('hidden', !admin);
+    $('resetBtn').classList.toggle('hidden', !admin);
     renderAll();
   }
-  $('loginForm').onsubmit = function (e) {
+  S.onError = function (e) { if (e && e.code === 'permission-denied') toast('권한이 없어요. 대표님께 직원 등록을 확인해 주세요.'); else toast('연결 오류가 있어요. 잠시 후 다시 시도해 주세요.'); };
+  S.startStaff(function (st) {
+    staff = null;
+    if (st.status === 'in') enterApp();
+    else if (st.status === 'setup') { showLogin('lgSetup'); $('setName').focus(); }
+    else if (st.status === 'unregistered') { $('unregMail').textContent = st.email; showLogin('lgUnreg'); }
+    else showLogin('lgOut');
+  });
+  function google() { S.signInGoogle().catch(function (e) { if (e && e.code !== 'auth/popup-closed-by-user') toast('로그인하지 못했어요: ' + (e.code || '')); }); }
+  $('googleBtn').onclick = google;
+  $('lgOut2').onclick = function () { S.signOut(); };
+  $('lgSetup').onsubmit = function (e) {
     e.preventDefault();
-    var n = $('staffName').value.trim(), k = $('staffNick').value.trim();
+    var n = $('setName').value.trim(), k = $('setNick').value.trim();
     if (!n || !k) return;
-    staff = { name: n, nick: k };
-    localStorage.setItem(STAFF_KEY, JSON.stringify(staff));
-    boot();
+    S.setupOwner(n, k).then(function () { location.reload(); }, function (err) { toast('등록하지 못했어요: ' + (err.code || '')); });
   };
-  function whoLabel(nick, real) { return nick ? nick + (real && real !== nick ? '(' + real + ')' : '') : ''; }
-  $('logoutBtn').onclick = function () { localStorage.removeItem(STAFF_KEY); staff = null; $('settings').classList.add('hidden'); boot(); };
+  function whoLabel(nick) { if (!nick) return ''; var s = S.staffByNick(nick); return nick + (s && s.name && s.name !== nick ? '(' + s.name + ')' : ''); }
+  $('logoutBtn').onclick = function () { $('settings').classList.add('hidden'); S.signOut(); };
 
   /* ── 상단 ── */
-  $('navChat').onclick = function () { $('navChat').classList.add('on'); $('navMacro').classList.remove('on'); $('chatView').classList.remove('hidden'); $('macroView').classList.add('hidden'); };
-  $('navMacro').onclick = function () { $('navMacro').classList.add('on'); $('navChat').classList.remove('on'); $('macroView').classList.remove('hidden'); $('chatView').classList.add('hidden'); renderMacros(); };
+  function nav(which) {
+    [['navChat', 'chatView'], ['navMacro', 'macroView'], ['navStaff', 'staffView']].forEach(function (p) {
+      $(p[0]).classList.toggle('on', p[0] === which); $(p[1]).classList.toggle('hidden', p[0] !== which);
+    });
+    if (which === 'navMacro') renderMacros();
+    if (which === 'navStaff') renderStaff();
+  }
+  $('navChat').onclick = function () { nav('navChat'); };
+  $('navMacro').onclick = function () { nav('navMacro'); };
+  $('navStaff').onclick = function () { nav('navStaff'); };
+  function renderStaff() {
+    var me = S.me() || {};
+    $('staffRows').innerHTML = S.staffList().map(function (x) {
+      return '<tr><td>' + U.esc(x.email) + '</td><td>' + U.esc(x.name) + '</td><td><b>' + U.esc(x.nick) + '</b></td><td>' + (x.role === 'admin' ? '관리자' : '직원') + '</td><td>' +
+        (x.email === me.email ? '<span style="font-size:12px;color:#6B6762">나</span>' : '<button class="btn" data-del="' + U.esc(x.email) + '" style="min-height:32px">삭제</button>') + '</td></tr>';
+    }).join('');
+    $('staffRows').querySelectorAll('[data-del]').forEach(function (b) {
+      b.onclick = function () { var m = b.getAttribute('data-del'); if (confirm(m + ' 계정을 직원 명단에서 삭제할까요? 바로 상담 화면에 못 들어와요.')) S.deleteStaff(m).then(function () { toast('삭제했어요'); }, function () { toast('삭제하지 못했어요'); }); };
+    });
+  }
+  $('staffForm').onsubmit = function (e) {
+    e.preventDefault();
+    var mail = $('sfMail').value.trim().toLowerCase(), n = $('sfName').value.trim(), k = $('sfNick').value.trim();
+    if (!mail || !n || !k) return;
+    var dup = S.staffList().filter(function (x) { return x.nick === k && x.email !== mail; })[0];
+    if (dup) { toast('상담명 ' + k + '은(는) 이미 ' + dup.name + '님이 쓰고 있어요'); return; }
+    S.saveStaff({ email: mail, name: n, nick: k, role: $('sfRole').value }).then(function () { toast('저장했어요 · 이 계정으로 로그인하면 바로 들어와요'); $('staffForm').reset(); }, function () { toast('저장하지 못했어요 (관리자만 가능)'); });
+  };
   $('setBtn').onclick = function (e) { e.stopPropagation(); $('settings').classList.toggle('hidden'); $('testClose').checked = !!S.settings().testAutoClose; };
   document.addEventListener('click', function (e) { if (!$('settings').contains(e.target) && e.target !== $('setBtn')) $('settings').classList.add('hidden'); });
   $('testClose').onchange = function () { S.setSetting('testAutoClose', $('testClose').checked); toast($('testClose').checked ? '자동 종료 1분 테스트 켜짐' : '자동 종료 4시간(운영시간 기준)으로 돌아감'); };
-  $('resetBtn').onclick = function () { if (confirm('테스트 대화와 매크로를 모두 지울까요? (되돌릴 수 없어요)')) { S.resetAll(); state.sel = null; renderAll(); } };
+  $('resetBtn').onclick = function () { if (confirm('모든 상담 대화를 지울까요? (되돌릴 수 없어요 · 테스트 때만 쓰세요)')) { S.resetConversations().then(function () { state.sel = null; renderAll(); toast('지웠어요'); }); } };
 
   /* PC 알림 */
   function notiState() {
@@ -344,18 +414,19 @@
     if (!('Notification' in window)) { toast('이 브라우저는 알림을 지원하지 않아요'); return; }
     Notification.requestPermission().then(function () { notiState(); if (Notification.permission === 'denied') toast('크롬 주소창 왼쪽 자물쇠에서 알림을 허용해 주세요'); });
   };
-  var lastCustCount = null;
+  var lastCustAt = null;
   function checkNew() {
-    var all = S.conversations(), total = 0, newest = null;
-    all.forEach(function (c) { c.messages.forEach(function (m) { if (m.from === 'customer') { total++; if (!newest || m.at > newest.m.at) newest = { c: c, m: m }; } }); });
-    if (lastCustCount !== null && total > lastCustCount && newest) {
+    var all = S.conversations(), newest = null;
+    all.forEach(function (c) { if (c.lastCustomerAt && (!newest || c.lastCustomerAt > newest.lastCustomerAt)) newest = c; });
+    var top = newest ? newest.lastCustomerAt : 0;
+    if (lastCustAt !== null && top > lastCustAt && newest) {
       beep();
       if (('Notification' in window) && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
-        var n = new Notification('새 문의 · ' + newest.c.customer.name, { body: newest.m.text.slice(0, 80), tag: newest.c.id });
-        n.onclick = function () { window.focus(); select(newest.c.id); n.close(); };
+        var n = new Notification('새 문의 · ' + newest.customer.name, { body: String(newest.lastText || '').slice(0, 80), tag: newest.id });
+        n.onclick = function () { window.focus(); select(newest.id); n.close(); };
       }
     }
-    lastCustCount = total;
+    if (staff) lastCustAt = top;
     var w = all.filter(function (c) { return c.status === 'waiting'; }).length;
     document.title = (w ? '(' + w + ') ' : '') + 'the J.Soo 톡 · 상담 관리';
   }
@@ -402,11 +473,10 @@
       return;
     }
     $('items').innerHTML = rows.map(function (c) {
-      var last = c.messages[c.messages.length - 1];
       return '<button class="item' + (state.sel === c.id ? ' on' : '') + '" data-id="' + c.id + '"><div class="r1"><b>' + U.esc(c.customer.name) + '</b><span class="tag">' + U.esc(c.categoryLabel) + '</span>' +
         (c.assignee ? '<span class="ab' + (c.assignee === staff.nick ? ' mine' : '') + '">' + U.esc(c.assignee === staff.nick ? '나' : c.assignee) + '</span>' : (c.status !== 'closed' ? '<span class="ab none">미배정</span>' : '')) +
         (c.unread && c.status !== 'closed' ? '<span class="unread">' + c.unread + '</span>' : '') + '<span class="tm">' + U.ago(c.updatedAt) + '</span></div>' +
-        '<div class="last">' + U.esc(last ? last.text : '') + '</div></button>';
+        '<div class="last">' + U.esc(c.lastText || '') + '</div></button>';
     }).join('');
     $('items').querySelectorAll('.item').forEach(function (b) { b.onclick = function () { select(b.getAttribute('data-id')); }; });
   }
@@ -414,6 +484,7 @@
     var c = S.conversation(id);
     if (!c) return;
     state.sel = id;
+    S.watch(id);
     $('app').classList.add('show-conv');
     if (c.status !== state.tab) { state.tab = c.status; document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-st') === c.status); }); }
     S.markRead(id);
@@ -452,7 +523,7 @@
     $('ownerBar').classList.toggle('hidden', !(other && !closed));
     if (other) $('ownerBar').innerHTML = '<b>' + U.esc(whoLabel(c.assignee, c.assigneeReal)) + '</b>님이 맡은 상담이에요. 내가 답하면 담당이 <b>' + U.esc(staff.nick) + '</b>(으)로 바뀌어요.';
     var ty = c.typing && c.typing.who !== staff.nick && Date.now() - c.typing.at < 6000;
-    if (ty) box.insertAdjacentHTML('beforeend', '<div class="typing">' + U.esc(whoLabel(c.typing.who, c.typing.real)) + '님이 답변 입력 중…</div>');
+    if (ty) box.insertAdjacentHTML('beforeend', '<div class="typing">' + U.esc(whoLabel(c.typing.who)) + '님이 답변 입력 중…</div>');
     $('composer').classList.toggle('hidden', closed);
     $('closedbar').classList.toggle('hidden', !closed);
     $('closeBtn').classList.toggle('hidden', closed);
@@ -534,7 +605,7 @@
   function sendReply() {
     var text = $('reply').value.trim(), c = S.conversation(state.sel);
     if (!text || !c) return;
-    S.addMessage(c.id, { from: 'staff', text: text, by: staff.nick, byReal: staff.name });
+    S.addMessage(c.id, { from: 'staff', text: text, by: staff.nick });
     var m = state.pendingMacro;
     if (m) {
       S.countMacroUse(m.id);
@@ -550,7 +621,7 @@
   }
   $('sendBtn').onclick = sendReply;
   var lastTyping = 0;
-  $('reply').addEventListener('input', function () { if (state.sel && $('reply').value && Date.now() - lastTyping > 3000) { lastTyping = Date.now(); S.setTyping(state.sel, staff.nick, staff.name); } });
+  $('reply').addEventListener('input', function () { if (state.sel && $('reply').value && Date.now() - lastTyping > 3000) { lastTyping = Date.now(); S.setTyping(state.sel, staff.nick); } });
   $('reply').addEventListener('input', function () { if (!$('reply').value) { state.pendingMacro = null; $('pending').classList.add('hidden'); } updatePop(); autosize(); });
   $('reply').addEventListener('click', updatePop);
   $('reply').addEventListener('blur', function () { setTimeout(closePop, 150); });
@@ -622,14 +693,14 @@
       renderConv();
       if (active) $('reply').focus();
       if (state.sel && document.hasFocus()) { var c = S.conversation(state.sel); if (c && c.unread) S.markRead(state.sel); }
-    } else renderMacros();
+    } else if (!$('macroView').classList.contains('hidden')) renderMacros();
+    else renderStaff();
   });
   setInterval(function () { S.sweepAutoClose(); if (staff) { renderList(); var p = $('pop').classList.contains('hidden'); if (p) renderConv(); } }, 20000);
   setInterval(function () { var c = staff && state.sel && S.conversation(state.sel); if (c && c.typing && Date.now() - c.typing.at < 9000 && $('pop').classList.contains('hidden')) renderConv(); }, 2500);
   S.sweepAutoClose();
   checkNew();
   fillEditor();
-  boot();
 })();
 </script>
 </body>
