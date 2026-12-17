@@ -49,7 +49,7 @@
   }
   var WF_DEFAULT = null;
   function applyWorkflow(d) {
-    if (!WF_DEFAULT) WF_DEFAULT = { greeting: CFG.greeting, homeWelcome: CFG.homeWelcome, receivedMessage: CFG.receivedMessage, offHoursMessage: CFG.offHoursMessage, autoClose: Object.assign({}, CFG.autoClose) };
+    if (!WF_DEFAULT) WF_DEFAULT = { greeting: CFG.greeting, homeWelcome: CFG.homeWelcome, receivedMessage: CFG.receivedMessage, offHoursMessage: CFG.offHoursMessage, autoClose: Object.assign({}, CFG.autoClose), holidays: (CFG.holidays || []).slice() };
     var b = WF_DEFAULT; d = d || {};
     function str(v, def) { return typeof v === 'string' && v.trim() ? v : def; }
     CFG.greeting = str(d.greeting, b.greeting);
@@ -62,7 +62,14 @@
       countOnlyBusinessHours: typeof d.autoCloseBusinessOnly === 'boolean' ? d.autoCloseBusinessOnly : b.autoClose.countOnlyBusinessHours,
       message: str(d.autoCloseMessage, b.autoClose.message)
     };
+    CFG.holidays = Array.isArray(d.holidays) ? d.holidays.filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); }) : b.holidays.slice();
+    CFG.delay = { on: d.delayOn !== false, minutes: +d.delayMinutes > 0 ? +d.delayMinutes : 30 };
+    CFG.remind = { on: d.remindOn !== false, minutes: +d.remindMinutes > 0 ? +d.remindMinutes : 60,
+      message: str(d.remindMessage, '고객님, 추가로 궁금하신 점은 없으실까요? 😊\n답변이 없으시면 잠시 후 상담이 자동으로 종료돼요. 종료 후에도 언제든 다시 문의하실 수 있어요.') };
+    CFG.ship = { on: d.shipOn !== false };
   }
+  applyWorkflow(null);
+
   function clean(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
 
   function listenConvsStaff() {
@@ -231,11 +238,15 @@
     },
     workflow: function () {
       return { greeting: CFG.greeting, homeWelcome: CFG.homeWelcome, receivedMessage: CFG.receivedMessage, offHoursMessage: CFG.offHoursMessage,
-        autoCloseOn: CFG.autoClose.on !== false, autoCloseHours: CFG.autoClose.hours, autoCloseBusinessOnly: !!CFG.autoClose.countOnlyBusinessHours, autoCloseMessage: CFG.autoClose.message };
+        autoCloseOn: CFG.autoClose.on !== false, autoCloseHours: CFG.autoClose.hours, autoCloseBusinessOnly: !!CFG.autoClose.countOnlyBusinessHours, autoCloseMessage: CFG.autoClose.message,
+        holidays: (CFG.holidays || []).slice().sort(), delayOn: CFG.delay.on, delayMinutes: CFG.delay.minutes,
+        remindOn: CFG.remind.on, remindMinutes: CFG.remind.minutes, remindMessage: CFG.remind.message, shipOn: CFG.ship.on };
     },
     saveWorkflow: function (w) {
       var data = clean({ greeting: w.greeting, homeWelcome: w.homeWelcome, receivedMessage: w.receivedMessage, offHoursMessage: w.offHoursMessage,
         autoCloseOn: !!w.autoCloseOn, autoCloseHours: Math.max(0.5, Math.min(72, +w.autoCloseHours || 4)), autoCloseBusinessOnly: !!w.autoCloseBusinessOnly, autoCloseMessage: w.autoCloseMessage,
+        holidays: Array.isArray(w.holidays) ? w.holidays : undefined, delayOn: !!w.delayOn, delayMinutes: Math.max(5, Math.min(480, +w.delayMinutes || 30)),
+        remindOn: !!w.remindOn, remindMinutes: Math.max(10, Math.min(600, +w.remindMinutes || 60)), remindMessage: w.remindMessage, shipOn: !!w.shipOn,
         updatedAt: Date.now(), by: (me && me.nick) || '' });
       return db.collection('public').doc('workflow').set(data, { merge: true });
     },
@@ -322,9 +333,34 @@
       if (role !== 'staff' || !me) return;
       var now = Date.now();
       Object.keys(cache.convs).forEach(function (id) {
-        var due = Store.autoCloseDueAt(cache.convs[id]);
-        if (due && now >= due) Store.close(id, CFG.autoClose.message);
+        var c = cache.convs[id], due = Store.autoCloseDueAt(c);
+        if (!due) return;
+        if (now >= due) { Store.close(id, CFG.autoClose.message); return; }
+        // 종료 전 확인 메시지 (한 번만 — 여러 직원 화면이 열려 있어도 중복 안 되게 잠금)
+        var lead = CFG.remind.minutes * 60000;
+        if (CFG.remind.on && !cache.settings.testAutoClose && lead < CFG.autoClose.hours * 3600000 && now >= due - lead && c.remindedFor !== c.lastStaffAt) {
+          var ref = convRef(id), stamp0 = c.lastStaffAt;
+          db.runTransaction(function (tx) {
+            return tx.get(ref).then(function (d) {
+              var x = d.data() || {};
+              if (x.remindedFor === stamp0 || x.status !== 'open' || x.lastStaffAt !== stamp0) return false;
+              tx.update(ref, { remindedFor: stamp0 }); return true;
+            });
+          }).then(function (ok) { if (ok) Store.addMessage(id, { from: 'bot', text: CFG.remind.message }); }, function () {});
+        }
       });
+    },
+    // 답변 지연: 고객 메시지 후 운영시간 기준 N분 넘게 직원 답이 없으면
+    delayDueAt: function (c) {
+      if (!CFG.delay || !CFG.delay.on || c.status === 'closed' || !c.lastCustomerAt || (c.lastStaffAt || 0) >= c.lastCustomerAt) return null;
+      return Hours.addBusinessMs(c.lastCustomerAt, CFG.delay.minutes * 60000);
+    },
+    // 배송 자동 답변 잠금 (한 상담에 한 번)
+    claimAutoShip: function (id) {
+      var ref = convRef(id);
+      return db.runTransaction(function (tx) {
+        return tx.get(ref).then(function (d) { var x = d.data() || {}; if (x.autoShip) return false; tx.update(ref, { autoShip: Date.now() }); return true; });
+      }).catch(function () { return false; });
     },
 
     /* ── 매크로 ── */
