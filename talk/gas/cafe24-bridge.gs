@@ -228,3 +228,138 @@ function solapi_(method, path, body) {
   if (res.getResponseCode() !== 200) throw new Error('솔라피 ' + res.getResponseCode() + ': ' + (j.errorMessage || j.errorCode || res.getContentText()).toString().slice(0, 160));
   return j;
 }
+
+/* ── 4. 서버 자동 처리 (직원 화면이 꺼져 있어도 1분마다) ──
+ * 자동 종료 · 종료 전 확인 메시지 · 배송 조회 자동 답변
+ * 처음 한 번: 편집기에서 installSweep 실행(권한 승인) → 1분마다 sweep 이 돌아요.
+ * 대표 계정 권한으로 파이어베이스를 직접 읽고 써요 (appsscript.json 에 datastore 권한 필요).
+ */
+var KST = 9 * 3600 * 1000;
+var HOURS = { days: [1, 2, 3, 4, 5], open: '10:30', close: '17:00', lunch: ['13:00', '14:00'] };
+var DEFAULT_HOLIDAYS = ['2026-12-25', '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01'];
+var DEFAULT_CLOSE_MSG = '추가 문의가 없으셔서 상담을 종료할게요. 더 궁금하신 점이 있으면 언제든 다시 말씀해 주세요. 감사합니다 :)';
+var DEFAULT_REMIND_MSG = '고객님, 추가로 궁금하신 점은 없으실까요? 😊\n답변이 없으시면 잠시 후 상담이 자동으로 종료돼요. 종료 후에도 언제든 다시 문의하실 수 있어요.';
+
+function installSweep() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sweep') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('sweep').timeBased().everyMinutes(1).create();
+  sweep();
+  return '1분마다 자동 처리 시작';
+}
+
+function fsAdmin_(method, path, body) {
+  var opt = { method: method, contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
+  if (body) opt.payload = JSON.stringify(body);
+  var res = UrlFetchApp.fetch('https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT + '/databases/(default)/documents' + path, opt);
+  var code = res.getResponseCode();
+  if (code !== 200) { var e = new Error('firestore ' + code + ' ' + res.getContentText().slice(0, 200)); e.code = code; throw e; }
+  return JSON.parse(res.getContentText() || '{}');
+}
+function plain_(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(plain_);
+  if ('mapValue' in v) { var o = {}, f = v.mapValue.fields || {}; Object.keys(f).forEach(function (k) { o[k] = plain_(f[k]); }); return o; }
+  return null;
+}
+function doc_(d) { var o = plain_({ mapValue: { fields: d.fields || {} } }); o._name = d.name; o._updateTime = d.updateTime; o.id = d.name.split('/').pop(); return o; }
+function sval_(x) { return typeof x === 'number' ? (Math.floor(x) === x ? { integerValue: String(x) } : { doubleValue: x }) : { stringValue: String(x) }; }
+function query_(field, value) {
+  var r = fsAdmin_('post', ':runQuery', { structuredQuery: { from: [{ collectionId: 'conversations' }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: sval_(value) } }, limit: 500 } });
+  return (r || []).filter(function (x) { return x.document; }).map(function (x) { return doc_(x.document); });
+}
+function newId_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 20); }
+
+// 대화에 봇 메시지를 넣고 상담 문서를 고쳐요 — 그사이 바뀌었으면(updateTime 다름) 아무것도 안 해요
+function commitBot_(c, texts, fields, del) {
+  var base = 'projects/' + FIREBASE_PROJECT + '/databases/(default)/documents/conversations/' + c.id;
+  var now = Date.now(), writes = [];
+  texts.forEach(function (t, i) {
+    writes.push({ update: { name: base + '/messages/' + newId_(), fields: { from: { stringValue: t.from || 'bot' }, text: { stringValue: t.text }, by: { stringValue: '' }, at: { integerValue: String(now + i) } } } });
+  });
+  var f = {}; Object.keys(fields).forEach(function (k) { f[k] = sval_(fields[k] === '@now' ? now : fields[k]); });
+  var mask = Object.keys(f).concat(del || []);
+  writes.push({ update: { name: base, fields: f }, updateMask: { fieldPaths: mask }, currentDocument: { updateTime: c._updateTime } });
+  try { fsAdmin_('post', ':commit', { writes: writes }); return true; }
+  catch (e) { if (e.code === 400 || e.code === 409 || e.code === 412) return false; throw e; }
+}
+
+function hm_(s) { var p = s.split(':'); return (+p[0]) * 60 + (+p[1]); }
+function kstDay_(ms) { var d = new Date(ms + KST); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), dow: d.getUTCDay() }; }
+function isWork_(k, holidays) {
+  var s = k.y + '-' + ('0' + (k.m + 1)).slice(-2) + '-' + ('0' + k.d).slice(-2);
+  return HOURS.days.indexOf(k.dow) >= 0 && holidays.indexOf(s) < 0;
+}
+function addBusinessMs_(from, need, holidays) {
+  var w = [[hm_(HOURS.open), hm_(HOURS.lunch[0])], [hm_(HOURS.lunch[1]), hm_(HOURS.close)]];
+  var left = need, k0 = kstDay_(from);
+  for (var day = 0; day < 60 && left > 0; day++) {
+    var mid = Date.UTC(k0.y, k0.m, k0.d + day) - KST;   // 그날 한국 자정
+    if (!isWork_(kstDay_(mid), holidays)) continue;
+    for (var i = 0; i < w.length; i++) {
+      var s = mid + w[i][0] * 60000, e = mid + w[i][1] * 60000;
+      if (e <= from) continue;
+      var st = Math.max(s, from);
+      if (e - st >= left) return st + left;
+      left -= (e - st);
+    }
+  }
+  return from + need;
+}
+
+function sweep() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    var wf = {}, settings = {};
+    try { wf = doc_(fsAdmin_('get', '/public/workflow')); } catch (e) { if (e.code !== 404) throw e; }
+    try { settings = doc_(fsAdmin_('get', '/settings/main')); } catch (e) { if (e.code !== 404) throw e; }
+    var holidays = Array.isArray(wf.holidays) ? wf.holidays : DEFAULT_HOLIDAYS;
+    var closeOn = wf.autoCloseOn !== false, hours = +wf.autoCloseHours > 0 ? +wf.autoCloseHours : 4;
+    var bizOnly = typeof wf.autoCloseBusinessOnly === 'boolean' ? wf.autoCloseBusinessOnly : true;
+    var closeMsg = (wf.autoCloseMessage || '').trim() || DEFAULT_CLOSE_MSG;
+    var remindOn = wf.remindOn !== false, remindMin = +wf.remindMinutes > 0 ? +wf.remindMinutes : 60;
+    var remindMsg = (wf.remindMessage || '').trim() || DEFAULT_REMIND_MSG;
+    var now = Date.now();
+
+    // 1) 자동 종료 · 종료 전 확인
+    if (closeOn) query_('status', 'open').forEach(function (c) {
+      if (!c.lastStaffAt || (c.lastCustomerAt || 0) > c.lastStaffAt) return;
+      var need = hours * 3600000;
+      var due = settings.testAutoClose ? c.lastStaffAt + 60000 : (bizOnly ? addBusinessMs_(c.lastStaffAt, need, holidays) : c.lastStaffAt + need);
+      if (now >= due) {
+        commitBot_(c, [{ text: closeMsg }, { from: 'system', text: '상담이 종료됐어요' }],
+          { status: 'closed', closedAt: '@now', closedBy: 'auto', updatedAt: '@now', lastText: closeMsg }, ['typing']);
+      } else if (remindOn && !settings.testAutoClose && remindMin * 60000 < need && now >= due - remindMin * 60000 && c.remindedFor !== c.lastStaffAt) {
+        commitBot_(c, [{ text: remindMsg }], { remindedFor: c.lastStaffAt, updatedAt: '@now', lastText: remindMsg });
+      }
+    });
+
+    // 2) 배송 조회 자동 답변 (카페24 연결돼 있을 때만)
+    if (wf.shipOn !== false && prop_('CAFE24_REFRESH_TOKEN')) query_('status', 'waiting').forEach(function (c) {
+      if (c.category !== 'delivery' || c.autoShip) return;
+      if (c.detail && c.detail !== '배송 조회') return;
+      var no = c.order && c.order.no;
+      if (!/^\d{8}-\d{7}$/.test(no || '') || now - (c.createdAt || 0) > 6 * 3600000) return;
+      var o;
+      try { o = findOrders_({ orderNo: no })[0]; } catch (e) { o = null; }
+      if (!o || !o.items || !o.items.length) {   // 주문을 못 찾으면 다시 시도하지 않게 표시만
+        commitBot_(c, [], { autoShip: now }); return;
+      }
+      var lines = o.items.slice(0, 6).map(function (it) {
+        var st = it.statusText || it.status || '';
+        return '• ' + it.name + (it.option ? ' (' + it.option + ')' : '') + '\n   ' + st + (it.invoice ? ' · ' + (it.courier ? it.courier + ' ' : '') + it.invoice : '');
+      }).join('\n');
+      var anyInv = o.items.some(function (it) { return it.invoice; });
+      var text = '📦 주문하신 상품의 배송 현황이에요 (주문번호 ' + o.no + ')\n' + lines + '\n\n' +
+        (anyInv ? '송장번호로 택배사 홈페이지에서 실시간 위치를 확인하실 수 있어요.' : '아직 출고 전인 상품은 출고되면 송장번호를 알려드릴게요.') +
+        '\n추가로 궁금하신 점을 남겨 주시면 담당자가 확인해 드릴게요.';
+      commitBot_(c, [{ text: text }], { autoShip: now, updatedAt: '@now', lastText: text });
+    });
+    setProp_('SWEEP_AT', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'));
+  } finally { lock.releaseLock(); }
+}
