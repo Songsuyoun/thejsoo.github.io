@@ -577,6 +577,16 @@
     if (!('Notification' in window)) { toast('이 브라우저는 알림을 지원하지 않아요'); return; }
     Notification.requestPermission().then(function () { notiState(); if (Notification.permission === 'denied') toast('크롬 주소창 왼쪽 자물쇠에서 알림을 허용해 주세요'); });
   };
+  /* 윈도우·맥 알림: 고객 이름이 크게, 문의 유형·메시지·시각까지 한눈에 */
+  function richNoti(c, late) {
+    var name = (c.customer && c.customer.name) || '고객', cat = c.categoryLabel || '문의';
+    var first = !late && (c.messages || []).filter(function (m) { return m.from === 'customer'; }).length <= 2 && c.status === 'waiting';
+    var title = late ? '⏰ ' + name + ' 고객님 · ' + CFG.delay.minutes + '분째 답변 대기' : (first ? '🔔 새 상담 · ' : '💬 ') + name + ' 고객님 · ' + cat;
+    var text = String(c.lastText || '').replace(/\s+/g, ' ').slice(0, 90);
+    var body = (text ? '“' + text + '”\n' : '') + 'the J.Soo 톡 · ' + U.time(S.now()) + (c.assignee ? ' · 담당 ' + c.assignee : ' · 담당 없음');
+    return new Notification(title, { body: body, tag: (late ? 'late-' : '') + c.id, renotify: true, requireInteraction: true,
+      icon: 'app-icon-192.png', badge: 'app-icon-192.png', silent: false });
+  }
   var lastCustAt = null;
   function checkNew() {
     var all = S.conversations(), newest = null;
@@ -586,7 +596,7 @@
       beep();
       if (!(state.sel === newest.id && document.hasFocus())) popNew(newest);
       if (('Notification' in window) && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
-        var n = new Notification('새 문의 · ' + newest.customer.name, { body: String(newest.lastText || '').slice(0, 80), tag: newest.id });
+        var n = richNoti(newest, false);
         n.onclick = function () { window.focus(); select(newest.id); n.close(); };
       }
     }
@@ -638,7 +648,7 @@
       b.onclick = function (e) { b.remove(); if (e.target.classList.contains('np-x')) return; nav('navChat'); select(c.id); };
       box.insertBefore(b, box.firstChild); setTimeout(function () { b.remove(); }, 15000);
       if (('Notification' in window) && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
-        var n = new Notification('답변 지연 · ' + c.customer.name, { body: CFG.delay.minutes + '분 넘게 답이 없어요', tag: 'late-' + c.id });
+        var n = richNoti(c, true);
         n.onclick = function () { window.focus(); select(c.id); n.close(); };
       }
     });
