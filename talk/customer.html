@@ -272,9 +272,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261218f"></script>
-<script src="config.js?v=20261218f"></script>
-<script src="store.js?v=20261218f"></script>
+<script src="firebase-config.js?v=20261218g"></script>
+<script src="config.js?v=20261218g"></script>
+<script src="store.js?v=20261218g"></script>
 <script>
 (function () {
   'use strict';
@@ -332,9 +332,7 @@
   function currentConv() {
     var who = me();
     if (!who) return null;
-    var c = S.findOpenByCustomer();
-    if (c) S.watch(c.id);
-    return c;
+    return S.findOpenByCustomer();   // 구독(watch)은 화면에 연 상담만 — 여기서 하면 보던 대화가 끊겨요
   }
 
   function myConvs() {
@@ -344,7 +342,8 @@
       .sort(function (a, b) { return ((a.status === 'closed') - (b.status === 'closed')) || ((b.updatedAt || 0) - (a.updatedAt || 0)); });
   }
   function convItem(c) {
-    var n = countUnreadStaff(c);
+    var seenAt = +(localStorage.getItem(SEEN_KEY + c.id) || 0);
+    var n = c.messages && c.messages.length ? countUnreadStaff(c) : (c.lastStaffAt && c.lastStaffAt > seenAt ? 1 : 0);
     var st = c.status === 'closed' ? '<span class="stt closed">종료</span>' : '<span class="stt">' + (c.lastStaffAt && c.lastStaffAt >= (c.lastCustomerAt || 0) ? '답변 도착' : '진행 중') + '</span>';
     return '<button type="button" class="citem" data-cid="' + U.esc(c.id) + '"><img class="mark" src="avatar.jpg" alt="" style="width:36px;height:36px"><div class="ct"><div class="c1">' +
       U.esc(c.categoryLabel || '문의') + st + '<span class="tm">' + U.ago(c.updatedAt) + '</span></div><div class="c2">' + U.esc(c.lastText || '') + '</div></div>' +
@@ -353,7 +352,6 @@
   function bindItems(box) { box.querySelectorAll('[data-cid]').forEach(function (b) { b.onclick = function () { show('chat', b.getAttribute('data-cid')); }; }); }
   function refreshResume() {
     var list = me() ? myConvs() : [];
-    list.slice(0, 10).forEach(function (c) { S.watch(c.id); });
     $('convCard').classList.toggle('hidden', !list.length);
     $('clAll').classList.toggle('hidden', list.length <= 3);
     $('clItems').innerHTML = list.slice(0, 3).map(convItem).join('');
@@ -618,9 +616,9 @@
     list.forEach(function (c) {
       var seen = +(localStorage.getItem(SEEN_KEY + c.id) || 0);
       if (!c.lastStaffAt || c.lastStaffAt <= seen) return;
-      S.watch(c.id);
-      var k = countUnreadStaff(c);
-      n += k || 1;   // 메시지를 아직 못 받았어도 새 답변이 있으면 1
+      // 메시지 구독은 지금 보는 상담 하나만 (여러 개 구독하면 대화창이 끊겨요) → 안 받은 상담은 1로 셈
+      var k = c.messages && c.messages.length ? countUnreadStaff(c) : 0;
+      n += k || 1;
     });
     if (list.length) window.parent.postMessage({ jsooTalk: 'has' }, '*');
     if (n !== lastUnreadSent) { lastUnreadSent = n; window.parent.postMessage({ jsooTalk: 'unread', n: n }, '*'); }
@@ -630,8 +628,6 @@
   S.subscribe(function () {
     setTimeout(postUnread, 0);
     if (!$('chat').classList.contains('hidden')) {
-      var c = currentConv();
-      if (convId && (!c || c.id !== convId)) { /* 다른 상담 */ }
       if (convId && S.conversation(convId) && S.conversation(convId).status === 'closed') {
         // 종료된 상담도 화면에 남겨 두고, 새로 말하면 다시 열림
       }
