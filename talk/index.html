@@ -52,6 +52,9 @@
   .stabs button{min-height:48px;border:0;border-bottom:2px solid transparent;background:#fff;font-size:13px;color:#5A5651}
   .stabs button.on{border-bottom-color:#231F20;color:#231F20;font-weight:700}
   .filters{padding:12px 14px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid #ECEAE7}
+  .oldsearch{padding:14px 16px 18px;text-align:center;font-size:12.5px;color:#8A8178;line-height:1.6}
+  .oldsearch button{border:1px solid #D9D3CB;background:#fff;border-radius:18px;padding:7px 14px;font-size:13px;color:#231F20;cursor:pointer;margin-bottom:6px}
+  .oldsearch span{display:block;font-size:11.5px;color:#A39A90}
   .filters input{height:40px;border:1px solid #E2DFDB;border-radius:8px;padding:0 12px;font-size:14px;background:#F8F7F5}
   .cats{display:flex;gap:6px;flex-wrap:wrap}
   .cats button{min-height:30px;padding:0 11px;border-radius:15px;border:1px solid #E2DFDB;background:#fff;font-size:12px}
@@ -431,9 +434,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261217s"></script>
-<script src="config.js?v=20261217s"></script>
-<script src="store.js?v=20261217s"></script>
+<script src="firebase-config.js?v=20261218a"></script>
+<script src="config.js?v=20261218a"></script>
+<script src="store.js?v=20261218a"></script>
 <script>
 (function () {
   'use strict';
@@ -679,7 +682,8 @@
     b.onclick = function () { state.tab = b.getAttribute('data-st'); document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x === b); }); renderList(); };
   });
   $('mineOnly').onchange = function () { state.mine = $('mineOnly').checked; renderList(); };
-  $('q').oninput = function () { state.q = $('q').value.trim(); renderList(); };
+  $('q').oninput = function () { state.q = $('q').value.trim(); state.oldDone = ''; state.oldHint = ''; renderList(); };
+  $('q').onkeydown = function (e) { if (e.key === 'Enter' && $('oldBtn')) $('oldBtn').click(); };
   function renderCats() {
     var list = [{ id: 'all', label: '전체' }].concat(CFG.categories);
     $('cats').innerHTML = list.map(function (c) { return '<button data-cat="' + c.id + '"' + (state.cat === c.id ? ' class="on"' : '') + '>' + U.esc(c.label) + '</button>'; }).join('');
@@ -701,9 +705,11 @@
       }
       return true;
     });
+    var more = state.q.length >= 2 ? '<div class="oldsearch">' + (state.oldBusy ? '예전 상담을 찾고 있어요…' : state.oldDone === state.q ? '예전 상담까지 모두 찾았어요' + (state.oldHint ? '<br><span>' + state.oldHint + '</span>' : '') : '<button type="button" id="oldBtn">🔎 예전 상담에서도 찾기</button><span>이름·전화번호(뒷4자리)·주문번호가 정확히 같아야 찾아져요</span>') + '</div>' : '';
     if (!rows.length) {
-      var msg = { waiting: '답변 기다리는 문의가 없어요', open: '진행 중인 상담이 없어요', closed: '종료된 상담이 없어요' }[state.tab];
-      $('items').innerHTML = '<div class="empty">' + msg + (all.length ? '' : '<br><br>테스트하려면 <a href="test-shop.html" target="_blank">테스트 쇼핑몰</a>에서<br>고객처럼 문의를 남겨 보세요.') + '</div>';
+      var msg = q ? '이 탭에는 찾는 상담이 없어요' : { waiting: '답변 기다리는 문의가 없어요', open: '진행 중인 상담이 없어요', closed: '종료된 상담이 없어요' }[state.tab];
+      $('items').innerHTML = '<div class="empty">' + msg + (all.length || q ? '' : '<br><br>테스트하려면 <a href="test-shop.html" target="_blank">테스트 쇼핑몰</a>에서<br>고객처럼 문의를 남겨 보세요.') + '</div>' + more;
+      bindOld();
       return;
     }
     $('items').innerHTML = rows.map(function (c) {
@@ -715,7 +721,29 @@
         (c.unread && c.status !== 'closed' ? '<span class="unread">' + c.unread + '</span>' : '') + '<span class="tm">' + U.ago(c.updatedAt) + '</span></div>' +
         '<div class="last">' + U.esc(c.lastText || '') + '</div></button>';
     }).join('');
+    $('items').insertAdjacentHTML('beforeend', more);
     $('items').querySelectorAll('.item').forEach(function (b) { b.onclick = function () { select(b.getAttribute('data-id')); }; });
+    bindOld();
+  }
+  function bindOld() {
+    var b = $('oldBtn');
+    if (!b) return;
+    b.onclick = function () {
+      var q = state.q;
+      state.oldBusy = true; renderList();
+      S.searchOld(q).then(function () {
+        state.oldBusy = false; state.oldDone = q;
+        var qq = q.replace(/-/g, ''), hits = S.conversations().filter(function (c) { return ((c.customer.name || '') + (c.customer.phone || '') + (c.order ? c.order.no : '')).replace(/-/g, '').indexOf(qq) >= 0; });
+        var by = { waiting: 0, open: 0, closed: 0 };
+        hits.forEach(function (c) { if (by[c.status] != null) by[c.status]++; });
+        state.oldHint = '대기 ' + by.waiting + ' · 상담 중 ' + by.open + ' · 종료 ' + by.closed + '건';
+        if (!hits.some(function (c) { return c.status === state.tab; })) {
+          var t = by.closed ? 'closed' : by.open ? 'open' : by.waiting ? 'waiting' : state.tab;
+          if (t !== state.tab) { state.tab = t; document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-st') === t); }); }
+        }
+        renderList();
+      }, function () { state.oldBusy = false; toast('예전 상담을 찾지 못했어요. 잠시 뒤 다시 해 주세요'); renderList(); });
+    };
   }
   function select(id) {
     var c = S.conversation(id);

@@ -14,7 +14,7 @@
   var FV = firebase.firestore.FieldValue;
 
   var listeners = [];
-  var cache = { convs: {}, msgs: {}, macros: {}, staff: {}, settings: { testAutoClose: false } };
+  var cache = { convs: {}, found: {}, msgs: {}, macros: {}, staff: {}, settings: { testAutoClose: false } };
   var unsubs = [];
   var msgUnsubs = {};
   var role = null;
@@ -84,6 +84,14 @@
   }
   applyWorkflow(null);
 
+  // 예전 상담 찾기용 열쇠: 이름, 전화번호(숫자만·뒷4자리), 주문번호
+  function searchKeys(name, phone, orderNo) {
+    var k = [], n = String(name || '').trim(), p = String(phone || '').replace(/\D/g, ''), o = String(orderNo || '').trim();
+    if (n) k.push(n.slice(0, 30));
+    if (p.length >= 9) { k.push(p); k.push(p.slice(-4)); }
+    if (o) { k.push(o); k.push(o.replace(/\D/g, '')); }
+    return k.filter(function (x, i) { return x && k.indexOf(x) === i; });
+  }
   function clean(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k] !== undefined) r[k] = o[k]; }); return r; }
 
   function listenConvsStaff() {
@@ -218,11 +226,12 @@
 
     /* ── 상담 목록·대화 ── */
     conversations: function () {
-      return Object.keys(cache.convs).map(function (k) { return Store.conversation(k); })
+      var ids = Object.keys(cache.convs).concat(Object.keys(cache.found).filter(function (k) { return !cache.convs[k]; }));
+      return ids.map(function (k) { return Store.conversation(k); })
         .sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
     },
     conversation: function (id) {
-      var c = cache.convs[id];
+      var c = cache.convs[id] || cache.found[id];
       if (!c) return null;
       var out = Object.assign({}, c);
       out.tags = c.tags || [];
@@ -250,6 +259,26 @@
       return mine[0] || null;
     },
 
+    // 최근 300개 밖의 예전 상담 찾기 (이름 · 전화번호 · 뒷4자리 · 주문번호, 정확히 일치)
+    searchOld: function (q) {
+      q = String(q || '').trim();
+      if (q.length < 2) return Promise.resolve(0);
+      var d = q.replace(/\D/g, ''), vals = [q];
+      if (d.length >= 4 && vals.indexOf(d) < 0) vals.push(d);
+      var col = db.collection('conversations'), jobs = [col.where('keys', 'array-contains-any', vals).limit(100).get()];
+      jobs.push(col.where('customer.name', '==', q).limit(100).get());               // 열쇠 없는 예전 기록
+      if (d.length >= 10) {
+        var ph = [d, d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3')];
+        jobs.push(col.where('customer.phone', 'in', ph).limit(100).get());
+      }
+      if (/^\d{8}-\d{7}$/.test(q)) jobs.push(col.where('order.no', '==', q).limit(100).get());
+      return Promise.all(jobs.map(function (j) { return j.catch(function () { return null; }); })).then(function (snaps) {
+        var n = 0;
+        snaps.forEach(function (snap) { if (snap) snap.forEach(function (doc) { if (!cache.found[doc.id]) n++; cache.found[doc.id] = Object.assign({ id: doc.id }, doc.data()); }); });
+        emit();
+        return Object.keys(cache.found).length;
+      });
+    },
     createConversation: function (customer, meta) {
       var ref = db.collection('conversations').doc();
       var now = clockNow();
@@ -258,7 +287,8 @@
         customer: clean({ name: customer.name, phone: customer.phone || '', member: !!customer.member, grade: customer.grade || '', memberId: customer.member && customer.id && !/^g-/.test(customer.id) ? String(customer.id) : undefined }),
         category: meta.category || 'etc', categoryLabel: meta.categoryLabel || '기타',
         order: meta.order || null, page: meta.page || null, detail: meta.detail || '', tags: [], status: 'waiting',
-        createdAt: now, updatedAt: now, lastCustomerAt: now, lastStaffAt: 0, unread: 0, lastText: ''
+        createdAt: now, updatedAt: now, lastCustomerAt: now, lastStaffAt: 0, unread: 0, lastText: '',
+        keys: searchKeys(customer.name, customer.phone, meta.order && meta.order.no)
       };
       cache.convs[ref.id] = Object.assign({ id: ref.id }, c);
       ref.set(c).catch(fail);
