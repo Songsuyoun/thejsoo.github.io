@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         더제이수 톡 · 셀메이트 연결
 // @namespace    thejsoo
-// @version      1.0.0
+// @version      1.0.1
 // @description  더제이수 톡 직원 상담 화면에 셀메이트 주문·CS메모를 띄우고, 상담 내용을 셀메이트 CS메모로 저장합니다 (저장은 직원이 버튼을 눌러야만 해요)
 // @match        https://songsuyoun.github.io/thejsoo.github.io/talk/*
 // @match        https://*.sellmate.co.kr/*
@@ -17,7 +17,7 @@
 
 (function () {
   'use strict';
-  const VER = '1.0.0';
+  const VER = '1.0.1';
   const CS_URL = 'https://thejsoo.sellmate.co.kr/cs/new_cs_frame.asp';
   const ALIVE_MS = 45000;
   if (/\.sellmate\.co\.kr$/.test(location.hostname)) { sellmateSide(); return; }
@@ -236,7 +236,10 @@
       const ta = d.getElementById('cs_memo');
       if (!ta) return { ok: false, msg: '셀메이트 CS메모 칸을 찾지 못했어요' };
       const before = memoRows(d).length;
-      ta.value = req.memo;
+      // 셀메이트는 옛 한글 코드(EUC-KR)라서 — ✔ 이모지 같은 글자가 ?로 깨짐 → 비슷한 글자로 바꿔 저장
+      const clean = String(req.memo).replace(/[\u2014\u2013\u2012\u2015]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\u2026/g, '...')
+        .replace(/[\u2713\u2714\u2705]/g, 'v').replace(/[\u2600-\u27BF\uFE0F]/g, '').replace(/[\uD800-\uDFFF]/g, '');
+      ta.value = clean;
       ta.dispatchEvent(new Event('input', { bubbles: true }));
       const sel = d.querySelector('select[name=cs_kind]');
       if (sel) { const opt = [...sel.options].find(x => x.text.trim() === req.kind); if (opt && sel.value !== opt.value) { sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } }
@@ -247,7 +250,7 @@
         if (typeof w.fnCsConfirm === 'function') w.fnCsConfirm();
         else { const btn = [...d.querySelectorAll('button,input[type=button],a,span,td')].find(b => (b.value || b.textContent || '').trim() === '저장'); if (!btn) throw new Error('저장 버튼 없음'); btn.click(); }
       } catch (e) { w.confirm = oc; w.alert = oa; return { ok: false, msg: '셀메이트 저장 버튼을 누르지 못했어요: ' + e.message }; }
-      const first = req.memo.split('\n')[0].trim().slice(0, 15);
+      const first = clean.split('\n')[0].trim().slice(0, 15);
       const done = await waitFor(() => memoRows(d).length > before || memoRows(d).some(x => (x.cells[3] || {}).innerText && x.cells[3].innerText.indexOf(first) >= 0), 8000);
       setTimeout(() => { w.confirm = oc; w.alert = oa; }, 1500);
       const memos = memoRows(d).map(parseMemo);
