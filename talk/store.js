@@ -556,6 +556,18 @@
       if (s < 86400) return Math.floor(s / 3600) + '시간';
       var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate();
     },
+    // 종료 예정 시각: 1시간 안이면 'n분 뒤', 오늘이면 '오늘 14:22', 아니면 '12/21(월) 14:22' (short면 '월 14:22')
+    dueText: function (t, short) {
+      var now = clockNow(), ms = t - now;
+      if (ms <= 0) return '곧';
+      if (ms < 3600000) return Math.ceil(ms / 60000) + '분 뒤';
+      var d = new Date(t), n = new Date(now), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      var day = new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate());
+      var wd = '일월화수목금토'[d.getDay()];
+      if (day === 0) return (short ? '' : '오늘 ') + hm;
+      if (day === 86400000 && !short) return '내일 ' + hm;
+      return (short ? wd : (d.getMonth() + 1) + '/' + d.getDate() + '(' + wd + ')') + ' ' + hm;
+    },
     left: function (ms) {
       if (ms <= 0) return '곧';
       var m = Math.ceil(ms / 60000);

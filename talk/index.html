@@ -434,9 +434,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261218a"></script>
-<script src="config.js?v=20261218a"></script>
-<script src="store.js?v=20261218a"></script>
+<script src="firebase-config.js?v=20261218b"></script>
+<script src="config.js?v=20261218b"></script>
+<script src="store.js?v=20261218b"></script>
 <script>
 (function () {
   'use strict';
@@ -716,7 +716,7 @@
       var dd = S.delayDueAt(c), late = dd && S.now() >= dd;
       return '<button class="item' + (state.sel === c.id ? ' on' : '') + (late ? ' late' : '') + '" data-id="' + c.id + '"><div class="r1"><b>' + U.esc(c.customer.name) + '</b><span class="tag">' + U.esc(c.categoryLabel) + '</span>' +
         (late ? '<span class="lateb">⏰ ' + CFG.delay.minutes + '분+</span>' : '') +
-        (function () { var ad = S.autoCloseDueAt(c); return ad ? '<span class="acb" title="고객 답이 없으면 이 시간 뒤 자동 종료">⏱ ' + U.left(Math.max(0, ad - S.now())) + '</span>' : ''; })() +
+        (function () { var ad = S.autoCloseDueAt(c); return ad ? '<span class="acb" title="고객 답이 없으면 이 시각에 자동 종료">⏱ ' + U.dueText(ad, true) + '</span>' : ''; })() +
         (c.assignee ? '<span class="ab' + (c.assignee === staff.nick ? ' mine' : '') + '">' + U.esc(c.assignee === staff.nick ? '나' : c.assignee) + '</span>' : (c.status !== 'closed' ? '<span class="ab none">미배정</span>' : '')) +
         (c.unread && c.status !== 'closed' ? '<span class="unread">' + c.unread + '</span>' : '') + '<span class="tm">' + U.ago(c.updatedAt) + '</span></div>' +
         '<div class="last">' + U.esc(c.lastText || '') + '</div></button>';
@@ -779,7 +779,7 @@
       html += '<div class="m ' + cls + '">' + body + card + '</div>';
     });
     var due = S.autoCloseDueAt(c);
-    if (due) html += '<div class="sys"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>고객 답이 없으면 <b>' + U.left(due - S.now()) + ' 뒤</b> 종료 멘트를 보내고 자동 종료돼요</div>';
+    if (due) html += '<div class="sys"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>고객 답이 없으면 <b>' + (function () { var t = U.dueText(due); return /뒤$|^곧$/.test(t) ? t : t + '에'; })() + '</b> 종료 멘트를 보내고 자동 종료돼요</div>';
     var box = $('msgs'), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
     var changed = box.getAttribute('data-id') !== c.id;
     box.innerHTML = html;
