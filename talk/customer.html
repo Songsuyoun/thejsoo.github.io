@@ -309,6 +309,7 @@
     var was = !!shopMember;
     shopMember = { id: String(m.id || '').slice(0, 40), name: String(m.name).slice(0, 30), phone: String(m.phone || '').slice(0, 15), grade: String(m.grade || '').slice(0, 20), orders: orders };
     if (!was && $('msgs') && !convId) render();
+    if (!was) { try { refreshResume(); } catch (er) {} }
   });
   var GUEST_KEY = 'jsoo_talk_guest';
   function guest() { try { return JSON.parse(localStorage.getItem(GUEST_KEY)) || null; } catch (e) { return null; } }

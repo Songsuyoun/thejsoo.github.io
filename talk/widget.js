@@ -98,7 +98,12 @@
       return fetch('/myshop/order/list.html?order_status=all&history_start_date=' + ymd(start) + '&history_end_date=' + ymd(end), { credentials: 'include' })
         .then(function (r2) { return r2.ok ? r2.text() : ''; })
         .then(function (h2) { info.orders = h2 ? parseOrders(h2) : []; return info; }, function () { info.orders = []; return info; });
-    }).catch(function () { return null; }).then(function (info) { memberInfo = info; return info; });
+    }).catch(function () { return null; }).then(function (info) {
+      memberInfo = info;
+      // 비회원으로 나왔으면 기억하지 않아요 → 쇼핑몰 로그인 기능이 늦게 준비돼도 다음에 다시 확인 (미리 열어 둔 상담창 대비)
+      if (!info) memberLoading = null;
+      return info;
+    });
     return memberLoading;
   }
   function sendMember() {
