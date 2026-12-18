@@ -369,7 +369,7 @@
         <div class="wf-row">
           <label class="wf-sw"><input type="checkbox" id="wfAcOn"> 자동 종료 사용</label>
           <label>마지막 직원 답변 후 <input type="number" id="wfAcHours" min="0.5" max="72" step="0.5" style="width:70px"> 시간 지나면</label>
-          <label class="wf-sw"><input type="checkbox" id="wfAcBiz"> 운영시간만 계산 (점심·주말 제외)</label>
+          <label class="wf-sw"><input type="checkbox" id="wfAcBiz"> 운영시간만 계산 (주말·휴무일·퇴근 후 제외, 점심시간은 포함)</label>
         </div>
         <div class="wf-d">아래 종료 멘트를 보내고 상담을 '종료' 탭으로 옮겨요. 고객이 다시 메시지를 보내면 자동으로 '대기'로 돌아와요.</div>
         <textarea id="wfAcMsg" rows="2"></textarea></div></div>
@@ -438,9 +438,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261218e"></script>
-<script src="config.js?v=20261218e"></script>
-<script src="store.js?v=20261218e"></script>
+<script src="firebase-config.js?v=20261218f"></script>
+<script src="config.js?v=20261218f"></script>
+<script src="store.js?v=20261218f"></script>
 <script>
 (function () {
   'use strict';

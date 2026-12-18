@@ -272,9 +272,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261218e"></script>
-<script src="config.js?v=20261218e"></script>
-<script src="store.js?v=20261218e"></script>
+<script src="firebase-config.js?v=20261218f"></script>
+<script src="config.js?v=20261218f"></script>
+<script src="store.js?v=20261218f"></script>
 <script>
 (function () {
   'use strict';
@@ -610,8 +610,25 @@
   function autosize() { var t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; }
   $('input').addEventListener('input', autosize);
 
+  /* 쇼핑몰 '1:1 문의' 버튼의 빨간 숫자: 안 읽은 직원 답변 수를 부모 페이지에 알려요 */
+  var lastUnreadSent = -1;
+  function postUnread() {
+    if (window.parent === window) return;
+    var list = myConvs(), n = 0;
+    list.forEach(function (c) {
+      var seen = +(localStorage.getItem(SEEN_KEY + c.id) || 0);
+      if (!c.lastStaffAt || c.lastStaffAt <= seen) return;
+      S.watch(c.id);
+      var k = countUnreadStaff(c);
+      n += k || 1;   // 메시지를 아직 못 받았어도 새 답변이 있으면 1
+    });
+    if (list.length) window.parent.postMessage({ jsooTalk: 'has' }, '*');
+    if (n !== lastUnreadSent) { lastUnreadSent = n; window.parent.postMessage({ jsooTalk: 'unread', n: n }, '*'); }
+  }
+
   /* 실시간 반영 */
   S.subscribe(function () {
+    setTimeout(postUnread, 0);
     if (!$('chat').classList.contains('hidden')) {
       var c = currentConv();
       if (convId && (!c || c.id !== convId)) { /* 다른 상담 */ }

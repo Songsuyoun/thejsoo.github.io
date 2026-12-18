@@ -26,7 +26,7 @@ window.JSOO_TALK_CONFIG = {
   // 자동 종료: 직원이 답한 뒤 고객이 이 시간 동안 답이 없으면 종료
   autoClose: {
     hours: 4,
-    countOnlyBusinessHours: true, // true면 운영시간(점심 제외)만 셉니다
+    countOnlyBusinessHours: true, // true면 운영시간만 셉니다 (점심시간 포함)
     message: '추가 문의가 없으셔서 상담을 종료할게요. 더 궁금하신 점이 있으면 언제든 다시 말씀해 주세요. 감사합니다 :)'
   },
 

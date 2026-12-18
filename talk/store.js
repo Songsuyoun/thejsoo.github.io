@@ -480,18 +480,22 @@
   function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function isWorkday(d) { return CFG.hours.days.indexOf(d.getDay()) >= 0 && CFG.holidays.indexOf(ymd(d)) < 0; }
   // 하루의 운영 구간 [시작분, 끝분] 목록 (점심 제외)
+  // 자동 종료·지연 경고 시간 세기: 점심시간도 포함해서 셉니다 (대표 결정 12/18). 고객 안내의 '점심시간' 표시는 그대로.
   function windows() {
+    return [[hm(CFG.hours.open), hm(CFG.hours.close)]];
+  }
+  // 고객 안내용(지금 상담 가능?): 점심시간은 쉬는 시간으로 보여줘요
+  function openWindows() {
     var o = hm(CFG.hours.open), c = hm(CFG.hours.close);
     if (!CFG.hours.lunch) return [[o, c]];
-    var l1 = hm(CFG.hours.lunch[0]), l2 = hm(CFG.hours.lunch[1]);
-    return [[o, l1], [l2, c]];
+    return [[o, hm(CFG.hours.lunch[0])], [hm(CFG.hours.lunch[1]), c]];
   }
   var Hours = {
     state: function (now) {
       now = now || new Date(clockNow());
       var min = now.getHours() * 60 + now.getMinutes();
       if (isWorkday(now)) {
-        var w = windows();
+        var w = openWindows();
         for (var i = 0; i < w.length; i++) if (min >= w[i][0] && min < w[i][1]) return { open: true, label: '지금 상담 가능해요' };
         if (CFG.hours.lunch && min >= hm(CFG.hours.lunch[0]) && min < hm(CFG.hours.lunch[1])) {
           return { open: false, lunch: true, label: '점심시간이에요 · ' + CFG.hours.lunch[1] + '부터 답변', next: '오늘 ' + CFG.hours.lunch[1] + '부터' };

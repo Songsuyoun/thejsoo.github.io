@@ -303,7 +303,7 @@ function isWork_(k, holidays) {
   return HOURS.days.indexOf(k.dow) >= 0 && holidays.indexOf(s) < 0;
 }
 function addBusinessMs_(from, need, holidays) {
-  var w = [[hm_(HOURS.open), hm_(HOURS.lunch[0])], [hm_(HOURS.lunch[1]), hm_(HOURS.close)]];
+  var w = [[hm_(HOURS.open), hm_(HOURS.close)]];   // 점심시간도 포함해서 셈 (12/18 대표 결정)
   var left = need, k0 = kstDay_(from);
   for (var day = 0; day < 60 && left > 0; day++) {
     var mid = Date.UTC(k0.y, k0.m, k0.d + day) - KST;   // 그날 한국 자정

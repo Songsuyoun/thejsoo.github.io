@@ -20,6 +20,9 @@
     '#jsoo-talk-btn b{font-size:15px;font-weight:700;letter-spacing:.2px}' +
     '#jsoo-talk-btn span{font-size:13px;font-weight:700}' +
     '#jsoo-talk-btn:hover{background:#E6DCC9}' +
+    '#jsoo-talk-btn i{position:absolute;top:-5px;right:-5px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:#E5484D;color:#fff;font-style:normal;font-size:12px;font-weight:700;line-height:22px;text-align:center;border:2px solid #fff;display:none;animation:jsooPop .25s ease-out}' +
+    '#jsoo-talk-btn i.on{display:block}' +
+    '@keyframes jsooPop{0%{transform:scale(.4)}80%{transform:scale(1.15)}100%{transform:scale(1)}}' +
     '#jsoo-talk-frame{position:fixed;z-index:2147483001;border:0;background:#F6F4EF;display:none;box-shadow:0 12px 40px rgba(35,31,32,.25)}' +
     '#jsoo-talk-frame.open{display:block}' +
     '@media (max-width:600px){#jsoo-talk-frame{inset:0;width:100%;height:100%}}' +
@@ -32,7 +35,7 @@
   btn.id = 'jsoo-talk-btn';
   btn.type = 'button';
   btn.setAttribute('aria-label', '1:1 문의 열기');
-  btn.innerHTML = '<b>1:1</b><span>문의</span>';
+  btn.innerHTML = '<b>1:1</b><span>문의</span><i aria-hidden="true"></i>';
 
   // 고객이 보고 있던 페이지(상품) 정보 — 상담창에 넘겨서 직원 화면에 '보던 상품'으로 표시
   function meta(n) { var el = document.querySelector('meta[property="' + n + '"],meta[name="' + n + '"]'); return el ? el.getAttribute('content') || '' : ''; }
@@ -108,15 +111,27 @@
   var talkKey = (function () { try { var t = new URLSearchParams(location.search).get('talk') || ''; return /^[A-Za-z0-9]{10,40}\.[A-Za-z0-9]{32,64}$/.test(t) ? t : ''; } catch (e) { return ''; } })();
 
   var frame = null;
-  function open() {
-    if (!frame) {
+  function setUnread(n) {
+    var i = btn.querySelector('i');
+    if (!i) return;
+    n = Math.max(0, n | 0);
+    i.textContent = n > 9 ? '9+' : String(n);
+    i.classList.toggle('on', n > 0);
+    btn.setAttribute('aria-label', n ? '1:1 문의 열기 · 안 읽은 답변 ' + n + '개' : '1:1 문의 열기');
+  }
+  var HAS_KEY = 'jsooTalkHas';
+  function hasConv() { try { return localStorage.getItem(HAS_KEY) === '1'; } catch (e) { return false; } }
+  function makeFrame() {
+    if (frame) return;
       frame = document.createElement('iframe');
       frame.id = 'jsoo-talk-frame';
       frame.title = '더제이수 고객센터';
       frame.src = base + 'customer.html?v=' + encodeURIComponent(ver) + '&member=' + encodeURIComponent(member === '0' ? '0' : member === 'demo' ? 'demo' : 'auto') + (talkKey ? '&talk=' + encodeURIComponent(talkKey) : '');
       frame.addEventListener('load', sendPage);
       document.body.appendChild(frame);
-    } else sendPage();
+  }
+  function open() {
+    if (!frame) makeFrame(); else sendPage();
     frame.classList.add('open');
     btn.style.display = 'none';
   }
@@ -128,8 +143,11 @@
   window.addEventListener('message', function (e) {
     if (e.data && e.data.jsooTalk === 'ready' && frame && e.source === frame.contentWindow) sendPage();
     if (e.data && e.data.jsooTalk === 'close' && frame && e.source === frame.contentWindow) close();
+    if (e.data && e.data.jsooTalk === 'unread' && frame && e.source === frame.contentWindow) setUnread(e.data.n);
+    if (e.data && e.data.jsooTalk === 'has' && frame && e.source === frame.contentWindow) { try { localStorage.setItem(HAS_KEY, '1'); } catch (er) {} }
   });
 
-  function mount() { document.body.appendChild(btn); if (talkKey) open(); }
+  // 예전에 상담한 적 있는 고객만 상담창을 숨겨서 미리 열어 둬요 → 새 답변이 오면 버튼에 빨간 숫자 (처음 온 손님은 부담 없게 안 열어요)
+  function mount() { document.body.appendChild(btn); if (talkKey) open(); else if (hasConv()) setTimeout(makeFrame, 1200); }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 })();
