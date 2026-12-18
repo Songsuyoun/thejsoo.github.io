@@ -165,7 +165,7 @@
   #home{position:relative}
   #home .hero{position:absolute;top:0;left:0;right:0;aspect-ratio:390/300;min-height:0;background:none!important}
   #home .hero::after{display:none}
-  .hero-bg{position:absolute;inset:0;background:#E4DED3 url('hero-default.jpg') center top/cover no-repeat;
+  .hero-bg{position:absolute;inset:0;background:#BCB3AB url('hero-default.jpg') center top/125% auto no-repeat;
     -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 52%,rgba(0,0,0,.55) 72%,transparent 100%);
     mask-image:linear-gradient(to bottom,#000 0%,#000 52%,rgba(0,0,0,.55) 72%,transparent 100%)}
   .hero-bg::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,rgba(20,16,12,.10) 0%,rgba(20,16,12,0) 22%,rgba(20,16,12,0) 34%,rgba(20,16,12,.30) 62%,rgba(20,16,12,0) 100%)}
@@ -284,7 +284,7 @@
 
   /* 홈 그리기 */
   $('brandEn').textContent = CFG.brand;
-  S.publicHome().then(function (p) { if (p && /^https:\/\//.test(p.heroUrl || '')) document.querySelector('.hero-bg').style.backgroundImage = 'url("' + p.heroUrl.replace(/"/g, '') + '")'; }, function () {});
+  S.publicHome().then(function (p) { if (p && /^https:\/\//.test(p.heroUrl || '')) { var hb = document.querySelector('.hero-bg'); hb.style.backgroundImage = 'url("' + p.heroUrl.replace(/"/g, '') + '")'; hb.style.backgroundSize = 'cover'; } }, function () {});
   function paintWelcome() { $('welcomeText').innerHTML = U.esc(CFG.homeWelcome || '').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>'); }
   paintWelcome();
   S.loadWorkflow().then(function () { paintWelcome(); if ($('msgs') && !convId && flow) render(); });
