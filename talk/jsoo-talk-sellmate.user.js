@@ -1,0 +1,294 @@
+// ==UserScript==
+// @name         더제이수 톡 · 셀메이트 연결
+// @namespace    thejsoo
+// @version      1.0.0
+// @description  더제이수 톡 직원 상담 화면에 셀메이트 주문·CS메모를 띄우고, 상담 내용을 셀메이트 CS메모로 저장합니다 (저장은 직원이 버튼을 눌러야만 해요)
+// @match        https://songsuyoun.github.io/thejsoo.github.io/talk/*
+// @match        https://*.sellmate.co.kr/*
+// @run-at       document-idle
+// @noframes
+// @grant        GM_setValue
+// @grant        GM_getValue
+// @grant        GM_addValueChangeListener
+// @grant        unsafeWindow
+// @downloadURL  https://songsuyoun.github.io/thejsoo.github.io/talk/jsoo-talk-sellmate.user.js
+// @updateURL    https://songsuyoun.github.io/thejsoo.github.io/talk/jsoo-talk-sellmate.user.js
+// ==/UserScript==
+
+(function () {
+  'use strict';
+  const VER = '1.0.0';
+  const CS_URL = 'https://thejsoo.sellmate.co.kr/cs/new_cs_frame.asp';
+  const ALIVE_MS = 45000;
+  if (/\.sellmate\.co\.kr$/.test(location.hostname)) { sellmateSide(); return; }
+  talkSide();
+
+  /* =========================== 톡 직원 화면 =========================== */
+  function talkSide() {
+    document.documentElement.dataset.jtSm = VER;
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const won = n => n ? Number(n).toLocaleString('ko-KR') + '원' : '';
+    const alive = () => Date.now() - GM_getValue('jt_alive', 0) < ALIVE_MS;
+    let conv = null;          // 지금 보고 있는 상담 정보
+    const st = {};            // 상담별 상태 {q, pick, loading, res, err, saving, saveMsg, draft, kind, done}
+    let pending = null;       // {rid, convId, type}
+
+    function readConv() { try { return JSON.parse(document.documentElement.dataset.jtConv || 'null'); } catch (e) { return null; } }
+    function defaultQuery(c) {
+      if (c.orderNo) return c.orderNo;
+      const p = String(c.phone || '').replace(/\D/g, '');
+      if (/^01\d{8,9}$/.test(p)) return p;
+      return c.name || '';
+    }
+    function s() { if (!conv) return null; return st[conv.convId] || (st[conv.convId] = { q: defaultQuery(conv), pick: 0, kind: '선택안함', done: true, draft: '' }); }
+
+    function send(type, extra) {
+      const x = s(); if (!x) return;
+      if (!x.q) { x.err = '고객 이름·전화번호·주문번호가 없어요. 아래 검색칸에 넣고 [찾기]를 눌러 주세요'; draw(); return; }
+      const rid = Math.random().toString(36).slice(2) + Date.now();
+      pending = { rid, convId: conv.convId, type };
+      if (type === 'save') { x.saving = true; x.saveMsg = ''; } else { x.loading = true; x.err = ''; }
+      GM_setValue('jt_req', Object.assign({ rid, type, text: x.q, pick: x.pick || 0, at: Date.now() }, extra || {}));
+      const myRid = rid;
+      setTimeout(() => {
+        if (!pending || pending.rid !== myRid) return;
+        const y = st[pending.convId]; pending = null;
+        const msg = alive() ? '셀메이트가 응답하지 않아요. 셀메이트 CS관리 탭을 새로고침(F5) 해 주세요' : '셀메이트 CS관리 탭이 열려 있지 않아요. 아래 [셀메이트 CS관리 열기]를 눌러 주세요';
+        if (y) { if (type === 'save') { y.saving = false; y.saveMsg = '⚠ ' + msg + ' (저장 여부는 셀메이트에서 직접 확인해 주세요)'; } else { y.loading = false; y.err = msg; } }
+        draw();
+      }, type === 'save' ? 30000 : 25000);
+      draw();
+    }
+
+    GM_addValueChangeListener('jt_res', (k, o, res) => {
+      if (!res || !pending || res.rid !== pending.rid) return;
+      const x = st[pending.convId]; const type = pending.type; pending = null;
+      if (!x) return;
+      if (type === 'save') {
+        x.saving = false;
+        x.saveMsg = res.ok && res.saved ? '✔ 셀메이트 CS메모에 저장했어요' : '⚠ ' + (res.msg || '저장됐는지 확인이 안 돼요. 셀메이트에서 직접 확인해 주세요');
+        if (res.ok && res.saved) x.draft = '';
+        if (res.memos) x.res = Object.assign({}, x.res || {}, { memos: res.memos });
+      } else {
+        x.loading = false;
+        if (res.ok) { x.res = res; x.err = ''; x.pick = res.pick || 0; } else { x.res = null; x.err = res.msg || '셀메이트에서 찾지 못했어요'; }
+      }
+      draw();
+    });
+    GM_addValueChangeListener('jt_alive', () => { const b = document.getElementById('smBox'); if (b && b.querySelector('.jt-dot')) b.querySelector('.jt-dot').outerHTML = dot(); });
+
+    function dot() {
+      return alive() ? '<span class="jt-dot" style="font-size:11px;color:#2E7D4F">● 셀메이트 연결</span>' : '<span class="jt-dot" style="font-size:11px;color:#B0533C">● 셀메이트 끊김</span>';
+    }
+
+    function draw() {
+      const box = document.getElementById('smBox'); if (!box || !conv) return;
+      const x = s();
+      const keepDraft = box.querySelector('#jtDraft'); if (keepDraft && x) x.draft = keepDraft.value;
+      const keepQ = box.querySelector('#jtQ'); const qFocus = keepQ && document.activeElement === keepQ;
+      let h = '<div style="display:flex;justify-content:space-between;align-items:center"><b>셀메이트</b>' + dot() + '</div>';
+      if (!alive()) h += '<div class="k" style="margin:4px 0">같은 크롬에 셀메이트 CS관리 탭이 열려 있어야 해요.</div><button class="btn" id="jtOpen" style="min-height:30px;margin-bottom:4px">셀메이트 CS관리 열기</button>';
+      if (x.loading) h += '<div class="k" style="margin-top:6px">셀메이트에서 찾는 중… (' + esc(x.q) + ')</div>';
+      else if (x.err) h += '<div class="k" style="margin-top:6px">' + esc(x.err) + '</div>';
+      else if (x.res && x.res.orders) {
+        const r = x.res;
+        h += '<div class="k" style="font-size:11px;margin:4px 0">"' + esc(x.q) + '"로 찾은 주문 ' + r.orders.length + '건' + (r.orders.length > 1 ? ' · 눌러서 다른 주문 보기' : '') + '</div>';
+        h += r.orders.map((o, i) => '<div data-jtpick="' + i + '" style="cursor:pointer;padding:6px 8px;margin-top:4px;border-radius:8px;border:1px solid ' + (i === r.pick ? '#1D1D1D' : '#EEEBE7') + ';background:' + (i === r.pick ? '#F8F7F5' : '#fff') + '">' +
+          '<div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:12px">' + esc(o.date) + (o.cs ? ' <span class="tag">CS</span>' : '') + '</b><span class="k" style="font-size:11px">' + esc(o.shop) + '</span></div>' +
+          '<div class="k" style="font-size:12px">' + esc(o.buyer) + (o.last4 ? ' (' + esc(o.last4) + ')' : '') + ' · ' + esc(won(o.total)) + (o.qty ? ' · ' + o.qty + '개' : '') + (o.state ? ' · ' + esc(o.state) : '') + '</div></div>').join('');
+        if (r.items && r.items.length) {
+          h += '<div style="margin-top:8px"><b style="font-size:12px">상품</b>' + r.items.map(it => '<div style="font-size:12px;line-height:1.5;margin-top:3px">' + esc(it.name) + (it.qty > 1 ? ' ×' + it.qty : '') +
+            ' <span class="k">' + esc(won(it.amount)) + '</span> <span class="tag">' + (it.shipped ? '발송' : '미발송') + '</span>' + (it.orderNo ? '<br><span class="k" style="font-size:11px">' + esc(it.orderNo) + '</span>' : '') + '</div>').join('') + '</div>';
+        }
+        h += '<div style="margin-top:8px"><b style="font-size:12px">이 주문의 CS메모</b>';
+        const memos = (r.memos || []);
+        h += memos.length ? memos.slice(0, 8).map(m => '<div style="font-size:12px;line-height:1.5;margin-top:4px;padding:6px 8px;background:#F8F7F5;border-radius:8px"><span class="k" style="font-size:11px">' + esc(m.date) + ' · ' + esc(m.kind) + ' · ' + esc(m.worker) + '</span><br>' + esc(m.memo).replace(/\n/g, '<br>') + '</div>').join('') : '<div class="k" style="font-size:12px">남긴 메모가 없어요</div>';
+        h += '</div>';
+        // 메모 남기기
+        const kinds = (r.kinds && r.kinds.length ? r.kinds : ['선택안함', '미처리', '반품', '교환']);
+        if (!x.draft) x.draft = '[톡상담·' + (conv.staffNick || '') + '] ' + [conv.category, conv.detail].filter(Boolean).join(' / ') + '\n';
+        h += '<div style="margin-top:10px;border-top:1px solid #F0EEEB;padding-top:8px"><b style="font-size:12px">셀메이트에 CS메모 남기기</b>' +
+          '<div class="k" style="font-size:11px;margin:2px 0 4px">위에서 고른 주문(' + esc((r.orders[r.pick] || {}).date || '') + ' · ' + esc((r.orders[r.pick] || {}).buyer || '') + ')에 저장돼요</div>' +
+          '<textarea id="jtDraft" rows="4" style="width:100%;box-sizing:border-box;border:1px solid #E2DFDB;border-radius:8px;padding:8px;font:inherit;font-size:12px;resize:vertical">' + esc(x.draft) + '</textarea>' +
+          '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap;font-size:12px">CS종류 <select id="jtKind" style="height:28px;border:1px solid #E2DFDB;border-radius:6px">' + kinds.map(k => '<option' + (k === x.kind ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select>' +
+          '<label><input type="radio" name="jtDone" value="1"' + (x.done ? ' checked' : '') + '> 완료</label><label><input type="radio" name="jtDone" value="0"' + (!x.done ? ' checked' : '') + '> 미처리</label></div>' +
+          '<button class="btn" id="jtSave" style="min-height:32px;margin-top:6px;width:100%"' + (x.saving ? ' disabled' : '') + '>' + (x.saving ? '셀메이트에 저장 중…' : '셀메이트에 저장') + '</button>' +
+          (x.saveMsg ? '<div style="font-size:12px;margin-top:4px">' + esc(x.saveMsg) + '</div>' : '') + '</div>';
+      }
+      h += '<form id="jtF" style="display:flex;gap:6px;margin-top:8px"><input id="jtQ" placeholder="이름·전화번호·주문번호" value="' + esc(x.q) + '" style="flex:1;min-width:0;height:32px;border:1px solid #E2DFDB;border-radius:8px;padding:0 10px;font-size:12px;background:#F8F7F5"><button class="btn" style="min-height:32px">찾기</button></form>';
+      h += '<div class="k" style="font-size:10px;margin-top:4px;text-align:right">셀메이트 연결 v' + VER + '</div>';
+      box.innerHTML = h;
+      const q = box.querySelector('#jtQ'); if (qFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+      box.querySelector('#jtF').onsubmit = e => { e.preventDefault(); x.q = q.value.trim(); x.pick = 0; x.res = null; x.draft = ''; send('search'); };
+      const op = box.querySelector('#jtOpen'); if (op) op.onclick = () => { const w = window.open(CS_URL, 'jt_sellmate'); try { w && w.focus(); } catch (e) {} };
+      box.querySelectorAll('[data-jtpick]').forEach(el => el.onclick = () => { const i = +el.getAttribute('data-jtpick'); if (i === x.pick || x.loading) return; x.pick = i; send('search'); });
+      const dr = box.querySelector('#jtDraft'); if (dr) dr.oninput = () => { x.draft = dr.value; };
+      const kd = box.querySelector('#jtKind'); if (kd) kd.onchange = () => { x.kind = kd.value; };
+      box.querySelectorAll('input[name=jtDone]').forEach(r => r.onchange = () => { x.done = r.value === '1'; });
+      const sv = box.querySelector('#jtSave');
+      if (sv) sv.onclick = () => {
+        if (x.saving) return;
+        const memo = (dr.value || '').trim();
+        if (memo.replace(/^\[톡상담[^\]]*\][^\n]*/, '').trim().length < 2) { x.saveMsg = '⚠ 남길 내용을 적어 주세요'; draw(); return; }
+        const o = x.res.orders[x.pick] || {};
+        x.draft = dr.value;
+        send('save', { memo, kind: x.kind, done: x.done, orderKey: [o.date, o.buyer, o.total].join('|') });
+      };
+    }
+
+    function onConv(c) {
+      if (!c || !c.convId) return;
+      const same = conv && conv.convId === c.convId;
+      conv = c;
+      const x = s();
+      if (!same && !x.res && !x.loading && !x.err && x.q && alive()) send('search');
+      draw();
+    }
+    document.addEventListener('jt:conv', e => { try { onConv(JSON.parse(e.detail)); } catch (err) {} });
+    document.addEventListener('jt:redraw', () => draw());   // 직원 화면이 오른쪽 칸을 다시 그렸을 때
+    onConv(readConv());
+    setInterval(() => { const b = document.getElementById('smBox'); if (b && !b.querySelector('#jtF')) draw(); }, 1000);
+    console.log('[더제이수 톡] 셀메이트 연결 v' + VER);
+  }
+
+  /* =========================== 셀메이트 CS관리 탭 =========================== */
+  function sellmateSide() {
+    const W2 = (typeof unsafeWindow !== 'undefined') ? unsafeWindow : window;
+    if (!/\/cs\/new_cs_frame\.asp/i.test(location.pathname)) return;   // CS관리 화면에서만
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const main = () => { const f = W2.document.querySelector('frame[name=mainFrame],iframe[name=mainFrame]'); return f && f.contentWindow; };
+    async function getMain() { for (let i = 0; i < 40; i++) { const w = main(); if (w && w.document && w.document.searchForm && w.submit_one) return w; await sleep(250); } return main(); }
+    const num = t => +(String(t).replace(/[^\d]/g, '')) || 0;
+    const orderRows = d => [...d.querySelectorAll('tr')].filter(t => t.children.length >= 10 && /^\s*\d{4}-\d\d-\d\d/.test((t.children[1] || {}).innerText || '') && !t.querySelector('label.order_status'));
+    const itemRows = d => [...d.querySelectorAll('tr')].filter(t => t.querySelector('label.order_status') && t.children.length >= 8);
+    const memoRows = d => [...d.querySelectorAll('#toptable table.layer-table tr')].slice(1).filter(r => r.cells.length >= 4);
+    function parseOrder(tr, i) {
+      const c = [...tr.children].map(x => x.innerText.trim().replace(/\s+/g, ' '));
+      const dm = c[1].match(/(\d{4}-\d\d-\d\d)\s*(?:\(([^)]*)\))?/) || [];
+      const phone = (c[5].match(/01\d[-\s]?\d{3,4}[-\s]?\d{4}/) || [''])[0].replace(/\D/g, '');
+      return { i, cs: /CS/.test(c[0]), date: dm[1] || '', state: dm[2] || '', shop: c[3], buyer: c[4].split('/')[0].trim(), last4: phone.slice(-4), total: num(c[9]), qty: num(c[8]) };
+    }
+    function parseItem(tr) {
+      const txt = [...tr.children].map(x => x.innerText.trim().replace(/\s+/g, ' '));
+      const L = txt.length;
+      const name = (txt[L - 5] || '').split(/\s\[(?:입력|\+|판매처)|\s나누기/)[0].replace(/\s*\((출고가능|출고불가|품절)[^)]*\)/, '').trim();
+      const sent = [...tr.querySelectorAll('label.order_status')].find(l => /상품발송/.test(l.textContent));
+      return { orderNo: (txt[L - 6] || '').split(' ')[0], name, qty: num(txt[L - 3]) || 1, amount: num(txt[L - 2]), shipped: !!(sent && sent.querySelector('input:checked')) };
+    }
+    function parseMemo(r) { const c = [...r.cells].map(x => (x.innerText || '').trim()); return { date: c[0].replace(/\s+/g, ' '), kind: c[1].replace(/\s+/g, ' '), worker: c[2].replace(/\s+/g, ' '), memo: c[3] }; }
+    function kindsOf(d) { const sel = d.querySelector('select[name=cs_kind]'); return sel ? [...sel.options].map(o => o.text.trim()) : []; }
+    function hookNet(w) {
+      if (w.__jtNet) return w.__jtNet;
+      const net = w.__jtNet = { done: {} };
+      const P = w.XMLHttpRequest.prototype, oo = P.open, os = P.send;
+      P.open = function (m, u) { this.__jn = String(u).split('?')[0].split('/').pop(); return oo.apply(this, arguments); };
+      P.send = function () { const name = this.__jn; this.addEventListener('loadend', () => { net.done[name] = Date.now(); }); return os.apply(this, arguments); };
+      return net;
+    }
+    async function waitNet(net, name, t0, maxMs) {
+      while (Date.now() - t0 < maxMs) { await sleep(40); if ((net.done[name] || 0) > t0) { for (let k = 0; k < 5; k++) { const v = net.done[name]; await sleep(200); if (net.done[name] === v) break; } return true; } }
+      return false;
+    }
+    const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await sleep(150); } return null; };
+
+    // 검색 → 주문 고르기 → 상품·메모 읽기
+    async function open(req) {
+      const w = await getMain(); if (!w || !w.document.searchForm) return { ok: false, msg: '셀메이트 CS관리 화면이 아직 준비 안 됐어요. 잠시 후 다시 [찾기]를 눌러 주세요' };
+      const d = w.document, f = d.searchForm;
+      const net = hookNet(w);
+      for (const period of ['month', 'all']) {
+        try {
+          if (f.date_option) f.date_option.value = 'order';
+          const radio = [...f.querySelectorAll('input[name=date_type]')].find(r => r.value === period);
+          if (radio) { radio.click(); radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
+          f.search_how.value = 'all'; f.search_text.value = req.text;
+          const oa = w.alert; let alertMsg = ''; w.alert = m => { alertMsg = String(m); };
+          const tS = Date.now(); let ok = false;
+          for (let k = 0; k < 4 && !ok; k++) { try { (w.wrappedJSObject || w).submit_one('direct'); ok = true; } catch (e) { await sleep(500); } }
+          setTimeout(() => { w.alert = oa; }, 3000);
+          if (!ok) return { ok: false, msg: '셀메이트 화면이 아직 준비 중이에요. 잠시 후 다시 해 주세요' };
+          if (alertMsg) return { ok: false, msg: '셀메이트 안내: ' + alertMsg };
+          if (!(await waitNet(net, 'new_cs_search.asp', tS, 8000))) await sleep(2500);
+        } catch (e) { return { ok: false, msg: '셀메이트 검색을 못 했어요: ' + e.message }; }
+        if (orderRows(d).length) break;
+      }
+      const rows = orderRows(d);
+      if (!rows.length) return { ok: false, msg: '셀메이트에서 "' + req.text + '" 주문을 못 찾았어요' };
+      const orders = rows.slice(0, 10).map(parseOrder);
+      const pick = Math.min(req.pick || 0, rows.length - 1);
+      const old = d.getElementById('cs_memo'); if (old) old.setAttribute('data-jt-old', '1');
+      const tI = Date.now();
+      rows[pick].click();
+      if (!(await waitNet(net, 'new_cs_ok.asp', tI, 6000))) await sleep(2000);
+      await waitFor(() => { const t = d.getElementById('cs_memo'); return t && !t.hasAttribute('data-jt-old'); }, 4000);
+      const items = itemRows(d).slice(0, 20).map(parseItem);
+      const memos = memoRows(d).map(parseMemo);
+      return { ok: true, orders, pick, items, memos, kinds: kindsOf(d), w, d };
+    }
+
+    // 메모 저장 (같은 요청은 한 번만)
+    async function save(req) {
+      const r = await open(req);
+      if (!r.ok) return r;
+      const o = r.orders[r.pick] || {};
+      if ([o.date, o.buyer, o.total].join('|') !== req.orderKey) return { ok: false, msg: '셀메이트 주문 목록이 바뀌어서 저장하지 않았어요. [찾기]로 다시 불러온 뒤 저장해 주세요' };
+      const { w, d } = r;
+      const ta = d.getElementById('cs_memo');
+      if (!ta) return { ok: false, msg: '셀메이트 CS메모 칸을 찾지 못했어요' };
+      const before = memoRows(d).length;
+      ta.value = req.memo;
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      const sel = d.querySelector('select[name=cs_kind]');
+      if (sel) { const opt = [...sel.options].find(x => x.text.trim() === req.kind); if (opt && sel.value !== opt.value) { sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } }
+      const radio = d.querySelector('input[name=status][value="' + (req.done ? '100' : '1') + '"]'); if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
+      const oc = w.confirm, oa = w.alert; let alertMsg = '';
+      w.confirm = () => true; w.alert = m => { alertMsg = String(m || ''); };
+      try {
+        if (typeof w.fnCsConfirm === 'function') w.fnCsConfirm();
+        else { const btn = [...d.querySelectorAll('button,input[type=button],a,span,td')].find(b => (b.value || b.textContent || '').trim() === '저장'); if (!btn) throw new Error('저장 버튼 없음'); btn.click(); }
+      } catch (e) { w.confirm = oc; w.alert = oa; return { ok: false, msg: '셀메이트 저장 버튼을 누르지 못했어요: ' + e.message }; }
+      const first = req.memo.split('\n')[0].trim().slice(0, 15);
+      const done = await waitFor(() => memoRows(d).length > before || memoRows(d).some(x => (x.cells[3] || {}).innerText && x.cells[3].innerText.indexOf(first) >= 0), 8000);
+      setTimeout(() => { w.confirm = oc; w.alert = oa; }, 1500);
+      const memos = memoRows(d).map(parseMemo);
+      if (done) return { ok: true, saved: true, memos };
+      return { ok: false, saved: false, memos, msg: '저장됐는지 확인이 안 돼요' + (alertMsg ? ' (셀메이트 안내: ' + alertMsg + ')' : '') + '. 셀메이트 메모 목록을 직접 확인해 주세요' };
+    }
+
+    let busy = false, queued = null;
+    const doneRids = new Set();
+    async function run(req) {
+      busy = true;
+      let res;
+      try {
+        if (req.type === 'save') {
+          if (doneRids.has(req.rid)) res = { ok: false, msg: '이미 처리한 저장 요청이에요' };
+          else { doneRids.add(req.rid); res = await save(req); }
+        } else res = await open(req);
+      } catch (e) { res = { ok: false, msg: '셀메이트 읽기 오류: ' + e.message }; }
+      delete res.w; delete res.d;
+      GM_setValue('jt_res', Object.assign(res, { rid: req.rid, at: Date.now(), ver: VER }));
+      busy = false;
+      if (queued) { const q = queued; queued = null; if (Date.now() - q.at < 60000) run(q); }
+    }
+    // 셀메이트 탭이 여러 개 열려 있어도 한 탭만 처리 (저장이 두 번 되지 않게)
+    const me = Math.random().toString(36).slice(2);
+    GM_addValueChangeListener('jt_req', async (k, o, req) => {
+      if (!req || Date.now() - req.at > 30000) return;
+      const c0 = GM_getValue('jt_claim', null);
+      if (c0 && c0.rid === req.rid) return;
+      GM_setValue('jt_claim', { rid: req.rid, tab: me });
+      await sleep(250);
+      const c1 = GM_getValue('jt_claim', null);
+      if (!c1 || c1.rid !== req.rid || c1.tab !== me) return;
+      if (busy) {
+        if (req.type === 'save') { setTimeout(() => GM_setValue('jt_res', { rid: req.rid, ok: false, msg: '셀메이트가 다른 조회 중이었어요. 잠시 후 다시 저장해 주세요', at: Date.now() }), 0); return; }
+        queued = req; return;
+      }
+      run(req);
+    });
+    const beat = () => { try { GM_setValue('jt_alive', Date.now()); GM_setValue('jt_ver', VER); } catch (e) {} };
+    beat(); setInterval(beat, 15000);
+    console.log('[더제이수 톡] 셀메이트 CS관리 연결 대기 중 v' + VER);
+  }
+})();

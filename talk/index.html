@@ -806,9 +806,29 @@
       (pg.img ? '<img src="' + U.esc(pg.img) + '" alt="" style="width:48px;height:60px;border-radius:6px;object-fit:cover;background:#E7E4E0;flex-shrink:0">' : '') +
       '<span style="line-height:1.5">' + U.esc(pg.title || pg.url) + (pg.productNo ? '<br><span class="k">상품번호 ' + U.esc(pg.productNo) + ' · 새 창에서 보기 ↗</span>' : '<br><span class="k">새 창에서 보기 ↗</span>') + '</span></a></div>';
     h += '<div class="box" id="c24"></div>';
+    h += '<div id="smSlot"></div>';
     if (g.length) h += '<div><h3 style="margin-bottom:6px">처리 방법</h3><ol>' + g.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ol></div>';
+    // 셀메이트 칸은 연결 프로그램이 채우므로 다시 그릴 때 그대로 옮겨 둠
+    var smOld = $('smBox'); if (smOld) smOld.parentNode.removeChild(smOld);
     $('side').innerHTML = h;
+    var smBox = smOld;
+    if (!smBox) {
+      smBox = document.createElement('div'); smBox.className = 'box'; smBox.id = 'smBox';
+      smBox.innerHTML = document.documentElement.dataset.jtSm ? '<b>셀메이트</b><span class="k">불러오는 중…</span>' :
+        '<b>셀메이트</b><span class="k">이 PC에 셀메이트 연결 프로그램이 없어요. <a href="smguide.html" target="_blank" rel="noopener">설치 방법 보기 ↗</a></span>';
+    }
+    $('smSlot').parentNode.replaceChild(smBox, $('smSlot'));
+    smNotify(c);
     renderC24(c);
+  }
+  /* 셀메이트 연결 프로그램(Tampermonkey)에 지금 보는 상담을 알려 줌 */
+  var smLast = '';
+  function smNotify(c) {
+    var info = { convId: c.id, name: c.customer.name || '', phone: c.customer.phone || '', orderNo: (c.order && c.order.no) || '',
+      category: c.categoryLabel || '', detail: c.detail || '', staffNick: (S.me() && S.me().nick) || '' };
+    var js = JSON.stringify(info);
+    document.documentElement.dataset.jtConv = js;
+    if (js !== smLast) { smLast = js; document.dispatchEvent(new CustomEvent('jt:conv', { detail: js })); }
   }
 
   /* ── 카페24 주문 (Apps Script 다리) ── */

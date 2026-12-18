@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>셀메이트 연결 프로그램 설치 방법 · 더제이수 톡</title>
+<style>
+  body{margin:0;font-family:'Pretendard',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#1d1d1d;background:#faf8f5;line-height:1.7;font-size:15px}
+  main{max-width:720px;margin:0 auto;padding:36px 24px 80px}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:#777;margin:0 0 28px}
+  .step{background:#fff;border:1px solid #e6e2dc;border-radius:12px;padding:18px 22px;margin:14px 0}
+  .step h2{font-size:16px;margin:0 0 8px}
+  .step h2 span{display:inline-block;width:26px;height:26px;border-radius:50%;background:#1d1d1d;color:#fff;text-align:center;line-height:26px;font-size:13px;margin-right:8px}
+  ol,ul{margin:6px 0;padding-left:22px}
+  a.btn{display:inline-block;background:#1d1d1d;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;margin-top:6px;font-weight:600}
+  .note{background:#fff7e8;border:1px solid #f0dcb4;border-radius:12px;padding:14px 20px;margin-top:22px;font-size:14px}
+  code{background:#f1efec;padding:1px 6px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+  <h1>셀메이트 연결 프로그램 설치</h1>
+  <p class="sub">더제이수 톡 직원 화면 오른쪽에 셀메이트 주문·CS메모가 뜨고, 버튼 하나로 CS메모를 셀메이트에 남길 수 있게 해 줘요. PC마다 한 번만 설치하면 돼요.</p>
+
+  <div class="step">
+    <h2><span>1</span>Tampermonkey 설치 (이미 있으면 건너뛰기)</h2>
+    <ol>
+      <li>크롬에서 <b>chromewebstore.google.com</b> 에 들어가 <b>Tampermonkey</b> 를 검색해요.</li>
+      <li>검은 바탕에 동그라미 두 개 아이콘(만든 곳: Jan Biniok)을 눌러 <b>[Chrome에 추가]</b> → <b>[확장 프로그램 추가]</b>.</li>
+      <li>주소창에 <code>chrome://extensions</code> → Tampermonkey <b>[세부정보]</b> → <b>"사용자 스크립트 허용"</b>을 켜요. (항목이 없으면 오른쪽 위 <b>개발자 모드</b>를 켜요)</li>
+    </ol>
+  </div>
+
+  <div class="step">
+    <h2><span>2</span>셀메이트 연결 프로그램 설치</h2>
+    <p>아래 버튼을 누르면 Tampermonkey 설치 화면이 떠요. <b>[설치]</b>를 누르면 끝이에요.</p>
+    <a class="btn" href="jsoo-talk-sellmate.user.js">셀메이트 연결 프로그램 설치하기</a>
+    <p style="font-size:13px;color:#777;margin-top:8px">새 버전이 나오면 Tampermonkey가 알아서 업데이트해요.</p>
+  </div>
+
+  <div class="step">
+    <h2><span>3</span>매일 아침 할 일</h2>
+    <ol>
+      <li>크롬에서 <b>셀메이트에 로그인</b>하고 <b>[CS관리]</b> 화면을 열어 둬요. 이 탭은 닫지 말고 그대로 둬요 (최소화는 괜찮아요).</li>
+      <li>더제이수 톡 직원 화면(또는 PC 앱)을 열어요.</li>
+      <li>상담을 고르면 오른쪽 <b>'셀메이트'</b> 칸에 <span style="color:#2E7D4F">● 셀메이트 연결</span> 이 보이면 정상이에요.</li>
+    </ol>
+  </div>
+
+  <div class="step">
+    <h2><span>4</span>쓰는 방법</h2>
+    <ul>
+      <li>상담을 고르면 그 고객의 셀메이트 주문과 CS메모가 자동으로 떠요. 주문이 여러 개면 눌러서 바꿔 볼 수 있어요.</li>
+      <li>못 찾으면 아래 검색칸에 이름·전화번호·주문번호를 넣고 <b>[찾기]</b>.</li>
+      <li>상담이 끝나면 메모를 적고 CS종류·완료/미처리를 고른 뒤 <b>[셀메이트에 저장]</b>. 위에서 고른 주문에 저장돼요.</li>
+    </ul>
+  </div>
+
+  <div class="note">
+    <b>잘 안 될 때</b>
+    <ul>
+      <li><b>● 셀메이트 끊김</b>: 셀메이트 CS관리 탭이 없거나 로그아웃됐어요 → 셀메이트에 다시 로그인하고 CS관리를 열어요.</li>
+      <li><b>응답하지 않아요</b>: 셀메이트 CS관리 탭에서 <b>F5(새로고침)</b>.</li>
+      <li>저장 결과가 "확인이 안 돼요"로 나오면 셀메이트에서 그 주문의 메모 목록을 직접 확인해 주세요. 두 번 저장되지 않도록 다시 누르기 전에 꼭 확인!</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
