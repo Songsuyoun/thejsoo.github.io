@@ -438,9 +438,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261218d"></script>
-<script src="config.js?v=20261218d"></script>
-<script src="store.js?v=20261218d"></script>
+<script src="firebase-config.js?v=20261218e"></script>
+<script src="config.js?v=20261218e"></script>
+<script src="store.js?v=20261218e"></script>
 <script>
 (function () {
   'use strict';
@@ -599,6 +599,13 @@
     var go = function () { if (S.conversation(cid)) { nav('navChat'); select(cid); return true; } return false; };
     if (!go()) { var t = 0, iv = setInterval(function () { if (go() || ++t > 20) clearInterval(iv); }, 500); }
   }
+  // PC 앱 창이면 주소에 app=1 표시 → 알림을 누르면 크롬 탭이 아니라 앱 창이 열려요
+  try {
+    if ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone) {
+      var u = new URL(location.href);
+      if (u.searchParams.get('app') !== '1') { u.searchParams.set('app', '1'); history.replaceState(history.state, '', u.toString()); }
+    }
+  } catch (e) {}
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.ready.then(function (r) { swReg = r; }, function () {});
     navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'jt-open') openFromNoti(e.data.cid); });
