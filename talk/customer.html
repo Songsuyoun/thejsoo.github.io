@@ -466,6 +466,7 @@
   }
 
   function render() {
+    setTimeout(fitGutter, 0);
     var out = '';
     if (convId) {
       S.watch(convId);
@@ -638,7 +639,7 @@
 
   /* 좌우 여백 맞추기: 스크롤바 자리만큼 오른쪽 안쪽 여백을 줄여요 (브라우저마다 스크롤바 두께가 달라서 직접 잼) */
   function fitGutter() { var sc = $('scroller'), sb = sc.offsetWidth - sc.clientWidth; $('msgs').style.paddingRight = Math.max(0, 20 - sb) + 'px'; }
-  window.addEventListener('resize', fitGutter); setTimeout(fitGutter, 0);
+  window.addEventListener('resize', fitGutter);
 
   /* 실시간 반영 */
   S.subscribe(function () {
