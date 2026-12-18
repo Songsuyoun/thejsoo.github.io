@@ -438,9 +438,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261218g"></script>
-<script src="config.js?v=20261218g"></script>
-<script src="store.js?v=20261218g"></script>
+<script src="firebase-config.js?v=20261218h"></script>
+<script src="config.js?v=20261218h"></script>
+<script src="store.js?v=20261218h"></script>
 <script>
 (function () {
   'use strict';
@@ -654,7 +654,7 @@
     b.onclick = function (e) { b.remove(); if (e.target.classList.contains('np-x')) return; nav('navChat'); select(c.id); };
     box.insertBefore(b, box.firstChild);
     while (box.children.length > 3) box.lastChild.remove();
-    setTimeout(function () { b.remove(); }, 10000);
+    setTimeout(function () { b.remove(); }, 6000);
   }
   /* 답변 지연 경고: 기준 시간을 넘긴 순간 한 번 울리고 팝업 */
   var delayAlerted = {};
