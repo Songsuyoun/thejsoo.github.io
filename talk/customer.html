@@ -191,6 +191,14 @@
   #home .card{box-shadow:0 6px 24px rgba(30,27,25,.07),0 1px 2px rgba(30,27,25,.04);border-color:rgba(236,230,220,.9)}
   .flownav{display:flex;gap:14px;margin:2px 0 0 29px}
   .flownav .link{font-size:12.5px;color:#8A8178;background:none;border:0;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  /* 스크롤바: 배경 투명, 얇고 은은하게 */
+  *{scrollbar-width:thin;scrollbar-color:rgba(35,31,32,.18) transparent}
+  ::-webkit-scrollbar{width:6px;height:6px;background:transparent}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(35,31,32,.16);border-radius:3px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(35,31,32,.3)}
+  ::-webkit-scrollbar-button{display:none;height:0;width:0}
+  ::-webkit-scrollbar-corner{background:transparent}
 </style>
 </head>
 <body>
