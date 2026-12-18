@@ -20,8 +20,8 @@
     '#jsoo-talk-btn b{font-size:15px;font-weight:700;letter-spacing:.2px}' +
     '#jsoo-talk-btn span{font-size:13px;font-weight:700}' +
     '#jsoo-talk-btn:hover{background:#E6DCC9}' +
-    '#jsoo-talk-btn i{position:absolute;top:-5px;right:-5px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:#E5484D;color:#fff;font-style:normal;font-size:12px;font-weight:700;line-height:22px;text-align:center;border:2px solid #fff;display:none;animation:jsooPop .25s ease-out}' +
-    '#jsoo-talk-btn i.on{display:block}' +
+    '#jsoo-talk-btn i{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#E5484D;color:#fff;font-style:normal;font-size:11px;font-weight:700;line-height:1;font-family:Arial,"Noto Sans KR",sans-serif;display:none;align-items:center;justify-content:center;text-align:center;border:0;animation:jsooPop .25s ease-out}' +
+    '#jsoo-talk-btn i.on{display:flex}' +
     '@keyframes jsooPop{0%{transform:scale(.4)}80%{transform:scale(1.15)}100%{transform:scale(1)}}' +
     '#jsoo-talk-frame{position:fixed;z-index:2147483001;border:0;background:#F6F4EF;display:none;box-shadow:0 12px 40px rgba(35,31,32,.25)}' +
     '#jsoo-talk-frame.open{display:block}' +
