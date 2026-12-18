@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>매크로 정리안 · 변경 전/후</title>
+<style>
+  :root{--ink:#1d1d1d;--sub:#777;--line:#e6e2dc;--bg:#faf8f5;--warn:#b5532f;--ok:#2f6b4f}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Pretendard',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:var(--ink);background:var(--bg);font-size:14px;line-height:1.6}
+  header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:14px 24px;z-index:5;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;font-weight:700}
+  header .sum{color:var(--sub);font-size:13px}
+  nav a{font-size:12px;margin-right:10px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:20px;padding:3px 10px;background:#fff}
+  main{max-width:1180px;margin:0 auto;padding:20px 24px 80px}
+  .qs{background:#fff;border:1px solid #e8c9bb;border-radius:10px;padding:16px 20px;margin-bottom:24px}
+  .qs h2{font-size:15px;margin:0 0 8px;color:var(--warn)}
+  .qs ol{margin:0;padding-left:20px}.qs li{margin:6px 0}
+  .rules{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 20px;margin-bottom:24px;font-size:13px}
+  .rules h2{font-size:14px;margin:0 0 6px}
+  h2.cat{font-size:16px;margin:34px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;margin:12px 0;overflow:hidden}
+  .card .hd{display:flex;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .card .hd b{font-size:15px}
+  .tag{font-size:11px;padding:2px 8px;border-radius:10px;background:#eee;color:#555}
+  .tag.merge{background:#e9eefb;color:#2c4a9a}.tag.rename{background:#f3eadf;color:#7a5326}
+  .tag.del{background:#fbe9e6;color:var(--warn)}.tag.ask{background:#fff1d6;color:#8a5a00}
+  .tag.keep{background:#e6f2ec;color:var(--ok)}
+  .uses{margin-left:auto;color:var(--sub);font-size:12px}
+  .cols{display:grid;grid-template-columns:1fr 1fr}
+  .col{padding:12px 16px;white-space:pre-wrap;word-break:keep-all;font-size:13px}
+  .col.before{background:#f7f6f4;color:#555;border-right:1px solid var(--line)}
+  .col h4{margin:0 0 6px;font-size:11px;letter-spacing:.05em;color:var(--sub);font-weight:600}
+  .why{padding:8px 16px 12px;font-size:12.5px;color:#555;border-top:1px dashed var(--line)}
+  .why:before{content:'변경 이유 · ';font-weight:600;color:var(--ink)}
+  .gate{max-width:420px;margin:120px auto;text-align:center;background:#fff;padding:30px;border-radius:12px;border:1px solid var(--line)}
+  button{font:inherit;padding:10px 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer}
+  @media (max-width:800px){.cols{grid-template-columns:1fr}.col.before{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div id="gate" class="gate">불러오는 중…</div>
+<div id="app" style="display:none">
+<header>
+  <h1>매크로 정리안 · 변경 전 / 후</h1>
+  <span class="sum" id="sum"></span>
+  <nav id="nav"></nav>
+</header>
+<main>
+  <div class="qs">
+    <h2>먼저 정해 주세요 (답에 따라 문구를 확정해요)</h2>
+    <ol>
+      <li><b>반품 처리 기간</b> — '반품_진행문의'는 "반입 후 3~5영업일", '반품처리'는 "2~3영업일"이라고 서로 달라요. 어느 쪽으로 맞출까요?</li>
+      <li><b>반품 가능 기간의 기준일</b> — "배송 완료일 포함 7일"과 "수령일 포함 7일"이 섞여 있어요. 하나로 통일할까요? (정리안은 '배송 완료일 포함 7일'로 적었어요)</li>
+      <li><b>제작 상품 기간</b> — "7~14일", "최대 2주", "리오더 10~14일"이 매크로마다 달라요. 고객에게 말할 기준 숫자를 하나로 정해 주세요. (정리안은 '7~14일'로 적었어요)</li>
+      <li><b>카드 환불 기간</b> — 취소는 "3~7영업일", 반품은 "최대 3영업일"이에요. 실제로 둘이 다른 게 맞나요?</li>
+      <li><b>무료교환 이벤트 · 리뷰 적립금 2배</b> — 지금도 진행 중인가요? 끝났다면 '이벤트'·'무료교환'·'리뷰적립금'은 지울게요.</li>
+      <li><b>^^ 표시</b> — 브랜드 톤에 맞게 정리안에서는 뺐어요. 남기고 싶으시면 말씀해 주세요.</li>
+    </ol>
+  </div>
+  <div class="rules">
+    <h2>정리 원칙</h2>
+    • 같은 내용 매크로는 하나로 합치기 (42개 → 39개) &nbsp; • 긴 안내는 [소제목] + ✔ / • 목록으로 끊어서 보기 쉽게 &nbsp; • '채널톡' 문구는 새 상담톡 기준으로 바꾸기 &nbsp; • 정책 내용(금액·기간·계좌)은 그대로, 문장만 다듬기 &nbsp; • 첫 인사에 {고객명} 자동 넣기
+  </div>
+  <div id="list"></div>
+</main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="firebase-config.js?v=20261217s"></script>
+<script src="config.js?v=20261217s"></script>
+<script src="store.js?v=20261217s"></script>
+<script>
+/* 변경 후 문구. key = 기존 매크로 이름. newKey = 이름 변경, merge = 함께 합쳐질 기존 매크로, del = 삭제 제안, ask = 대표 확인 필요 */
+var ACC = '입금 계좌: 국민은행 667901-04-284718 / 송수연(더제이수)';
+var FEE = '[반품 배송비] 반품 후 최종 구매확정 금액 기준\n• 7만 원 이상: 3,000원\n• 7만 원 미만: 6,000원 (무료배송 해제로 처음 배송비 포함)\n※ 처음 주문이 7만 원 이상이어도, 반품 후 7만 원 미만이 되면 6,000원입니다. (도서산간 지역은 추가 비용 발생)\n배송비는 환불 금액에서 차감하거나 아래 계좌로 입금해 주시면 됩니다.\n' + ACC;
+var RULE = function (w) { return '[' + w + ' 기준]\n✔ 배송 완료일 포함 7일 이내에 ' + w + ' 의사를 알려 주셔야 하며, 기간이 지나면 ' + w + '이 어렵습니다.\n✔ 착용 흔적(향, 오염)이나 택·라벨 훼손이 확인되면 ' + w + '이 불가하여 다시 보내 드릴 수 있습니다.'; };
+var PICK = '[수거 안내]\n✔ 접수 후 평균 1~2영업일 안에 기사님이 방문합니다. (방문이 없으면 꼭 다시 문의해 주세요.)\n✔ 기사님께 직접 전달하시거나, 기사님과 정한 장소에 두시면 됩니다.';
+var CHECK = '[꼭 확인해 주세요]\n• 코디 할인·SET 상품은 부분 반품이 어려우며, 전체 반입 후 처리됩니다.\n• 나누어 받으신 상품은 한 박스에 함께 보내 주셔야 추가 배송비가 없습니다. (따로 보내시면 송장 수만큼 배송비 추가)\n• 반품으로 쿠폰 사용 기준 금액에 못 미치면 쿠폰은 자동 소멸됩니다.';
+
+var AFTER = {
+  '인사': { text: '안녕하세요 {고객명}님, 더제이수입니다.\n문의 남겨 주셔서 감사합니다. 확인 후 바로 안내해 드릴게요.',
+    why: '"소중한 정보 확인 감사합니다"가 어색해서 다듬고, 고객 이름이 자동으로 들어가게 했어요.' },
+  '문의_종료': { text: '더 궁금하신 점이 없으시면 상담은 잠시 후 자동으로 종료됩니다.\n추가 문의나 불편한 점이 있으시면 언제든 편하게 남겨 주세요. 감사합니다.',
+    why: '같은 뜻을 짧게 줄였어요.' },
+  '확인이필요한문의': { text: '확인이 필요한 내용이라 잠시만 기다려 주세요.\n최대한 빠르게 확인해서 안내해 드리겠습니다.',
+    why: '"빠르게/신속하게/잠시만"이 겹쳐서 한 번만 남겼어요.' },
+  '문의내용없음': { text: '안녕하세요 {고객명}님, 더제이수입니다.\n문의하실 내용을 남겨 주시면 확인 후 안내해 드리겠습니다.',
+    why: '인사 문구와 톤을 맞췄어요.' },
+  '답변지연': { newKey: '답변지연_사과', text: '답변이 늦어져 죄송합니다.\n문의 내용 확인 후 바로 안내해 드리겠습니다.',
+    why: "'답변_지연'과 이름이 거의 같아 헷갈려서, 용도가 보이게 이름을 바꿨어요." },
+  '답변_지연': { newKey: '응답없음_상담종료', text: '상담이 다른 문의와 함께 진행되고 있어, 답변이 없으시면 계속 기다리기가 어려워 이번 상담은 마무리하겠습니다.\n편하실 때 다시 문의 주시면 이어서 안내해 드릴게요. 좋은 하루 보내세요.',
+    why: "고객이 답이 없을 때 쓰는 문구라 '응답없음_상담종료'로 이름을 바꾸고 문장을 매끄럽게 했어요." },
+
+  '반품': { text: '반품 접수를 위해 택배사에 수거 요청을 해 드리겠습니다.\n배송받으신 주소로 자동 접수되며, 다른 주소에서 수거를 원하시면 주소를 남겨 주세요.\n\n' + PICK + '\n\n' + CHECK + '\n• 코트 사은품·옷걸이 등 구성품도 함께 보내 주세요. (미반입 시 개당 1,000원)\n\n' + FEE + '\n\n' + RULE('반품') + '\n\n일정 변경이나 궁금한 점은 언제든 편하게 말씀해 주세요. 감사합니다.',
+    why: '가장 길고 많이 쓰는 매크로라 [수거 안내]·[꼭 확인해 주세요]·[반품 배송비]·[반품 기준] 4덩어리로 나눴어요. 같은 말이 두 번 나오던 7일 안내를 하나로 줄였고, 이미 상담 중인 고객에게 "채널톡 또는 고객센터로 접수"라는 안내는 필요 없어서 뺐어요.' },
+  '반품_수거미요청건': { newKey: '반품_직접발송', text: '수거 요청을 원하지 않으셔서 저희 쪽 수거 접수는 하지 않겠습니다.\n\n✔ 우체국으로 직접 보내실 때는 배송받으신 송장번호로 반품 접수를 해 주셔야 추가 배송비가 없습니다.\n✔ 다른 택배사를 이용하실 경우 선불로 보내 주세요.\n\n' + CHECK + '\n\n' + FEE + '\n\n' + RULE('반품') + '\n\n궁금한 점은 언제든 편하게 말씀해 주세요. 감사합니다.',
+    why: "'반품' 매크로와 같은 틀로 맞췄어요. 맨 앞 ** 표시를 빼고, 이름을 쉬운 말로 바꿨어요." },
+  '교환': { text: '교환 접수를 위해 택배사에 수거 요청을 해 드리겠습니다.\n배송받으신 주소로 자동 접수되며, 다른 주소에서 수거를 원하시면 주소를 남겨 주세요.\n\n' + PICK + '\n\n[교환 신청 방법]\n• 교환받으실 상품명 / 색상 / 사이즈를 정확히 남겨 주세요.\n• 교환 배송비 6,000원을 아래 계좌로 입금해 주시면, 확인 후 진행됩니다.\n' + ACC + '\n\n[꼭 확인해 주세요]\n• 코디 할인·SET 상품은 부분 교환이 어려우며, 전체 반입 후 처리됩니다.\n• 처리 중 거래처 사정으로 품절될 수 있으며, 이 경우 따로 안내해 드립니다.\n\n' + RULE('교환') + '\n\n일정 변경이나 궁금한 점은 언제든 편하게 말씀해 주세요. 감사합니다.',
+    why: "'반품'과 같은 틀로 맞춰서 고객이 같은 순서로 읽을 수 있게 했어요." },
+  '반품-페이결제건': { newKey: '반품_네이버페이', text: '네이버페이로 결제하신 주문이라, 네이버 쇼핑 주문 내역에서 직접 반품 접수를 부탁드립니다. (수거도 함께 자동 접수됩니다.)\n\n✔ 나누어 받으신 상품은 한 박스에 함께 보내 주세요. 따로 보내시면 배송비가 추가될 수 있습니다.\n✔ 반품 배송비는 \'자동 차감\'으로 설정해 주시면 됩니다.\n✔ 반품 접수를 하지 않으시면 자동으로 구매확정될 수 있으니 꼭 접수해 주세요.',
+    why: '이름을 바로 알아보게 바꾸고, ✔ 3줄로 정리했어요.' },
+  '반품_미발송건있을시': { newKey: '반품_미발송상품있음', text: '같은 주문에 아직 발송되지 않은 상품이 있어요.\n전체 상품을 받으신 뒤에 반품·교환을 접수해 주세요. 따로 보내시면 배송비가 추가될 수 있습니다.',
+    why: '두 문장에 같은 말(부분 배송·추가 배송비)이 반복돼서 줄였어요.' },
+  '반품_진행문의': { text: '문의하신 반품 건 안내드립니다.\n• 상품 반입 후 영업일 기준 3~5일 안에 순차적으로 처리됩니다.\n• 처리 후 환불 완료까지 결제 수단에 따라 시간이 조금 더 걸릴 수 있습니다.\n  - 카드: 카드사 승인 취소까지 최대 3영업일\n  - 계좌이체 등: 입금까지 1~2영업일\n변동이 생기면 바로 연락드리겠습니다. 기다려 주셔서 감사합니다.', ask: true,
+    why: "기간을 목록으로 정리했어요. ※ '반품처리'(2~3일)와 기간이 달라서 위 1번 질문 답을 받아 맞출게요." },
+  '반품처리': { newKey: '반품_검수중', text: '상품이 도착해 현재 검수 중입니다.\n이상이 없으면 순차적으로 환불되며, 영업일 기준 2~3일 정도 걸립니다. 조금만 기다려 주세요.', ask: true,
+    why: "이름을 상황이 보이게 바꿨어요. ※ '반품_진행문의'와 기간을 맞춰야 해요 (1번 질문)." },
+  '배송비차감요청_반품': { newKey: '반품_배송비차감', merge: ['배송비차감'], text: '반품 배송비는 환불 금액에서 차감하는 방식으로 접수해 드리겠습니다.\n1~2일 안에 기사님이 방문하니, 상품이 빠지지 않게 함께 전달해 주세요.\n상품 도착 후 배송비를 제외한 금액으로 부분 취소(환불)해 드립니다.',
+    why: "'배송비차감요청_반품'과 '배송비차감'이 같은 상황이라 하나로 합쳤어요." },
+  '배송비차감': { del: true, why: "'반품_배송비차감'으로 합쳐져요." },
+  '반품_배송비문의': { text: '반품 배송비는 반품 후 최종 구매확정 금액에 따라 달라집니다.\n• 전체 반품: 6,000원 (처음 배송비 포함 왕복)\n• 부분 반품 후 7만 원 이상: 3,000원\n• 부분 반품 후 7만 원 미만: 6,000원 (무료배송 해제)',
+    why: '한 문장에 다 들어 있던 금액을 3줄로 나눴어요.' },
+  '반품_접수기간경과건': { newKey: '반품_기간경과', merge: ['반품기간경과'], text: '확인해 보니 반품 가능 기간(배송 완료일 포함 7일)이 지나 접수가 어려운 점 안내드립니다.\n모든 고객님께 같은 기준을 적용하고 있어, 너그러운 양해 부탁드립니다.', ask: true,
+    why: "'반품_접수기간경과건'과 '반품기간경과'가 같은 내용이라 합쳤어요. ※ 기준일은 2번 질문 답에 맞출게요." },
+  '반품기간경과': { del: true, why: "'반품_기간경과'로 합쳐져요." },
+  '세트교환': { text: '이 자켓과 슬랙스는 원단 제작 시기에 따라 색감(탕) 차이가 생길 수 있어, 세트로 구매하신 경우 같은 원단 톤으로 맞춰 출고하고 있습니다.\n그래서 교환도 자켓과 슬랙스를 함께 접수해 주셔야 하며, 한 가지만 교환하기는 어렵습니다.\n세트로 교환하셔야 색감 차이 없이 가장 자연스럽게 입으실 수 있어요.',
+    why: '"탕차이"를 고객이 알기 쉽게 "색감(탕) 차이"로 바꿨어요.' },
+  '사은품': { newKey: '반품_사은품', text: '사은품으로 함께 보내 드린 코트 브러쉬도 상품과 함께 보내 주셔야 반품 처리가 가능합니다.\n번거로우시겠지만 사은품까지 꼭 함께 넣어 주세요. 감사합니다.',
+    why: '목록에서 반품 매크로끼리 모이게 이름 앞에 "반품_"을 붙였어요.' },
+  '세일반품': { text: '세일 카테고리 상품은 한정 수량을 높은 할인율로 판매하는 상품이라 교환·반품이 어렵습니다.\n이 내용은 카테고리 상단과 구매 시 \'필수 동의\' 항목에 안내되어 있으며, 동의 후 구매하신 것으로 확인됩니다.\n다만 불량이 의심되면 사진을 보내 주세요. 확인 후 가능한 범위에서 도와드리겠습니다.',
+    why: '빈 줄과 군더더기를 줄였어요. 내용은 같아요.' },
+  '세일반품_예치금': { text: '이 주문은 필수 동의 후 구매하신 세일 상품이라 원래는 교환·반품이 어렵습니다.\n다만 이번에 한해 예외로 예치금 환불을 도와드리려고 합니다.\n✔ 예치금으로 환불되면 이후 원래 결제 수단으로는 다시 환불할 수 없습니다.\n동의해 주시면 반품 접수를 진행하겠습니다.',
+    why: '고객이 꼭 알아야 할 조건(재환불 불가)을 ✔로 눈에 띄게 했어요.' },
+  '반복적인반품': { text: '같은 상품의 여러 옵션을 구매한 뒤 반품하는 일이 반복되면, 이후 해당 상품 구매가 제한될 수 있습니다.\n원활한 재고 운영과 다른 고객님들의 구매 기회를 위한 정책이니 양해 부탁드립니다.',
+    why: '"양해/이해" 표현이 겹쳐서 한 번만 남겼어요.' },
+  '무료교환': { text: '요청하신 상품 교환 접수를 도와드렸습니다.\n이 주문은 무료교환 이벤트 대상이라 사이즈 교환 배송비는 무료입니다.\n\n✔ 1~2일 안에 기사님이 방문하니 교환할 상품을 포장해 전달해 주세요.\n✔ 상품 도착 후 검수를 거쳐 교환해 드립니다.\n✔ 무료교환은 사이즈 교환만 해당되며, 색상 변경은 제외됩니다.\n✔ 반입 전에 교환 상품이 품절되면 반품으로 처리되며, 이때는 반품 배송비가 발생합니다.\n✔ 교환 상품과 가격 차이가 있으면 차액 입금 또는 환불 금액 차감으로 처리해 드립니다.\n감사합니다.', ask: true,
+    why: '긴 문단을 ✔ 5줄로 나눴어요. ※ 이벤트가 끝났으면 지울게요 (5번 질문).' },
+  '이벤트': { newKey: '무료교환_이벤트안내', text: '현재 무료교환 이벤트 기간이라, 착용 후 사이즈가 맞지 않으면 배송비 부담 없이 1회 무료로 교환하실 수 있습니다.', ask: true,
+    why: '★ 표시를 빼고 이름을 알아보기 쉽게 바꿨어요. ※ 이벤트가 끝났으면 지울게요.' },
+
+  '취소_단순변심': { text: '요청하신 주문을 취소해 드렸습니다. 결제 금액은 결제 수단에 따라 순차적으로 환불됩니다.\n• 카드 결제: 영업일 기준 약 3~7일 안에 승인 취소\n• 무통장 입금: 환불받으실 계좌를 남겨 주세요.\n다음에는 더 좋은 상품과 서비스로 뵙겠습니다. 궁금한 점은 언제든 말씀해 주세요.',
+    why: '결제 수단별 안내를 • 2줄로 나눴어요.' },
+  '취소_지연건': { text: '오래 기다리시게 해서 진심으로 죄송합니다.\n예상보다 제작·배송이 늦어져 불편을 드렸습니다.\n\n요청하신 대로 주문을 취소해 드렸으며, 결제 금액은 결제 수단에 따라 순차적으로 환불됩니다.\n• 카드 결제: 영업일 기준 약 3~7일 안에 승인 취소\n• 무통장 입금: 환불받으실 계좌를 남겨 주세요.\n\n기다려 주셔서 감사드리며, 더 나은 서비스로 보답하겠습니다.',
+    why: "사과가 두 번 반복돼서 한 번으로 줄였어요. '취소_단순변심'처럼 무통장 입금 안내를 추가했어요 (빠져 있었어요)." },
+
+  '배송_당일발송': { text: '주문하신 상품은 오늘 검수 후 이상이 없으면 출고됩니다.\n출고되면 카카오톡(문자)으로 송장번호를 보내 드려요.\n검수 중 불량이 발견되면 며칠 늦어질 수 있는 점 양해 부탁드립니다.',
+    why: '마지막 인사 문장을 빼서 짧게 했어요.' },
+  '출고문의': { newKey: '배송_기본일정', text: '기본 배송 기간은 영업일 기준 3~7일입니다.\n• 제작 상품을 리오더하는 경우 최대 10~14일까지 걸릴 수 있습니다.\n• 거래처 사정에 따라 일정이 바뀔 수 있습니다.\n정확한 입고 일정은 주문 다음 영업일 오전에 확인할 수 있습니다.', ask: true,
+    why: '배송 매크로끼리 모이게 이름을 바꾸고 목록으로 정리했어요. ※ 제작 기간 숫자는 3번 질문 답에 맞출게요.' },
+  '입고일정문의': { newKey: '배송_당일주문입고', text: '오늘 주문하신 상품은 현재 재고가 없어, 내일 오전 중 입고 예정일을 확인할 수 있습니다.\n기본 배송 기간은 약 3~7일이며, 거래처 사정에 따라 조금 빨라지거나 늦어질 수 있습니다.',
+    why: '상황이 보이게 이름을 바꿨어요.' },
+  '제작입고일정': { newKey: '배송_제작상품', merge: ['배송_제작상품일정'], text: '더제이수 제작 상품은 재고에 따라 배송 기간이 달라집니다.\n• 재고가 있으면: 결제 후 평균 3일 안에 출고\n• 재고가 없거나 추가 제작이 필요하면: 7~14일 (최대 2주)\n정성껏 준비해서 최대한 빨리 보내 드릴게요. 일정이 바뀌면 바로 안내드리겠습니다.', ask: true,
+    why: "'제작입고일정'과 '배송_제작상품일정'이 같은 상황인데 기간이 달라서 하나로 합쳤어요. ※ 3번 질문." },
+  '배송_제작상품일정': { del: true, why: "'배송_제작상품'으로 합쳐져요." },
+  '제작입고일정(다음주)': { newKey: '배송_제작다음주입고', text: '문의하신 상품은 다음 주 중 입고될 예정입니다.\n다만 제작 상품이라 일정이 조금 바뀔 수 있는 점 양해 부탁드립니다.\n정확한 일정이 확인되면 다시 안내드리겠습니다. 기다려 주셔서 감사합니다.',
+    why: '이름에 괄호가 있으면 / 검색이 불편해서 바꿨어요.' },
+  '추석연휴이후발송(제작)': { newKey: '배송_연휴후발송', text: '주문하신 상품은 현재 리오더 중이며, [연휴] 이후 입고되는 대로 순차적으로 발송될 예정입니다.\n연휴로 오래 기다리시게 해 죄송하며, 준비되는 대로 바로 보내 드리겠습니다.',
+    why: '추석 전용이라 설·연말에도 쓰게 [연휴] 칸으로 바꿨어요. 보낼 때 직원이 [연휴]만 고치면 돼요.' },
+
+  '불량_워터펜': { text: '불편하신 점을 알려 주셔서 감사합니다.\n사진으로 보이는 자국은 제작 과정에서 생길 수 있는 작은 자국으로, 착용이나 외관에 영향이 없으면 불량으로 보기 어렵습니다.\n다만 상품을 받아 실제 상태를 꼼꼼히 확인한 뒤 최종 판단하겠습니다.\n\n✔ 반품 수거 접수는 완료되었으니, 기사님 방문 시 상품을 전달해 주세요.\n✔ 불량이 아닌 것으로 확인되면 단순 변심 반품으로 처리되며, 구매확정 금액에 따라 배송비가 발생합니다.\n\n궁금한 점은 언제든 말씀해 주세요.',
+    why: '고객이 해야 할 일과 조건을 ✔ 2줄로 분리했어요.' },
+  '불량_더라인단추관련': { newKey: '불량아님_더라인단추', text: '말씀하신 부분은 불량이 아니라, 히든 단추 디자인과 원단 특성 때문에 생기는 자연스러운 현상입니다.\n단추를 감싸는 원단이 부드럽거나 도톰하면 단추 부분이 완전히 붙지 않고 살짝 들뜰 수 있으며, 같은 디자인의 상품에서 공통으로 나타날 수 있습니다.\n\n불편하시다면\n✔ 스팀 다림질로 원단을 정리해 주시거나\n✔ 입으시면서 원단이 몸에 맞춰지면 점점 자연스럽게 자리 잡습니다.',
+    why: '설명 문장을 줄였어요. 불량 아님 안내라는 게 이름에서 보이게 했어요.' },
+
+  '품절_상품문의': { text: '문의하신 상품은 아쉽게도 현재 판매가 종료된 상품입니다. (재고 소진 또는 거래처 품절)\n원하시는 상품을 준비해 드리지 못해 죄송합니다.\n비슷한 스타일이나 다른 상품 추천이 필요하시면 언제든 말씀해 주세요.',
+    why: '"진행되지 않고 있는 상품"을 고객이 알기 쉬운 "판매 종료"로 바꿨어요.' },
+  '인스타_채널톡_알려주기': { newKey: '인스타_상담톡안내', text: '안녕하세요, 더제이수입니다.\n주문 관련 문의는 아래 더제이수 1:1 상담톡으로 남겨 주시면 정확하게 안내해 드릴게요.\n[새 상담톡 주소]', ask: true,
+    why: '채널톡 주소(z376e.channel.io)가 들어 있어요. 전체 전환하는 날 새 상담톡 주소로 바꿔 넣을게요.' },
+  '리치더라인썸머더라인차이점': { newKey: '상품_더라인차이', text: '썸머 더라인 자켓과 리치 더라인 세트는 둘 다 여름에 입기 좋은 시원한 원단이지만, 구성과 착용감이 다릅니다.\n• 썸머 더라인: 자켓 단품 (세트 하의 없음)\n• 리치 더라인: 자켓 + 슬랙스 세트, 신축성 있는 원단이라 더 편안함',
+    why: '두 상품 차이를 • 2줄로 비교해 한눈에 보이게 했어요.' },
+  '이전주문이력연동': { text: '이전 주문 내역 연동이 완료되어 지금 확인하실 수 있습니다.\n• 웹: 로그인 → 마이페이지 → 주문내역조회 → 이전 주문내역\n• 앱: 경로는 같지만 위치가 잘 안 보일 수 있어요. 보내 드린 사진을 참고해 주세요.',
+    why: '경로를 → 로 정리했어요. ※ 새 상담톡에서는 직원이 사진을 함께 첨부해야 해요.' },
+  '로그인': { newKey: '로그인오류', text: '로그인 오류가 생기면 보내 드린 사진의 방법으로 확인해 주세요.',
+    why: '이름만 바꿨어요. ※ 사진 함께 첨부 필요.' },
+  '리뷰적립금': { text: '현재 리뷰 시스템 연동이 원활하지 않아 불편을 드려 죄송합니다.\n구매하신 상품 페이지에 리뷰를 작성하신 뒤 알려 주시면, 구매 내역 확인 후 사과의 마음으로 적립금을 2배로 드리겠습니다.\n※ 반품하시면 적립금은 지급되지 않으며, 이미 지급된 적립금도 회수됩니다.', ask: true,
+    why: '사용 0회예요. 지금도 리뷰 연동 문제가 있는지 확인 후 남길지 정해 주세요 (5번 질문).' }
+};
+
+var CAT_ORDER = ['첫 인사·마무리', '교환·반품', '취소', '배송·입고', '불량', '상품·기타'];
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+function render() {
+  var ms = TalkStore.macros();
+  if (!ms.length) return false;
+  var byCat = {}, nKeep = 0, nDel = 0, nAsk = 0;
+  ms.forEach(function (m) { (byCat[m.cat || '기타'] = byCat[m.cat || '기타'] || []).push(m); });
+  var cats = CAT_ORDER.concat(Object.keys(byCat).filter(function (c) { return CAT_ORDER.indexOf(c) < 0; }));
+  var html = '', nav = '';
+  cats.forEach(function (cat, ci) {
+    var list = byCat[cat]; if (!list) return;
+    nav += '<a href="#c' + ci + '">' + esc(cat) + ' ' + list.length + '</a>';
+    html += '<h2 class="cat" id="c' + ci + '">' + esc(cat) + '</h2>';
+    list.forEach(function (m) {
+      var a = AFTER[m.key] || { text: m.text, why: '정리안 없음 (그대로 유지)' };
+      var tags = '';
+      if (a.del) { tags += '<span class="tag del">합쳐져서 삭제</span>'; nDel++; }
+      else {
+        nKeep++;
+        if (a.merge) tags += '<span class="tag merge">합치기: ' + esc(a.merge.join(', ')) + '</span>';
+        if (a.newKey) tags += '<span class="tag rename">이름 → /' + esc(a.newKey) + '</span>';
+        if (!a.merge && !a.newKey) tags += '<span class="tag keep">문구 정리</span>';
+      }
+      if (a.ask) { tags += '<span class="tag ask">대표 확인 필요</span>'; nAsk++; }
+      html += '<div class="card"><div class="hd"><b>/' + esc(m.key) + '</b>' + tags + '<span class="uses">사용 ' + (m.uses || 0).toLocaleString() + '회</span></div>' +
+        '<div class="cols"><div class="col before"><h4>변경 전 (지금)</h4>' + esc(m.text) + '</div>' +
+        '<div class="col after"><h4>변경 후 (정리안)</h4>' + (a.del ? '<i style="color:#b5532f">위 합친 매크로로 대신해요</i>' : esc(a.text)) + '</div></div>' +
+        '<div class="why">' + esc(a.why) + '</div></div>';
+    });
+  });
+  document.getElementById('list').innerHTML = html;
+  document.getElementById('nav').innerHTML = nav;
+  document.getElementById('sum').textContent = '지금 ' + ms.length + '개 → 정리 후 ' + nKeep + '개 · 확인 필요 ' + nAsk + '개 · 아직 아무것도 바뀌지 않았어요';
+  return true;
+}
+
+TalkStore.startStaff(function (st) {
+  var g = document.getElementById('gate');
+  if (st.status !== 'in') {
+    g.innerHTML = '<p>직원 구글 계정으로 로그인해 주세요.</p><button id="lg">구글로 로그인</button>';
+    document.getElementById('lg').onclick = function () { TalkStore.signInGoogle(); };
+    return;
+  }
+  g.textContent = '매크로 불러오는 중…';
+  var tries = 0, t = setInterval(function () {
+    if (render() || ++tries > 40) { clearInterval(t); g.style.display = 'none'; document.getElementById('app').style.display = ''; }
+  }, 250);
+});
+</script>
+</body>
+</html>
