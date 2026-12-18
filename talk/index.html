@@ -584,9 +584,26 @@
     var title = late ? '⏰ ' + name + ' 고객님 · ' + CFG.delay.minutes + '분째 답변 대기' : (first ? '🔔 새 상담 · ' : '💬 ') + name + ' 고객님 · ' + cat;
     var text = String(c.lastText || '').replace(/\s+/g, ' ').slice(0, 90);
     var body = (text ? '“' + text + '”\n' : '') + 'the J.Soo 톡 · ' + U.time(S.now()) + (c.assignee ? ' · 담당 ' + c.assignee : ' · 담당 없음');
-    return new Notification(title, { body: body, tag: (late ? 'late-' : '') + c.id, renotify: true, requireInteraction: true,
-      icon: 'app-icon-192.png', badge: 'app-icon-192.png', silent: false });
+    var opts = { body: body, tag: (late ? 'late-' : '') + c.id, renotify: true, requireInteraction: true,
+      icon: 'app-icon-192.png', badge: 'app-icon-192.png', silent: false, data: { cid: c.id } };
+    // 서비스워커 알림: 윈도우 알림 센터로 넘어간 뒤에 눌러도 그 상담이 열려요
+    if (swReg) { swReg.showNotification(title, opts).catch(function () {}); return { close: function () {} }; }
+    var n = new Notification(title, opts);
+    n.onclick = function () { window.focus(); nav('navChat'); select(c.id); n.close(); };
+    return n;
   }
+  var swReg = null;
+  function openFromNoti(cid) {
+    if (!cid) return;
+    window.focus();
+    var go = function () { if (S.conversation(cid)) { nav('navChat'); select(cid); return true; } return false; };
+    if (!go()) { var t = 0, iv = setInterval(function () { if (go() || ++t > 20) clearInterval(iv); }, 500); }
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.ready.then(function (r) { swReg = r; }, function () {});
+    navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'jt-open') openFromNoti(e.data.cid); });
+  }
+  (function () { try { var q = new URLSearchParams(location.search).get('c'); if (q && /^[A-Za-z0-9]{10,40}$/.test(q)) openFromNoti(q); } catch (e) {} })();
   var lastCustAt = null;
   function checkNew() {
     var all = S.conversations(), newest = null;
@@ -596,8 +613,7 @@
       beep();
       if (!(state.sel === newest.id && document.hasFocus())) popNew(newest);
       if (('Notification' in window) && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
-        var n = richNoti(newest, false);
-        n.onclick = function () { window.focus(); select(newest.id); n.close(); };
+        richNoti(newest, false);
       }
     }
     if (staff) lastCustAt = top;
@@ -648,8 +664,7 @@
       b.onclick = function (e) { b.remove(); if (e.target.classList.contains('np-x')) return; nav('navChat'); select(c.id); };
       box.insertBefore(b, box.firstChild); setTimeout(function () { b.remove(); }, 15000);
       if (('Notification' in window) && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
-        var n = richNoti(c, true);
-        n.onclick = function () { window.focus(); select(c.id); n.close(); };
+        richNoti(c, true);
       }
     });
   }
