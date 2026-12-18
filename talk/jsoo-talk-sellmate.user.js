@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         더제이수 톡 · 셀메이트 연결
 // @namespace    thejsoo
-// @version      1.0.1
+// @version      1.0.2
 // @description  더제이수 톡 직원 상담 화면에 셀메이트 주문·CS메모를 띄우고, 상담 내용을 셀메이트 CS메모로 저장합니다 (저장은 직원이 버튼을 눌러야만 해요)
 // @match        https://songsuyoun.github.io/thejsoo.github.io/talk/*
 // @match        https://*.sellmate.co.kr/*
@@ -17,7 +17,7 @@
 
 (function () {
   'use strict';
-  const VER = '1.0.1';
+  const VER = '1.0.2';
   const CS_URL = 'https://thejsoo.sellmate.co.kr/cs/new_cs_frame.asp';
   const ALIVE_MS = 45000;
   if (/\.sellmate\.co\.kr$/.test(location.hostname)) { sellmateSide(); return; }
@@ -56,7 +56,7 @@
         const msg = alive() ? '셀메이트가 응답하지 않아요. 셀메이트 CS관리 탭을 새로고침(F5) 해 주세요' : '셀메이트 CS관리 탭이 열려 있지 않아요. 아래 [셀메이트 CS관리 열기]를 눌러 주세요';
         if (y) { if (type === 'save') { y.saving = false; y.saveMsg = '⚠ ' + msg + ' (저장 여부는 셀메이트에서 직접 확인해 주세요)'; } else { y.loading = false; y.err = msg; } }
         draw();
-      }, type === 'save' ? 30000 : 25000);
+      }, type === 'save' ? 60000 : 25000);
       draw();
     }
 
@@ -244,6 +244,12 @@
       const sel = d.querySelector('select[name=cs_kind]');
       if (sel) { const opt = [...sel.options].find(x => x.text.trim() === req.kind); if (opt && sel.value !== opt.value) { sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } }
       const radio = d.querySelector('input[name=status][value="' + (req.done ? '100' : '1') + '"]'); if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
+      // 저장 직전에 한 번 더: 다른 프로그램(채널톡 CS 도우미 등)이 그 사이에 셀메이트 화면을 바꿨으면 저장하지 않음
+      const nowRows = orderRows(d), nowSel = nowRows[r.pick] ? parseOrder(nowRows[r.pick], r.pick) : {};
+      if (d.searchForm.search_text.value !== req.text || [nowSel.date, nowSel.buyer, nowSel.total].join('|') !== req.orderKey || ta.value !== clean || !ta.isConnected) {
+        ta.value = '';
+        return { ok: false, msg: '저장하는 순간 셀메이트 화면이 다른 조회로 바뀌어서 저장하지 않았어요. 다시 [셀메이트에 저장]을 눌러 주세요' };
+      }
       const oc = w.confirm, oa = w.alert; let alertMsg = '';
       w.confirm = () => true; w.alert = m => { alertMsg = String(m || ''); };
       try {
