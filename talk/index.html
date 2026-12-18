@@ -584,7 +584,7 @@
     var title = late ? '⏰ ' + name + ' 고객님 · ' + CFG.delay.minutes + '분째 답변 대기' : (first ? '🔔 새 상담 · ' : '💬 ') + name + ' 고객님 · ' + cat;
     var text = String(c.lastText || '').replace(/\s+/g, ' ').slice(0, 90);
     var body = (text ? '“' + text + '”\n' : '') + 'the J.Soo 톡 · ' + U.time(S.now()) + (c.assignee ? ' · 담당 ' + c.assignee : ' · 담당 없음');
-    var opts = { body: body, tag: (late ? 'late-' : '') + c.id, renotify: true, requireInteraction: true,
+    var opts = { body: body, tag: (late ? 'late-' : '') + c.id, renotify: true, requireInteraction: false,
       icon: 'app-icon-192.png', badge: 'app-icon-192.png', silent: false, data: { cid: c.id } };
     // 서비스워커 알림: 윈도우 알림 센터로 넘어간 뒤에 눌러도 그 상담이 열려요
     if (swReg) { swReg.showNotification(title, opts).catch(function () {}); return { close: function () {} }; }
