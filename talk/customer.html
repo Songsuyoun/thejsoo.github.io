@@ -173,7 +173,6 @@
   .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .chip{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #scroller{scrollbar-gutter:stable}
-  #scroller .msgs{padding-right:14px}   /* 스크롤바 자리(6px)만큼 줄여서 좌우 여백을 똑같이 */
   .pagecard{margin-left:29px;margin-right:29px;border-color:#ECE6DC}
   .fbox{background:#F8F6F2;border:1px solid #EFEAE2}
   .send{background:#1E1B19}
@@ -636,6 +635,10 @@
     if (list.length) window.parent.postMessage({ jsooTalk: 'has' }, '*');
     if (n !== lastUnreadSent) { lastUnreadSent = n; window.parent.postMessage({ jsooTalk: 'unread', n: n }, '*'); }
   }
+
+  /* 좌우 여백 맞추기: 스크롤바 자리만큼 오른쪽 안쪽 여백을 줄여요 (브라우저마다 스크롤바 두께가 달라서 직접 잼) */
+  function fitGutter() { var sc = $('scroller'), sb = sc.offsetWidth - sc.clientWidth; $('msgs').style.paddingRight = Math.max(0, 20 - sb) + 'px'; }
+  window.addEventListener('resize', fitGutter); setTimeout(fitGutter, 0);
 
   /* 실시간 반영 */
   S.subscribe(function () {
