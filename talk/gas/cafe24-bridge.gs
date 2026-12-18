@@ -13,6 +13,12 @@
  *  SOLAPI_API_KEY        : 솔라피 API Key (알림톡 발송 전용)
  *  SOLAPI_API_SECRET     : 솔라피 API Secret (비밀번호처럼 관리)
  *
+ *  ANTHROPIC_API_KEY     : Claude API 키 (AI 답변 초안 전용, 비밀번호처럼 관리)
+ *  AI_DAILY_LIMIT        : (선택) 직원 1명당 하루 AI 초안 횟수, 없으면 20
+ *
+ *  4) AI 답변 초안: 직원이 버튼을 누르면 대화·주문·매크로를 보고 답변 초안을 만들어 돌려줌 (보내지는 않음)
+ *     - 직원마다 하루 횟수를 서버에서 세고, 넘으면 Claude를 부르지 않아요
+ *
  *  3) 답변 알림톡: 직원이 답하면 고객에게 "답변이 도착했어요" 알림톡을 보냄
  *     - 고객이 상담창을 보고 있으면 안 보내고, 한 상담에 30분에 한 번까지만 보내요
  */
@@ -105,6 +111,8 @@ function doPost(e) {
     if (!staff) throw new Error('등록된 직원만 조회할 수 있어요');
     if (req.action === 'notify') out = notify_(req, req.idToken);
     else if (req.action === 'solapiCheck') out = solapiCheck_();
+    else if (req.action === 'aiDraft') out = aiDraft_(req, req.idToken, staff);
+    else if (req.action === 'aiLeft') out = { ok: true, left: aiLeft_(staff), limit: aiLimit_() };
     else {
       if (!prop_('CAFE24_REFRESH_TOKEN')) throw new Error('카페24가 아직 연결되지 않았어요');
       if (req.action === 'orders') out = { ok: true, orders: findOrders_(req) };
@@ -362,4 +370,103 @@ function sweep() {
     });
     setProp_('SWEEP_AT', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'));
   } finally { lock.releaseLock(); }
+}
+
+
+/* ── 4. AI 답변 초안 (Claude API) ── */
+var AI_MODEL = 'claude-sonnet-5-5';
+var AI_GUIDE_DEFAULT = [
+  '너는 여성의류 쇼핑몰 더제이수(the J.Soo) 고객센터 직원이 보낼 답변의 "초안"을 쓰는 도우미야. 직원이 읽고 고쳐서 보낸다.',
+  '- 브랜드: 30~40대 여성 오피스룩·하객룩, 슬로건 "단정한 우아함". 말투는 단정하고 따뜻한 존댓말(~해요/~드릴게요). 과한 감탄·이모티콘·^^ 쓰지 않기.',
+  '- 첫 줄은 "안녕하세요 고객님, 더제이수입니다." 처럼 짧게 인사하고 바로 본론. 3~6문장 안으로 짧게.',
+  '- 아래 [매크로]에 있는 기간·금액·정책만 사실로 쓴다. 모르는 정보(입고일, 재고, 환불 완료 여부 등)는 지어내지 말고 "확인 후 다시 안내드릴게요"라고 쓴다.',
+  '- 주문 정보가 있으면 상품명·주문번호를 자연스럽게 언급한다. 고객 개인정보(전화번호 등)는 답변에 다시 적지 않는다.',
+  '- 사과가 필요한 상황이면 먼저 정중히 사과한다. 약속(무료 교환, 적립금 지급 등)은 [매크로]에 있는 경우만 쓴다.',
+  '- 답변 본문만 출력한다. 설명·제목·따옴표 없이.'
+].join('\n');
+
+function aiLimit_() { return Math.max(1, Number(prop_('AI_DAILY_LIMIT') || 20)); }
+function aiKey_(email) { return 'AI_CNT_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd') + '_' + email; }
+function aiLeft_(email) { return Math.max(0, aiLimit_() - Number(prop_(aiKey_(email)) || 0)); }
+
+// Firestore REST 값 → 보통 값
+function fsVal_(v) {
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('nullValue' in v) return null;
+  if ('mapValue' in v) { var o = {}, f = v.mapValue.fields || {}; Object.keys(f).forEach(function (k) { o[k] = fsVal_(f[k]); }); return o; }
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fsVal_);
+  return null;
+}
+function fsGet_(path, idToken) {
+  var res = UrlFetchApp.fetch(fsUrl_(path), { headers: { Authorization: 'Bearer ' + idToken }, muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return null;
+  return JSON.parse(res.getContentText());
+}
+function fsDoc_(path, idToken) { var j = fsGet_(path, idToken); return j && j.fields ? fsVal_({ mapValue: { fields: j.fields } }) : null; }
+
+function aiDraft_(req, idToken, email) {
+  var cid = String(req.convId || '');
+  if (!/^[A-Za-z0-9]{10,40}$/.test(cid)) throw new Error('상담 번호가 이상해요');
+  if (!prop_('ANTHROPIC_API_KEY')) throw new Error('AI 키가 아직 설정되지 않았어요 (대표님께 문의)');
+
+  // 1) 하루 횟수: 먼저 세고(잠금) 넘으면 바로 막아요
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var key = aiKey_(email), used;
+  try {
+    used = Number(prop_(key) || 0);
+    if (used >= aiLimit_()) return { ok: false, limited: true, left: 0, error: '오늘 AI 초안 ' + aiLimit_() + '번을 모두 썼어요. 내일 다시 쓸 수 있어요.' };
+    setProp_(key, String(used + 1));
+    var today = key.slice(0, 15), props = PropertiesService.getScriptProperties();   // 지난 날짜 횟수는 지워요
+    props.getKeys().forEach(function (k) { if (k.indexOf('AI_CNT_') === 0 && k.slice(0, 15) !== today) props.deleteProperty(k); });
+  } finally { lock.releaseLock(); }
+
+  try {
+    // 2) 상담·메시지·매크로·가이드 읽기 (직원 열쇠로 — 보안 규칙 그대로)
+    var c = fsDoc_('conversations/' + cid, idToken);
+    if (!c) throw new Error('상담을 찾지 못했어요');
+    var ms = (fsGet_('conversations/' + cid + '/messages?pageSize=300', idToken) || {}).documents || [];
+    ms = ms.map(function (d) { return fsVal_({ mapValue: { fields: d.fields || {} } }); })
+      .sort(function (a, b) { return (a.at || 0) - (b.at || 0); }).slice(-30);
+    var macros = ((fsGet_('macros?pageSize=200', idToken) || {}).documents || [])
+      .map(function (d) { var m = fsVal_({ mapValue: { fields: d.fields || {} } }); return '■ ' + (m.key || '') + ': ' + String(m.text || '').replace(/\s+/g, ' ').slice(0, 400); })
+      .join('\n').slice(0, 14000);
+    var st = fsDoc_('settings/main', idToken) || {};
+    var guide = (st.aiGuide && String(st.aiGuide).trim()) ? String(st.aiGuide) : AI_GUIDE_DEFAULT;
+
+    var cust = c.customer || {}, o = c.order || {};
+    var info = ['문의 유형: ' + (c.categoryLabel || ''), '고객: ' + (cust.name || '고객') + (cust.member ? ' (로그인 회원)' : ' (비회원)')];
+    if (o && (o.no || o.name)) info.push('선택한 주문: ' + [o.name, o.option, o.no, o.status].filter(Boolean).join(' / '));
+    if (c.detail) info.push('세부: ' + c.detail);
+    var convo = ms.filter(function (m) { return m.from !== 'system'; }).map(function (m) {
+      var who = m.from === 'customer' ? '고객' : m.from === 'staff' ? '직원' : '자동안내';
+      return who + ': ' + String(m.text || (m.image ? '(사진)' : '')).slice(0, 800);
+    }).join('\n');
+    var extra = String(req.hint || '').slice(0, 300);
+
+    var user = '[상담 정보]\n' + info.join('\n') + '\n\n[대화 (오래된 순)]\n' + convo +
+      (extra ? '\n\n[직원 요청]\n' + extra : '') + '\n\n위 대화의 마지막 고객 메시지에 대한 직원 답변 초안을 써 줘.';
+
+    var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-api-key': prop_('ANTHROPIC_API_KEY'), 'anthropic-version': '2023-06-01' },
+      payload: JSON.stringify({ model: prop_('AI_MODEL') || AI_MODEL, max_tokens: 700,
+        system: guide + '\n\n[매크로 — 더제이수 공식 안내 문구]\n' + macros,
+        messages: [{ role: 'user', content: user }] })
+    });
+    var j = JSON.parse(res.getContentText() || '{}');
+    if (res.getResponseCode() !== 200) throw new Error('AI 응답 오류 ' + res.getResponseCode() + ': ' + String((j.error && j.error.message) || '').slice(0, 160));
+    var text = (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('').trim();
+    if (!text) throw new Error('AI가 빈 답을 줬어요');
+    return { ok: true, text: text, left: aiLeft_(email), limit: aiLimit_() };
+  } catch (err) {
+    // 실패하면 횟수를 돌려줘요
+    lock.waitLock(20000);
+    try { setProp_(key, String(Math.max(0, Number(prop_(key) || 1) - 1))); } finally { lock.releaseLock(); }
+    throw err;
+  }
 }

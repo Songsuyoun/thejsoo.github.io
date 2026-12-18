@@ -94,6 +94,9 @@
   .sys{align-self:center;font-size:12px;color:#3D3935;background:#ECE8E0;border-radius:14px;padding:6px 14px;display:flex;align-items:center;gap:6px}
   .m.cust .ocard a{color:#231F20}
   .ocard{margin-top:6px;border-top:1px solid #ECEAE7;padding-top:6px;font-size:12px;color:#5A5651}
+  .aibtn{flex-shrink:0;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:58px;border:1px solid #E2DFDB;background:#F8F7F5;border-radius:10px;cursor:pointer;color:#231F20;font-size:11px;padding:4px 2px}
+  .aibtn span{font-size:15px;line-height:16px}.aibtn b{font-weight:600;font-size:11px}.aibtn i{font-style:normal;font-size:10px;color:#8A8178}
+  .aibtn:hover{background:#EFEBE4}.aibtn.busy{opacity:.55;cursor:wait}.aibtn.off{opacity:.4;cursor:not-allowed}
   .composer{position:relative;background:#fff;border-top:1px solid #E2DFDB;padding:10px 22px 14px;display:flex;flex-direction:column;gap:8px}
   .favs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .favs span{font-size:12px;color:#6B6762}
@@ -296,6 +299,7 @@
           <div class="pop hidden" id="pop"></div>
           <div class="favs" id="favs"></div>
           <div class="row">
+            <button type="button" class="aibtn" id="aiBtn" title="꼭 필요할 때만 써 주세요 · 초안은 꼭 읽고 고친 뒤 보내기"><span>✨</span><b>AI 초안</b><i id="aiLeft"></i></button>
             <label class="sr" for="reply">답변 입력</label>
             <textarea id="reply" placeholder="답변을 입력하세요 · / 로 매크로 · Enter 전송, Shift+Enter 줄바꿈"></textarea>
             <button type="button" class="attach" id="attachBtn" title="사진 보내기" aria-label="사진 보내기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3.2"/><path d="M8 5l1.5-2h5L16 5"/></svg></button>
@@ -434,9 +438,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261218c"></script>
-<script src="config.js?v=20261218c"></script>
-<script src="store.js?v=20261218c"></script>
+<script src="firebase-config.js?v=20261218d"></script>
+<script src="config.js?v=20261218d"></script>
+<script src="store.js?v=20261218d"></script>
 <script>
 (function () {
   'use strict';
@@ -862,6 +866,34 @@
   /* ── 카페24 주문 (Apps Script 다리) ── */
   var c24 = {};   // 상담별 조회 결과 {key, q, loading, orders, error}
   /* 답변 알림톡: 직원이 답하면 고객에게 '답변 도착' 알림 (고객이 보고 있거나 30분 안에 보냈으면 건너뜀) */
+  /* ── AI 답변 초안 (서버에서 직원별 하루 횟수 제한) ── */
+  var aiBusy = false;
+  function aiPaint(left, limit) { if (left == null) return; $('aiLeft').textContent = left + '/' + limit; $('aiBtn').classList.toggle('off', left <= 0); }
+  function aiCall(body) {
+    return firebase.auth().currentUser.getIdToken().then(function (tok) {
+      body.idToken = tok;
+      return fetch(window.JSOO_CAFE24_BRIDGE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+    }).then(function (r) { return r.json(); });
+  }
+  if (window.JSOO_CAFE24_BRIDGE) setTimeout(function () { aiCall({ action: 'aiLeft' }).then(function (j) { if (j && j.ok) aiPaint(j.left, j.limit); }, function () {}); }, 1500);
+  $('aiBtn').onclick = function () {
+    if (aiBusy || !state.sel) return;
+    if ($('aiBtn').classList.contains('off')) { toast('오늘 AI 초안 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요'); return; }
+    if (!window.JSOO_CAFE24_BRIDGE) { toast('AI 초안을 쓸 수 없어요 (서버 연결 없음)'); return; }
+    var cid = state.sel, hint = $('reply').value.trim();
+    aiBusy = true; $('aiBtn').classList.add('busy'); $('aiBtn').querySelector('b').textContent = '작성 중…';
+    aiCall({ action: 'aiDraft', convId: cid, hint: hint.length <= 300 ? hint : '' }).then(function (j) {
+      if (j && j.left != null) aiPaint(j.left, j.limit);
+      if (!j || !j.ok) { toast((j && j.error) || 'AI 초안을 만들지 못했어요'); return; }
+      if (state.sel !== cid) { toast('다른 상담으로 옮겨서 초안을 넣지 않았어요'); return; }
+      var cur = $('reply').value.trim();
+      $('reply').value = cur && cur !== hint ? cur + '\n\n' + j.text : j.text;
+      $('reply').focus(); $('reply').dispatchEvent(new Event('input'));
+      toast('AI 초안을 넣었어요 · 꼭 읽고 고친 뒤 보내 주세요 (오늘 ' + j.left + '번 남음)');
+    }, function () { toast('AI 초안을 만들지 못했어요. 잠시 뒤 다시 해 주세요'); })
+      .then(function () { aiBusy = false; $('aiBtn').classList.remove('busy'); $('aiBtn').querySelector('b').textContent = 'AI 초안'; });
+  };
+
   var notifyBusy = {};
   S.onStaffReply = function (cid) {
     if (!window.JSOO_CAFE24_BRIDGE || notifyBusy[cid]) return;
