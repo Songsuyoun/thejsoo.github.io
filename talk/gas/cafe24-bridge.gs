@@ -524,3 +524,116 @@ function aiDraft_(req, idToken, email) {
     throw err;
   }
 }
+
+
+/* ── 6. 운영 알림 (슬랙 JSoo Alert) · 매일 백업 ──
+ * 스크립트 속성 SLACK_WEBHOOK = JSoo Alert 웹훅 주소 (공개 코드에 넣지 않아요)
+ * 처음 한 번: 편집기에서 installOps 실행(드라이브 권한 승인) → 1시간마다 healthCheck, 매일 새벽 3시 backupDaily
+ */
+function slack_(text) {
+  var u = prop_('SLACK_WEBHOOK');
+  if (!u || !text) return;
+  UrlFetchApp.fetch(u, { method: 'post', contentType: 'application/json; charset=utf-8', payload: JSON.stringify({ text: text }), muteHttpExceptions: true });
+}
+function nowKst_() { return Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM/dd HH:mm'); }
+// 문제가 생기면 한 번 알리고(6시간마다 다시), 풀리면 복구 알림을 한 번 보내요
+function alertState_(key, bad, badMsg, okMsg) {
+  var k = 'ALERT_' + key, was = prop_(k);
+  if (bad) {
+    if (!was || Date.now() - Number(was) > 6 * 3600e3) { slack_(badMsg + '\n🕐 ' + nowKst_()); setProp_(k, String(Date.now())); }
+  } else if (was) {
+    PropertiesService.getScriptProperties().deleteProperty(k);
+    if (okMsg) slack_(okMsg + '\n🕐 ' + nowKst_());
+  }
+}
+
+function healthCheck() {
+  // 1) 카페24 연결
+  if (prop_('CAFE24_REFRESH_TOKEN')) {
+    var err = '';
+    try { api_('/admin/orders/count?start_date=' + ymd_(new Date(Date.now() - 864e5)) + '&end_date=' + ymd_(new Date())); }
+    catch (e) { err = String(e.message || e).slice(0, 120); }
+    alertState_('CAFE24', !!err,
+      '⚠️ *[확인필요] 더제이수 톡 · 카페24 연결 끊김*\n직원 화면 주문 조회와 배송 자동 안내가 멈췄어요.\nClaude에게 "카페24 다시 연결해줘"라고 해 주세요. (' + err + ')',
+      '✅ *[복구] 더제이수 톡 · 카페24 연결 정상*');
+  }
+  // 2) 솔라피 잔액
+  if (prop_('SOLAPI_API_KEY')) {
+    var min = Number(prop_('SOLAPI_MIN') || 5000), bal = null, serr = '';
+    try { var b = solapi_('get', '/cash/v1/balance'); bal = Number(b.balance || 0) + Number(b.point || 0); }
+    catch (e) { serr = String(e.message || e).slice(0, 120); }
+    alertState_('SOLAPI_API', !!serr, '⚠️ *[확인필요] 솔라피 잔액을 확인하지 못했어요*\n' + serr, '');
+    if (bal !== null) alertState_('SOLAPI', bal < min,
+      '⚠️ *[확인필요] 솔라피 잔액 부족*\n남은 잔액 ' + Math.round(bal).toLocaleString() + '원 (기준 ' + min.toLocaleString() + '원)\n알림톡·문자가 멈추기 전에 솔라피에서 충전해 주세요.',
+      '✅ *[복구] 솔라피 잔액 충전 확인* (' + Math.round(bal).toLocaleString() + '원)');
+  }
+  // 3) 1분 자동 처리(sweep)가 멈췄는지
+  var at = prop_('SWEEP_AT');
+  if (at) {
+    var last = new Date(at.replace(' ', 'T') + '+09:00').getTime();
+    alertState_('SWEEP', Date.now() - last > 30 * 60e3,
+      '⚠️ *[확인필요] 더제이수 톡 자동 처리 멈춤*\n자동 종료·배송 자동 안내가 30분 넘게 돌지 않았어요. (마지막 ' + at + ')',
+      '✅ *[복구] 더제이수 톡 자동 처리 정상*');
+  }
+}
+
+// Firestore 문서 전체 목록 (페이지 넘기며)
+function listAll_(path) {
+  var out = [], token = '';
+  do {
+    var r = fsAdmin_('get', '/' + path + '?pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+    (r.documents || []).forEach(function (d) { out.push(doc_(d)); });
+    token = r.nextPageToken || '';
+  } while (token);
+  return out;
+}
+// 드라이브 '더제이수톡 백업' 폴더 (이 스크립트가 만든 파일만 다뤄요: drive.file 권한)
+function driveApi_(method, url, payload, ctype) {
+  var opt = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
+  if (payload) { opt.payload = payload; opt.contentType = ctype || 'application/json'; }
+  var res = UrlFetchApp.fetch(url, opt);
+  if (res.getResponseCode() >= 300) throw new Error('drive ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 160));
+  return JSON.parse(res.getContentText() || '{}');
+}
+function backupFolder_() {
+  var id = prop_('BACKUP_FOLDER');
+  if (id) return id;
+  var f = driveApi_('post', 'https://www.googleapis.com/drive/v3/files', JSON.stringify({ name: '더제이수톡 백업', mimeType: 'application/vnd.google-apps.folder' }));
+  setProp_('BACKUP_FOLDER', f.id);
+  return f.id;
+}
+function saveBackup_(name, data) {
+  var b = 'jsootalk' + Date.now();
+  var body = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: name, parents: [backupFolder_()] }) +
+    '\r\n--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(data) + '\r\n--' + b + '--';
+  return driveApi_('post', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', Utilities.newBlob(body).getBytes(), 'multipart/related; boundary=' + b);
+}
+// 매일: 설정·매크로·직원 전체 + 최근 3일 사이 바뀐 상담(메시지 포함). 처음 한 번은 backupAll 로 전체.
+function backupDaily(sinceMs) {
+  var since = typeof sinceMs === 'number' ? sinceMs : Date.now() - 3 * 864e5;
+  try {
+    var convs = listAll_('conversations').filter(function (c) { return new Date(c._updateTime).getTime() >= since; });
+    convs.forEach(function (c) { c.messages = listAll_('conversations/' + c.id + '/messages'); });
+    var data = { at: new Date().toISOString(), since: new Date(since).toISOString(),
+      macros: listAll_('macros'), settings: listAll_('settings'), public: listAll_('public'), staff: listAll_('staff'), conversations: convs };
+    var name = (since === 0 ? '전체_' : '') + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd_HHmm') + '.json';
+    saveBackup_(name, data);
+    alertState_('BACKUP', false, '', '✅ *[복구] 더제이수 톡 백업 정상*');
+    return name + ' · 상담 ' + convs.length + '건';
+  } catch (e) {
+    alertState_('BACKUP', true, '⚠️ *[확인필요] 더제이수 톡 매일 백업 실패*\n' + String(e.message || e).slice(0, 160), '');
+    throw e;
+  }
+}
+function backupAll() { return backupDaily(0); }
+
+function installOps() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (['healthCheck', 'backupDaily'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('healthCheck').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('backupDaily').timeBased().atHour(3).everyDays(1).inTimezone('Asia/Seoul').create();
+  healthCheck();
+  return '1시간마다 점검 + 매일 새벽 3시 백업 시작 · ' + backupAll();
+}
+function testSlack() { slack_('✅ *[테스트] 더제이수 톡 운영 알림 연결 완료*\n카페24 연결·솔라피 잔액·자동 처리·백업에 문제가 생기면 여기로 알려드릴게요.\n🕐 ' + nowKst_()); return 'sent'; }
