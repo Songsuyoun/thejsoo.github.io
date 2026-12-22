@@ -68,8 +68,10 @@
     function str(v, def) { return typeof v === 'string' && v.trim() ? v : def; }
     CFG.greeting = str(d.greeting, b.greeting);
     CFG.homeWelcome = str(d.homeWelcome, b.homeWelcome);
-    CFG.receivedMessage = str(d.receivedMessage, b.receivedMessage);
-    CFG.offHoursMessage = str(d.offHoursMessage, b.offHoursMessage);
+    // 예전 기본 문구가 저장돼 있으면 새 기본 문구(친절한 버전)를 써요 (12/22 변경)
+    var OLD = { r: '문의가 접수됐어요. 담당자가 확인 후 답변드릴게요.', o: '지금은 상담 시간이 아니에요. {다음운영} 답변드릴게요. 답변이 오면 카톡으로 알려드려요.' };
+    CFG.receivedMessage = d.receivedMessage === OLD.r ? b.receivedMessage : str(d.receivedMessage, b.receivedMessage);
+    CFG.offHoursMessage = d.offHoursMessage === OLD.o ? b.offHoursMessage : str(d.offHoursMessage, b.offHoursMessage);
     CFG.autoClose = {
       on: typeof d.autoCloseOn === 'boolean' ? d.autoCloseOn : b.autoClose.on !== false,
       hours: +d.autoCloseHours > 0 ? +d.autoCloseHours : b.autoClose.hours,
