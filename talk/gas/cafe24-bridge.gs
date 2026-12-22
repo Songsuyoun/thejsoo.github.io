@@ -628,3 +628,23 @@ function installOps() {
   return '1시간마다 점검 + 매일 새벽 3시 백업 시작 · ' + backupAll();
 }
 function testSlack() { slack_('✅ *[테스트] 더제이수 톡 운영 알림 연결 완료*\n카페24 연결·솔라피 잔액·자동 처리·백업에 문제가 생기면 여기로 알려드릴게요.\n🕐 ' + nowKst_()); return 'sent'; }
+
+// 점검용: 최근 배송중 주문의 우체국 송장 하나로 위치 조회를 시험해요 (편집기에서 실행)
+function testTrace() {
+  var end = new Date(), start = new Date(Date.now() - 7 * 864e5);
+  var j = api_('/admin/orders?start_date=' + ymd_(start) + '&end_date=' + ymd_(end) + '&embed=items&limit=50&order_status=N30,N40');
+  var no = '';
+  (j.orders || []).some(function (o) { return (o.items || []).some(function (it) { var t = String(it.tracking_no || '').replace(/\D/g, ''); if (/^\d{13}$/.test(t)) { no = t; return true; } }); });
+  if (!no) return '최근 7일 배송중 우체국 송장이 없어요';
+  CacheService.getScriptCache().remove('TRACE_' + no);
+  var url = 'http://openapi.epost.go.kr/trace/retrieveLongitudinalCombinedService/retrieveLongitudinalCombinedService/getLongitudinalCombinedList?ServiceKey=' + encodeURIComponent(prop_('EPOST_KEY')) + '&rgist=' + no;
+  var raw = UrlFetchApp.fetch(url, { muteHttpExceptions: true }).getContentText();
+  var tr = null; try { tr = parseTrace_(raw); } catch (e) {}
+  Logger.log('RAW ' + raw.slice(0, 1500));
+  Logger.log('PARSED ' + JSON.stringify(tr));
+  Logger.log('LINE ' + traceLine_(tr));
+  return traceLine_(tr) || raw.slice(0, 300);
+}
+function testSolapiBalance() {
+  try { Logger.log(JSON.stringify(solapi_('get', '/cash/v1/balance'))); } catch (e) { Logger.log('ERR ' + e.message); }
+}
