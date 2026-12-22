@@ -251,8 +251,10 @@ function notify_(req, idToken) {
     var key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
     fsPatch_(cid, idToken, { linkKey: { stringValue: key }, notifiedAt: { integerValue: String(now) } });
     try {
-      var msg = { to: phone, kakaoOptions: { pfId: SOLAPI_PFID, templateId: SOLAPI_TEMPLATE, disableSms: true,
-        variables: { '#{고객명}': name, '#{링크키}': cid + '.' + key } } };
+      // 알림톡이 안 가면(카톡 미사용 등) 문자로 대신 보내요 — 문자에는 버튼이 없어서 링크를 본문에 넣어요
+      var msg = { to: phone, kakaoOptions: { pfId: SOLAPI_PFID, templateId: SOLAPI_TEMPLATE, disableSms: false,
+        variables: { '#{고객명}': name, '#{링크키}': cid + '.' + key } },
+        text: '[더제이수] ' + name + '님, 문의하신 상담에 답변이 도착했어요.\n아래 링크에서 확인해 주세요.\nhttps://thejsoo.com/?talk=' + cid + '.' + key };
       if (prop_('SOLAPI_FROM')) msg.from = prop_('SOLAPI_FROM');
       var r = solapi_('post', '/messages/v4/send', { message: msg });
       var code = String(r.statusCode || '');
