@@ -230,6 +230,8 @@
   .shipc-log div{padding:5px 0;border-bottom:1px dashed #EFEAE3}
   .shipc-log div span{color:#9A9189;margin-right:6px}
   .shipwrap{margin:0 29px 0 29px}
+  .b.me.pickme{margin:14px 29px 4px auto;max-width:78%;font-size:14.5px}
+  .b.them.askb{background:#F6F3EE;border-radius:4px 18px 18px 18px;padding:11px 16px;margin:2px 29px 0 29px;max-width:calc(100% - 58px);align-self:flex-start;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -311,9 +313,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222i"></script>
-<script src="config.js?v=20261222i"></script>
-<script src="store.js?v=20261222i"></script>
+<script src="firebase-config.js?v=20261222j"></script>
+<script src="config.js?v=20261222j"></script>
+<script src="store.js?v=20261222j"></script>
 <script>
 (function () {
   'use strict';
@@ -561,7 +563,10 @@
     }
     // 마지막: 자세한 내용 입력
     var ask = sub && flow.sub && (sub.ask && sub.ask[flow.sub] || sub.askAll) ? ((sub.ask && sub.ask[flow.sub]) || sub.askAll) : (cat.typeAsk && !cat.needOrder && flow.type && cat.typeAsk[flow.type]) ? cat.typeAsk[flow.type] : cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : (cat.typeAsk && cat.typeAsk[flow.type]) || (flow.type === '배송 조회' ? '궁금하신 점을 남겨 주세요. 배송 현황은 바로 확인해서 알려드릴게요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.')) : cat.ask;
-    h += '<div class="b them">' + fmt(ask) + '</div>';
+    // 고른 내용을 내 말풍선으로, 질문은 상담원 말풍선으로 보여줘서 채팅처럼 보이게
+    var picked = [cat.label, flow.order && flow.order.name ? flow.order.name : '', flow.type || '', flow.sub || ''].filter(Boolean).join(' · ');
+    h += '<div class="b me pickme">' + U.esc(picked) + '</div>';
+    h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(ask) + '</div>';
     setInput(true, '내용을 입력하고 보내 주세요');
     return h;
   }
