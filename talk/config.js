@@ -78,7 +78,8 @@ window.JSOO_TALK_CONFIG = {
     phone: '010-1234-2481',
     grade: 'VIP',
     orders: [
-      { no: '20261214-0001842', date: '12월 14일', name: '울 핸드메이드 코트', option: '블랙 / FREE', status: '출고완료 · 12/15 CJ대한통운' },
+      { no: '20261214-0001842', date: '12월 14일', name: '울 핸드메이드 코트 외 1건', option: '블랙 / FREE', status: '출고완료',
+        items: [{ name: '울 핸드메이드 코트', option: '블랙 / FREE' }, { name: '캐시미어 머플러', option: '베이지' }] },
       { no: '20261202-0000731', date: '12월 2일', name: '트위드 스커트', option: '아이보리 / S', status: '배송완료' }
     ]
   },

@@ -99,6 +99,11 @@
   .thumb{width:40px;height:50px;border-radius:6px;background:#E7E4E0;flex-shrink:0}
   .order b{display:block;font-size:15px;line-height:20px}
   .order span{font-size:13px;color:#5A5651}
+  .ogroup{flex-direction:column;align-items:stretch;gap:8px;padding:12px}
+  .ohead{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:#8C847C;padding-bottom:8px;border-bottom:1px solid #EFEBE6}
+  .ohead em{font-style:normal;color:#231F20;font-weight:600;white-space:nowrap}
+  .oitem{display:flex;gap:10px;align-items:center}
+  .oitem b{display:block;font-size:15px;line-height:20px;color:#231F20}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .opt{min-height:42px;border-radius:10px;border:1px solid #D6D1C7;background:#fff;font-size:15px;cursor:pointer}
   .opt:hover{border-color:#231F20}
@@ -315,9 +320,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222o"></script>
-<script src="config.js?v=20261222o"></script>
-<script src="store.js?v=20261222o"></script>
+<script src="firebase-config.js?v=20261222p"></script>
+<script src="config.js?v=20261222p"></script>
+<script src="store.js?v=20261222p"></script>
 <script>
 (function () {
   'use strict';
@@ -335,7 +340,8 @@
     var m = e.data.jsooTalkMember;
     if (m.guest || !m.name) { shopMember = null; return; }
     var orders = Array.isArray(m.orders) ? m.orders.slice(0, 6).map(function (o) {
-      return { no: String(o.no || '').slice(0, 20), name: String(o.name || '').slice(0, 80) + (o.more > 0 ? ' 외 ' + (+o.more) + '건' : ''), option: String(o.option || '').slice(0, 80), date: String(o.date || '').slice(0, 10), status: String(o.status || '').slice(0, 20), img: /^https:\/\//.test(o.img || '') ? String(o.img).slice(0, 400) : '' };
+      return { no: String(o.no || '').slice(0, 20), name: String(o.name || '').slice(0, 80) + (o.more > 0 ? ' 외 ' + (+o.more) + '건' : ''), option: String(o.option || '').slice(0, 80), date: String(o.date || '').slice(0, 10), status: String(o.status || '').slice(0, 20), img: /^https:\/\//.test(o.img || '') ? String(o.img).slice(0, 400) : '',
+        items: Array.isArray(o.items) ? o.items.slice(0, 8).map(function (it) { return { name: String(it.name || '').slice(0, 80), option: String(it.option || '').slice(0, 80), img: /^https:\/\//.test(it.img || '') ? String(it.img).slice(0, 400) : '' }; }).filter(function (it) { return it.name; }) : [] };
     }).filter(function (o) { return /^\d{8}-\d{7}$/.test(o.no); }) : [];
     var was = !!shopMember;
     shopMember = { id: String(m.id || '').slice(0, 40), name: String(m.name).slice(0, 30), phone: String(m.phone || '').slice(0, 15), grade: String(m.grade || '').slice(0, 20), orders: orders };
@@ -578,8 +584,12 @@
     if (me().member) {
       h += '<div class="pick"><div class="q">' + U.esc(q) + '</div><div class="note">로그인 회원이라 최근 주문을 불러왔어요</div>' +
         (me().orders && me().orders.length ? me().orders.map(function (o, i) {
-          var sub = [o.option, o.date ? o.date + ' 주문' : '', o.status].filter(Boolean).join(' · ');
-          return '<button class="order" data-order="' + i + '">' + (o.img ? '<img class="thumb" src="' + U.esc(o.img) + '" alt="" style="object-fit:cover">' : '<span class="thumb"></span>') + '<span><b>' + U.esc(o.name) + '</b><span>' + U.esc(sub) + '</span></span></button>';
+          var its = o.items && o.items.length ? o.items : [{ name: o.name, option: o.option, img: o.img }];
+          var head = '<span class="ohead"><span>' + U.esc([o.date ? o.date + ' 주문' : '', o.no].filter(Boolean).join(' · ')) + '</span>' + (o.status ? '<em>' + U.esc(o.status) + '</em>' : '') + '</span>';
+          var rows = its.map(function (it) {
+            return '<span class="oitem">' + (it.img ? '<img class="thumb" src="' + U.esc(it.img) + '" alt="" style="object-fit:cover">' : '<span class="thumb"></span>') + '<span><b>' + U.esc(it.name) + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</span></span>';
+          }).join('');
+          return '<button class="order ogroup" data-order="' + i + '">' + head + rows + '</button>';
         }).join('') : '<div class="note">최근 6개월 주문이 없어요. 주문번호를 아시면 아래 \'목록에 없어요\'를 눌러 알려 주세요.</div>') + '<button class="link" data-order="none">목록에 없어요</button></div>';
       setInput(false, '주문을 골라 주세요');
     } else {

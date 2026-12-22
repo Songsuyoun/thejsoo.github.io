@@ -69,7 +69,24 @@
       });
       var opt = txt(box.querySelector('.option, .optionStr, .product_option')).replace(/^\[?옵션\]?\s*:?\s*/, '');
       var img = box.querySelector('img'); img = img ? img.src : '';
-      out.push({ no: no, date: date[0] ? date[1] + '-' + date[2] + '-' + date[3] : '', name: names[0] || ('주문번호 ' + no), more: Math.max(0, names.length - 1), option: opt.slice(0, 80), status: (all.match(STAT) || [''])[0], img: /^https?:/.test(img) ? img : '' });
+      out.push({ no: no, date: date[0] ? date[1] + '-' + date[2] + '-' + date[3] : '', name: names[0] || ('주문번호 ' + no), more: Math.max(0, names.length - 1), option: opt.slice(0, 80), status: (all.match(STAT) || [''])[0], img: /^https?:/.test(img) ? img : '', items: [] });
+    });
+    // 주문 안의 상품 전부: 화면 순서대로 읽으며 상품 링크를 바로 앞 주문번호에 붙여요 (PC 표·모바일 묶음 둘 다)
+    var byNo = {}; out.forEach(function (o) { byNo[o.no] = o; });
+    var cur = null, seenP = {};
+    Array.prototype.forEach.call(d.body ? d.body.querySelectorAll('*') : [], function (el) {
+      if (el.children.length <= 2) {
+        var m = txt(el).match(/^\[?(\d{8}-\d{7})\]?$/) || (el.tagName === 'A' && (el.getAttribute('href') || '').match(/order_id=(\d{8}-\d{7})/));
+        if (m && byNo[m[1]]) { cur = byNo[m[1]]; return; }
+      }
+      if (!cur || el.tagName !== 'A' || !/product_no=\d+/.test(el.getAttribute('href') || '')) return;
+      var nm = txt(el).replace(/^상품명\s*:?\s*/, '');
+      if (!nm || nm.length < 2 || nm.length > 80 || /^\d/.test(nm)) return;
+      var row = el.closest('tr, li, .xans-record-') || el.parentElement;
+      var key = cur.no + '|' + nm + '|' + txt(row).slice(0, 60);
+      if (seenP[key] || cur.items.length >= 8) return; seenP[key] = 1;
+      var im = row.querySelector('img'), op = txt(row.querySelector('.option, .optionStr, .product_option, .displaynone ~ p')).replace(/^\[?옵션\]?\s*:?\s*/, '');
+      cur.items.push({ name: nm, option: op.slice(0, 80), img: im && /^https?:/.test(im.src) ? im.src : '' });
     });
     return out.slice(0, 6);
   }
