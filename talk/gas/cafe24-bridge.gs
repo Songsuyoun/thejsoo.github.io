@@ -635,7 +635,7 @@ function testTrace() {
   var end = new Date(), start = new Date(Date.now() - 7 * 864e5);
   var j = api_('/admin/orders?start_date=' + ymd_(start) + '&end_date=' + ymd_(end) + '&embed=items&limit=50&order_status=N30,N40');
   var no = '';
-  (j.orders || []).some(function (o) { return (o.items || []).some(function (it) { var t = String(it.tracking_no || '').replace(/\D/g, ''); if (/^\d{13}$/.test(t)) { no = t; return true; } }); });
+  (j.orders || []).some(function (o) { return (o.items || []).some(function (it) { var t = String(it.tracking_no || '').replace(/\D/g, ''); if (/^\d{13}$/.test(t)) { no = t; Logger.log('ORDER ' + o.order_id); return true; } }); });
   if (!no) return '최근 7일 배송중 우체국 송장이 없어요';
   CacheService.getScriptCache().remove('TRACE_' + no);
   var url = 'http://openapi.epost.go.kr/trace/retrieveLongitudinalCombinedService/retrieveLongitudinalCombinedService/getLongitudinalCombinedList?ServiceKey=' + encodeURIComponent(prop_('EPOST_KEY')) + '&rgist=' + no;
