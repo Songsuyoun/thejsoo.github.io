@@ -109,6 +109,9 @@
   .ocheck input:checked + .ckbox{background:#231F20;border-color:#231F20}
   .ocheck input:checked + .ckbox::after{content:'';width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
   .ocheck input:focus-visible + .ckbox{outline:2px solid #9A7B5F;outline-offset:2px}
+  .ohint{font-size:13px;line-height:1.5;color:#5A5651;background:#F6F1EA;border:1px solid #E6DFD5;border-radius:10px;padding:10px 12px;text-align:center;animation:ohin .2s ease}
+  .ohint b{color:#231F20}
+  @keyframes ohin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
   #pickItemsBtn{margin-top:4px}#pickItemsBtn:disabled{opacity:.4;cursor:default}
   .ohead em{font-style:normal;color:#231F20;font-weight:600;white-space:nowrap}
   .oitem{display:flex;gap:10px;align-items:center}
@@ -329,9 +332,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222q"></script>
-<script src="config.js?v=20261222q"></script>
-<script src="store.js?v=20261222q"></script>
+<script src="firebase-config.js?v=20261222r"></script>
+<script src="config.js?v=20261222r"></script>
+<script src="store.js?v=20261222r"></script>
 <script>
 (function () {
   'use strict';
@@ -596,13 +599,14 @@
     var h = '', q = cat.orderAsk || cat.ask;
     if (me().member && cat.pickItems && me().orders && me().orders.length) {
       // 교환·반품: 주문별 묶음 안에서 상품을 체크박스로 골라요 (한 번에 한 주문만)
-      h += '<div class="pick"><div class="q">' + U.esc(cat.itemAsk || q) + '</div><div class="note">한 주문 안에서 여러 상품을 함께 고를 수 있어요</div>' +
+      h += '<div class="pick"><div class="q">' + U.esc(cat.itemAsk || q) + '</div><div class="note">같은 주문 안에서는 여러 상품을 함께 고를 수 있어요</div>' +
         me().orders.map(function (o, i) {
           var its = o.items && o.items.length ? o.items : [{ name: o.name, option: o.option, img: o.img }];
           return '<div class="order ogroup">' + ohead(o) + its.map(function (it, j) {
             return '<label class="oitem ocheck"><input type="checkbox" data-oi="' + i + '" data-ii="' + j + '"><span class="ckbox"></span>' + othumb(it) + '<span><b>' + U.esc(it.name) + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</span></label>';
           }).join('') + '</div>';
         }).join('') +
+        '<div class="ohint" id="oHint" hidden>다른 주문 상품은 따로 문의해 주세요.<br>이 문의를 보낸 뒤 <b>+ 새 문의</b>로 남겨 주세요.</div>' +
         '<button class="small" id="pickItemsBtn" disabled>상품을 골라 주세요</button><button class="link" data-order="none">목록에 없어요</button></div>';
       setInput(false, '상품을 골라 주세요');
     } else if (me().member) {
@@ -666,7 +670,12 @@
     var ckAll = document.querySelectorAll('input[data-oi]'), pb = $('pickItemsBtn');
     ckAll.forEach(function (ck) {
       ck.onchange = function () {
-        if (ck.checked) ckAll.forEach(function (x) { if (x.getAttribute('data-oi') !== ck.getAttribute('data-oi')) x.checked = false; });
+        if (ck.checked) {
+          var other = false;
+          ckAll.forEach(function (x) { if (x.getAttribute('data-oi') !== ck.getAttribute('data-oi') && x.checked) { x.checked = false; other = true; } });
+          var hint = $('oHint');
+          if (other && hint) { hint.hidden = false; clearTimeout(hint._t); hint._t = setTimeout(function () { hint.hidden = true; }, 6000); }
+        }
         var n = document.querySelectorAll('input[data-oi]:checked').length;
         pb.disabled = !n; pb.textContent = n ? '선택한 상품 ' + n + '개로 문의하기' : '상품을 골라 주세요';
       };
