@@ -107,6 +107,7 @@ function doPost(e) {
   var out;
   try {
     var req = JSON.parse(e.postData.contents || '{}');
+    if (req.action === 'shipNow') return ContentService.createTextOutput(JSON.stringify(shipNow_(req))).setMimeType(ContentService.MimeType.JSON);
     var staff = verifyStaff_(req.idToken);
     if (!staff) throw new Error('등록된 직원만 조회할 수 있어요');
     if (req.action === 'notify') out = notify_(req, req.idToken);
@@ -413,15 +414,24 @@ function sweep() {
     });
 
     // 2) 배송 조회 자동 답변 (카페24 연결돼 있을 때만)
-    if (wf.shipOn !== false && prop_('CAFE24_REFRESH_TOKEN')) query_('status', 'waiting').forEach(function (c) {
-      if (c.category !== 'delivery' || c.autoShip) return;
-      if (c.detail && c.detail !== '배송 조회') return;
+    if (wf.shipOn !== false && prop_('CAFE24_REFRESH_TOKEN')) query_('status', 'waiting').forEach(function (c) { shipOne_(c, now); });
+    setProp_('SWEEP_AT', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'));
+  } finally { lock.releaseLock(); }
+}
+
+
+
+// 배송 조회 자동 안내 한 건 (1분 sweep 과 고객 화면 shipNow 가 같이 써요)
+function shipOne_(c, now) {
+      if (c.category !== 'delivery' || c.autoShip) return false;
+      if (c.detail && c.detail !== '배송 조회') return false;
       var no = c.order && c.order.no;
-      if (!/^\d{8}-\d{7}$/.test(no || '') || now - (c.createdAt || 0) > 6 * 3600000) return;
+      if (!/^\d{8}-\d{7}$/.test(no || '') || now - (c.createdAt || 0) > 6 * 3600000) return false;
       var o;
       try { o = findOrders_({ orderNo: no })[0]; } catch (e) { o = null; }
-      if (!o || !o.items || !o.items.length) {   // 주문을 못 찾으면 다시 시도하지 않게 표시만
-        commitBot_(c, [], { autoShip: now }); return;
+      if (!o || !o.items || !o.items.length) {
+        var miss = '주문 정보를 바로 찾지 못했어요. 담당자가 확인 후 배송 현황을 안내드릴게요.';
+        return commitBot_(c, [{ text: miss }], { autoShip: now, updatedAt: '@now', lastText: miss });
       }
       var lines = o.items.slice(0, 6).map(function (it) {
         var st = it.statusText || it.status || '';
@@ -433,12 +443,27 @@ function sweep() {
       var text = '📦 주문하신 상품의 배송 현황이에요 (주문번호 ' + o.no + ')\n' + lines + '\n\n' +
         (allTr ? '📍 표시는 우체국에서 방금 확인한 현재 위치예요.' : anyInv ? '송장번호로 택배사 홈페이지에서 실시간 위치를 확인하실 수 있어요.' : '아직 출고 전인 상품은 출고되면 송장번호를 알려드릴게요.') +
         '\n추가로 궁금하신 점을 남겨 주시면 담당자가 확인해 드릴게요.';
-      commitBot_(c, [{ text: text, ship: JSON.stringify(shipData_(o)) }], { autoShip: now, updatedAt: '@now', lastText: text });
-    });
-    setProp_('SWEEP_AT', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'));
-  } finally { lock.releaseLock(); }
+      return commitBot_(c, [{ text: text, ship: JSON.stringify(shipData_(o)) }], { autoShip: now, updatedAt: '@now', lastText: text });
 }
 
+// 고객 화면: 배송 조회를 고르면 바로 불러요. 고객 본인 상담인지 고객 로그인 열쇠로 확인해요.
+function shipNow_(req) {
+  var cid = String(req.cid || '');
+  if (!/^[A-Za-z0-9]{10,40}$/.test(cid) || !req.idToken) throw new Error('잘못된 요청');
+  for (var i = 0; i < 5; i++) {
+    var res = UrlFetchApp.fetch(fsUrl_('conversations/' + cid), { headers: { Authorization: 'Bearer ' + req.idToken }, muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) break;
+    if (res.getResponseCode() !== 404 || i === 4) throw new Error('상담을 확인하지 못했어요');
+    Utilities.sleep(1200);
+  }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: true, later: true };
+  try {
+    var c = doc_(fsAdmin_('get', '/conversations/' + cid));
+    if (!prop_('CAFE24_REFRESH_TOKEN')) return { ok: true, sent: false };
+    return { ok: true, sent: !!shipOne_(c, Date.now()) };
+  } finally { lock.releaseLock(); }
+}
 
 /* ── 4. AI 답변 초안 (Claude API) ── */
 var AI_MODEL = 'claude-sonnet-5-5';

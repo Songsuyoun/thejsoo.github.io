@@ -313,9 +313,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222j"></script>
-<script src="config.js?v=20261222j"></script>
-<script src="store.js?v=20261222j"></script>
+<script src="firebase-config.js?v=20261222k"></script>
+<script src="config.js?v=20261222k"></script>
+<script src="store.js?v=20261222k"></script>
 <script>
 (function () {
   'use strict';
@@ -629,15 +629,31 @@
       };
     });
     document.querySelectorAll('[data-type]').forEach(function (b) {
-      b.onclick = function () { flow.type = b.getAttribute('data-type'); render(); };
+      b.onclick = function () {
+        flow.type = b.getAttribute('data-type');
+        // 배송 조회: 주문만 골랐으면 입력 없이 바로 배송 카드를 불러와요
+        if (flow.cat === 'delivery' && flow.type === '배송 조회' && flow.order && flow.order !== 'none' && /^\d{8}-\d{7}$/.test(flow.order.no || '')) { send('배송 현황을 알려 주세요', { ship: true }); return; }
+        render();
+      };
     });
     document.querySelectorAll('[data-sub]').forEach(function (b) {
       b.onclick = function () { flow.sub = b.getAttribute('data-sub'); render(); };
     });
   }
 
+  // 배송 카드를 바로 불러달라고 다리(Apps Script)에 요청 — 실패해도 1분 안에 자동 처리가 다시 해요
+  function askShipNow(cid) {
+    if (!window.JSOO_CAFE24_BRIDGE || !window.firebase || !firebase.auth().currentUser) return;
+    setTimeout(function () {
+      firebase.auth().currentUser.getIdToken().then(function (tok) {
+        return fetch(window.JSOO_CAFE24_BRIDGE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'shipNow', idToken: tok, cid: cid }) });
+      }).catch(function () {});
+    }, 800);
+  }
+
   /* 보내기 */
-  function send(text) {
+  function send(text, opts) {
+    opts = opts || {};
     text = text.trim();
     if (!text) return;
     var who = me();
@@ -652,7 +668,12 @@
       S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type + (flow.sub ? ' · ' + flow.sub : '') } : null });
       S.addMessage(c.id, { from: 'customer', text: text, page: pageForMessage(c.id) });
       var st = H.state();
-      S.addMessage(c.id, { from: 'bot', text: st.open ? CFG.receivedMessage : (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
+      if (opts.ship) {
+        S.addMessage(c.id, { from: 'bot', text: '📦 배송 현황을 확인하고 있어요. 잠시만 기다려 주세요.' });
+        askShipNow(c.id);
+      } else {
+        S.addMessage(c.id, { from: 'bot', text: st.open ? CFG.receivedMessage : (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
+      }
       flow = null;
     } else {
       S.addMessage(convId, { from: 'customer', text: text, page: pageForMessage(convId) });
