@@ -587,26 +587,17 @@ function listAll_(path) {
   } while (token);
   return out;
 }
-// 드라이브 '더제이수톡 백업' 폴더 (이 스크립트가 만든 파일만 다뤄요: drive.file 권한)
-function driveApi_(method, url, payload, ctype) {
-  var opt = { method: method, muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } };
-  if (payload) { opt.payload = payload; opt.contentType = ctype || 'application/json'; }
-  var res = UrlFetchApp.fetch(url, opt);
-  if (res.getResponseCode() >= 300) throw new Error('drive ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 160));
-  return JSON.parse(res.getContentText() || '{}');
-}
+// 드라이브 '더제이수톡 백업' 폴더 — 고급 서비스 Drive(v3) 사용, drive.file 권한(이 스크립트가 만든 파일만)
 function backupFolder_() {
   var id = prop_('BACKUP_FOLDER');
   if (id) return id;
-  var f = driveApi_('post', 'https://www.googleapis.com/drive/v3/files', JSON.stringify({ name: '더제이수톡 백업', mimeType: 'application/vnd.google-apps.folder' }));
+  var f = Drive.Files.create({ name: '더제이수톡 백업', mimeType: 'application/vnd.google-apps.folder' });
   setProp_('BACKUP_FOLDER', f.id);
   return f.id;
 }
 function saveBackup_(name, data) {
-  var b = 'jsootalk' + Date.now();
-  var body = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: name, parents: [backupFolder_()] }) +
-    '\r\n--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(data) + '\r\n--' + b + '--';
-  return driveApi_('post', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', Utilities.newBlob(body).getBytes(), 'multipart/related; boundary=' + b);
+  return Drive.Files.create({ name: name, parents: [backupFolder_()], mimeType: 'application/json' },
+    Utilities.newBlob(JSON.stringify(data), 'application/json', name));
 }
 // 매일: 설정·매크로·직원 전체 + 최근 3일 사이 바뀐 상담(메시지 포함). 처음 한 번은 backupAll 로 전체.
 function backupDaily(sinceMs) {
