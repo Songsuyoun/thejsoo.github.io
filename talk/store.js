@@ -349,7 +349,7 @@
       var now = stamp();
       var c = cache.convs[convId] || {};
       var text = String(msg.text || '').slice(0, 2000);
-      var m = clean({ from: msg.from, text: text, by: msg.by || '', at: now, card: msg.card || null, page: msg.page || undefined, image: msg.image || undefined });
+      var m = clean({ from: msg.from, text: text, by: msg.by || '', at: now, card: msg.card || null, page: msg.page || undefined, image: msg.image || undefined, ship: typeof msg.ship === 'string' ? msg.ship.slice(0, 20000) : undefined });
       var batch = db.batch();
       batch.set(convRef(convId).collection('messages').doc(), m);
       var patch = { updatedAt: now, lastText: text };
@@ -577,6 +577,53 @@
       var m = Math.ceil(ms / 60000);
       if (m < 60) return m + '분';
       return Math.floor(m / 60) + '시간 ' + (m % 60) + '분';
+    },
+    /* 배송 조회 카드 — 주문(카페24)과 우체국 위치로 '오늘의집' 같은 단계 카드를 그려요 */
+    shipData: function (o) {
+      var groups = [], byInv = {};
+      (o.items || []).forEach(function (it) {
+        var key = it.invoice || '_none';
+        if (!byInv[key]) { byInv[key] = { courier: it.courier || '', invoice: it.invoice || '', shipped: it.shipped || '', delivered: it.delivered || '', status: it.statusText || it.status || '', trace: it.trace || null, items: [] }; groups.push(byInv[key]); }
+        byInv[key].items.push({ name: it.name, option: it.option || '', qty: it.qty || 1 });
+      });
+      return { no: o.no, groups: groups.slice(0, 4) };
+    },
+    shipStage: function (g) {
+      var last = g.trace && g.trace.steps && g.trace.steps[g.trace.steps.length - 1];
+      var s = String((last && last.s) || (g.trace && g.trace.state) || '');
+      if (g.delivered || /배달완료|배송완료/.test(s) || /배송완료/.test(g.status)) return 3;
+      if (/배달준비|배달중|배달 중/.test(s)) return 2;
+      if (last && !/운송장출력/.test(s)) return 1;
+      if (g.invoice && (g.shipped || /배송중/.test(g.status)) && !last) return 1;
+      return 0;
+    },
+    shipCard: function (ship) {
+      var esc = Util.esc;
+      try { if (typeof ship === 'string') ship = JSON.parse(ship); } catch (e) { return ''; }
+      if (!ship || !ship.groups) return '';
+      var wd = function (d, t) { var m = /^(\d{4})-?(\d{2})-?(\d{2})/.exec(d || ''); if (!m) return ''; var x = new Date(+m[1], +m[2] - 1, +m[3]); return (+m[2]) + '/' + (+m[3]) + '(' + '일월화수목금토'[x.getDay()] + ')' + (t ? ' ' + t : ''); };
+      var nice = function (s) { return s === '운송장출력' ? '송장 발행' : s; };
+      var LABEL = ['출고 준비', '배송 중', '배달 출발', '배송 완료'];
+      return ship.groups.map(function (g) {
+        var st = Util.shipStage(g), steps = (g.trace && g.trace.steps) || [], last = steps[steps.length - 1];
+        var head = st === 3 ? '배송이 완료됐어요' : st === 2 ? '<em>오늘</em> 도착 예정이에요' : st === 1 ? '배송 중이에요' : g.invoice ? '곧 출고돼요' : '출고 준비 중이에요';
+        var h = '<div class="shipc"><div class="shipc-h">' + head + '</div>';
+        if (g.invoice) h += '<div class="shipc-inv"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg><span>' + esc(g.courier || '택배') + ' ' + esc(g.invoice) + '</span><button type="button" class="shipc-copy" data-copy="' + esc(g.invoice) + '">복사</button></div>';
+        h += '<ol class="shipc-steps">' + LABEL.map(function (lb, i) {
+          var cls = i < st ? 'done' : i === st ? 'now' : '';
+          var sub = '';
+          if (i === st) {
+            if (last && st < 3) sub = esc((last.at || '') + (last.at ? ' · ' : '') + nice(last.s || '')) + '<br>' + esc(wd(last.d, last.t));
+            else if (st === 3 && (g.delivered || last)) sub = esc(g.delivered ? wd(g.delivered) : wd(last.d, last.t));
+            else if (st === 0 && !g.invoice) sub = '상품을 준비하고 있어요';
+            else if (st === 0 && last) sub = esc(nice(last.s) + ' · ' + wd(last.d, last.t));
+          }
+          return '<li class="' + cls + '"><b>' + lb + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</li>';
+        }).join('') + '</ol>';
+        h += '<div class="shipc-items">' + g.items.map(function (it) { return '<div>' + esc(it.name) + (it.option ? '<small>' + esc(it.option) + (it.qty > 1 ? ' · ' + it.qty + '개' : '') + '</small>' : '') + '</div>'; }).join('') + '</div>';
+        if (steps.length > 1) h += '<details class="shipc-log"><summary>이동 기록 보기</summary>' + steps.slice().reverse().map(function (x) { return '<div><span>' + esc(wd(x.d, x.t)) + '</span>' + esc(nice(x.s)) + (x.at ? ' · ' + esc(x.at) : '') + '</div>'; }).join('') + '</details>';
+        return h + '</div>';
+      }).join('');
     },
     fill: function (text, c) {
       var o = (c && c.order) || {};

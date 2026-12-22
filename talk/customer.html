@@ -203,6 +203,33 @@
   ::-webkit-scrollbar-thumb:hover{background:rgba(35,31,32,.3)}
   ::-webkit-scrollbar-button{display:none;height:0;width:0}
   ::-webkit-scrollbar-corner{background:transparent}
+  /* 배송 조회 카드 */
+  .shipc{background:#fff;border:1px solid #E6DFD5;border-radius:16px;padding:16px 16px 12px;margin-top:8px;width:100%;max-width:300px;box-sizing:border-box;color:#231F20;text-align:left;white-space:normal}
+  .shipc-h{font-size:18px;font-weight:700;letter-spacing:-.3px;margin-bottom:12px;line-height:1.35}
+  .shipc-h em{font-style:normal;color:#9A7B5F}
+  .shipc-inv{display:flex;align-items:center;gap:8px;background:#F6F3EE;border-radius:10px;padding:9px 10px;font-size:13.5px;color:#3A3532}
+  .shipc-inv span{flex:1;min-width:0;word-break:break-all}
+  .shipc-copy{flex-shrink:0;border:1px solid #DCD2C3;background:#fff;border-radius:8px;padding:5px 11px;font-size:12px;cursor:pointer;color:#231F20;font-family:inherit}
+  .shipc-steps{list-style:none;margin:16px 0 8px;padding:0 0 0 2px}
+  .shipc-steps li{position:relative;padding:0 0 18px 26px;font-size:14px;color:#BDB4AA}
+  .shipc-steps li:last-child{padding-bottom:4px}
+  .shipc-steps li::before{content:'';position:absolute;left:3px;top:4px;width:10px;height:10px;border-radius:50%;background:#E3DDD5;z-index:1}
+  .shipc-steps li::after{content:'';position:absolute;left:7px;top:10px;bottom:-4px;width:2px;background:#E3DDD5}
+  .shipc-steps li:last-child::after{display:none}
+  .shipc-steps li.done,.shipc-steps li.now{color:#231F20}
+  .shipc-steps li.done::before,.shipc-steps li.done::after{background:#231F20}
+  .shipc-steps li.now::before{background:#231F20;width:14px;height:14px;left:1px;top:2px;box-shadow:0 0 0 4px #EDE5D6}
+  .shipc-steps b{font-weight:500;display:block}
+  .shipc-steps li.now b{font-weight:700}
+  .shipc-steps span{display:block;font-size:12.5px;color:#7A716A;margin-top:3px;line-height:1.5}
+  .shipc-items{border-top:1px solid #EFEAE3;padding-top:10px;font-size:13px;line-height:1.5}
+  .shipc-items div+div{margin-top:6px}
+  .shipc-items small{display:block;color:#8C847C;font-size:12px}
+  .shipc-log{margin-top:8px;font-size:12.5px;color:#5A5651}
+  .shipc-log summary{cursor:pointer;color:#7A716A;padding:4px 0}
+  .shipc-log div{padding:5px 0;border-bottom:1px dashed #EFEAE3}
+  .shipc-log div span{color:#9A9189;margin-right:6px}
+  .shipwrap{margin:0 29px 0 29px}
 </style>
 </head>
 <body>
@@ -284,9 +311,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222g"></script>
-<script src="config.js?v=20261222g"></script>
-<script src="store.js?v=20261222g"></script>
+<script src="firebase-config.js?v=20261222h"></script>
+<script src="config.js?v=20261222h"></script>
+<script src="store.js?v=20261222h"></script>
 <script>
 (function () {
   'use strict';
@@ -441,6 +468,7 @@
     document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { d.remove(); document.removeEventListener('keydown', esc); } });
     document.body.appendChild(d);
   }
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('.shipc-copy'); if (!b) return; var v = b.getAttribute('data-copy'); var done = function () { b.textContent = '복사됨'; setTimeout(function () { b.textContent = '복사'; }, 1500); }; try { navigator.clipboard.writeText(v).then(done, function () { window.prompt('송장번호', v); }); } catch (er) { window.prompt('송장번호', v); } });
   document.addEventListener('click', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('mimg')) { e.preventDefault(); openLightbox(t.getAttribute('data-full') || t.src); } });
   function imgHtml(m) { return m.image && /^https:\/\/firebasestorage\.googleapis\.com\//.test(m.image.url) ? '<img class="mimg" loading="lazy" alt="첨부 사진" src="' + U.esc(m.image.url) + '"' + (m.image.w ? ' width="' + Math.min(220, m.image.w) + '"' : '') + '>' : ''; }
 
@@ -461,6 +489,10 @@
     if (m.page && mine) card += '<div class="pageref">📎 ' + U.esc(m.page.title || '보던 페이지') + '</div>';
     var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : (mine ? U.esc(m.text) : fmt(m.text));
     if (!mine) html += metaLine(m.from === 'staff' ? CFG.brandCs + (m.by ? ' · ' + m.by : '') : CFG.brandCs, m.at);
+    if (m.ship && !mine) {
+      var sc = U.shipCard(m.ship), sj = {}; try { sj = JSON.parse(m.ship); } catch (e) {}
+      if (sc) return html + '<div class="b them">주문하신 상품의 배송 현황이에요' + (sj.no ? '<br><small style="color:#8C847C">주문번호 ' + U.esc(sj.no) + '</small>' : '') + '</div><div class="shipwrap">' + sc + '</div><div class="b them" style="margin-top:8px">추가로 궁금하신 점을 남겨 주시면 담당자가 확인해 드릴게요.</div>';
+    }
     html += '<div class="b ' + (mine ? 'me' : 'them') + '"' + (m.image && mine ? ' style="padding:6px"' : '') + '>' + body + card + '</div>';
     if (mine) html += '<div class="at">' + U.time(m.at) + '</div>';
     return html;

@@ -161,6 +161,17 @@ function findOrders_(req) {
   }).map(function (o, oi) { addTrace_(o, oi); return o; });
 }
 
+// 배송 조회 카드용 데이터 (송장별로 묶어요) — store.js 의 U.shipData 와 같은 모양
+function shipData_(o) {
+  var groups = [], by = {};
+  (o.items || []).forEach(function (it) {
+    var k = it.invoice || '_none';
+    if (!by[k]) { by[k] = { courier: it.courier || '', invoice: it.invoice || '', shipped: it.shipped || '', delivered: it.delivered || '', status: it.statusText || it.status || '', trace: it.trace || null, items: [] }; groups.push(by[k]); }
+    by[k].items.push({ name: it.name, option: it.option || '', qty: it.qty || 1 });
+  });
+  return { no: o.no, groups: groups.slice(0, 4) };
+}
+
 /* ── 2-1. 우체국 배송 위치 (공공데이터포털 '우체국 종적 조회', 스크립트 속성 EPOST_KEY) ── */
 var traceBudget_ = 0;
 function addTrace_(o, oi) {
@@ -339,7 +350,9 @@ function commitBot_(c, texts, fields, del) {
   var base = 'projects/' + FIREBASE_PROJECT + '/databases/(default)/documents/conversations/' + c.id;
   var now = Date.now(), writes = [];
   texts.forEach(function (t, i) {
-    writes.push({ update: { name: base + '/messages/' + newId_(), fields: { from: { stringValue: t.from || 'bot' }, text: { stringValue: t.text }, by: { stringValue: '' }, at: { integerValue: String(now + i) } } } });
+    var mf = { from: { stringValue: t.from || 'bot' }, text: { stringValue: t.text }, by: { stringValue: '' }, at: { integerValue: String(now + i) } };
+    if (t.ship) mf.ship = { stringValue: t.ship };
+    writes.push({ update: { name: base + '/messages/' + newId_(), fields: mf } });
   });
   var f = {}; Object.keys(fields).forEach(function (k) { f[k] = sval_(fields[k] === '@now' ? now : fields[k]); });
   var mask = Object.keys(f).concat(del || []);
@@ -420,7 +433,7 @@ function sweep() {
       var text = '📦 주문하신 상품의 배송 현황이에요 (주문번호 ' + o.no + ')\n' + lines + '\n\n' +
         (allTr ? '📍 표시는 우체국에서 방금 확인한 현재 위치예요.' : anyInv ? '송장번호로 택배사 홈페이지에서 실시간 위치를 확인하실 수 있어요.' : '아직 출고 전인 상품은 출고되면 송장번호를 알려드릴게요.') +
         '\n추가로 궁금하신 점을 남겨 주시면 담당자가 확인해 드릴게요.';
-      commitBot_(c, [{ text: text }], { autoShip: now, updatedAt: '@now', lastText: text });
+      commitBot_(c, [{ text: text, ship: JSON.stringify(shipData_(o)) }], { autoShip: now, updatedAt: '@now', lastText: text });
     });
     setProp_('SWEEP_AT', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'));
   } finally { lock.releaseLock(); }
