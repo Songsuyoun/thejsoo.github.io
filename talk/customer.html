@@ -284,9 +284,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261218j"></script>
-<script src="config.js?v=20261218j"></script>
-<script src="store.js?v=20261218j"></script>
+<script src="firebase-config.js?v=20261222a"></script>
+<script src="config.js?v=20261222a"></script>
+<script src="store.js?v=20261222a"></script>
 <script>
 (function () {
   'use strict';
@@ -511,32 +511,44 @@
       return h;
     }
 
-    if (cat.needOrder && !flow.order) {
-      if (me().member) {
-        h += '<div class="pick"><div class="q">' + U.esc(cat.ask) + '</div><div class="note">로그인 회원이라 최근 주문을 불러왔어요</div>' +
-          (me().orders && me().orders.length ? me().orders.map(function (o, i) {
-            var sub = [o.option, o.date ? o.date + ' 주문' : '', o.status].filter(Boolean).join(' · ');
-            return '<button class="order" data-order="' + i + '">' + (o.img ? '<img class="thumb" src="' + U.esc(o.img) + '" alt="" style="object-fit:cover">' : '<span class="thumb"></span>') + '<span><b>' + U.esc(o.name) + '</b><span>' + U.esc(sub) + '</span></span></button>';
-          }).join('') : '<div class="note">최근 6개월 주문이 없어요. 주문번호를 아시면 아래 \'목록에 없어요\'를 눌러 알려 주세요.</div>') + '<button class="link" data-order="none">목록에 없어요</button></div>';
-        setInput(false, '주문을 골라 주세요');
-      } else {
-        h += '<form class="pick" id="orderNoForm"><div class="q">주문번호를 알려 주세요.</div>' +
-          '<label class="field">주문번호<input id="oNo" placeholder="예) 20261214-0001842"></label>' +
-          '<button class="small">다음</button><button type="button" class="link" data-order="none">주문번호를 몰라요</button></form>';
-        setInput(false, '주문번호를 입력해 주세요');
-      }
+    var needOrd = cat.needOrder || !!(cat.typeNeedsOrder && flow.type && cat.typeNeedsOrder[flow.type]);
+    if (cat.needOrder && !flow.order) return h + orderStep(cat);
+    if (cat.types && !flow.type) {
+      h += '<div class="pick"><div class="q">' + U.esc(cat.typesQ || '어떤 처리를 원하세요?') + '</div><div class="grid2">' +
+        cat.types.map(function (x) { return '<button class="opt" data-type="' + U.esc(x) + '">' + U.esc(x) + '</button>'; }).join('') + '</div></div>';
+      setInput(false, '원하시는 항목을 골라 주세요');
       return h;
     }
-    if (cat.types && !flow.type) {
-      h += '<div class="pick"><div class="q">어떤 처리를 원하세요?</div><div class="grid2">' +
-        cat.types.map(function (x) { return '<button class="opt" data-type="' + U.esc(x) + '">' + U.esc(x) + '</button>'; }).join('') + '</div></div>';
-      setInput(false, '원하시는 처리를 골라 주세요');
+    if (needOrd && !flow.order) return h + orderStep(cat);   // 입고 일정 → '주문한 상품'처럼 고른 뒤 주문이 필요한 경우
+    var sub = cat.subs && flow.type && cat.subs[flow.type];
+    if (sub && !flow.sub) {
+      h += '<div class="pick"><div class="q">' + U.esc(sub.q) + '</div><div class="grid2">' +
+        sub.opts.map(function (x) { return '<button class="opt" data-sub="' + U.esc(x) + '">' + U.esc(x) + '</button>'; }).join('') + '</div></div>';
+      setInput(false, '해당하는 항목을 골라 주세요');
       return h;
     }
     // 마지막: 자세한 내용 입력
-    var ask = cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : (cat.typeAsk && cat.typeAsk[flow.type]) || (flow.type === '배송 조회' ? '궁금하신 점을 남겨 주세요. 배송 현황은 바로 확인해서 알려드릴게요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.')) : cat.ask;
+    var ask = sub && flow.sub && (sub.ask && sub.ask[flow.sub] || sub.askAll) ? ((sub.ask && sub.ask[flow.sub]) || sub.askAll) : (cat.typeAsk && !cat.needOrder && flow.type && cat.typeAsk[flow.type]) ? cat.typeAsk[flow.type] : cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : (cat.typeAsk && cat.typeAsk[flow.type]) || (flow.type === '배송 조회' ? '궁금하신 점을 남겨 주세요. 배송 현황은 바로 확인해서 알려드릴게요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.')) : cat.ask;
     h += '<div class="b them">' + fmt(ask) + '</div>';
     setInput(true, '내용을 입력하고 보내 주세요');
+    return h;
+  }
+
+  function orderStep(cat) {
+    var h = '', q = cat.orderAsk || cat.ask;
+    if (me().member) {
+      h += '<div class="pick"><div class="q">' + U.esc(q) + '</div><div class="note">로그인 회원이라 최근 주문을 불러왔어요</div>' +
+        (me().orders && me().orders.length ? me().orders.map(function (o, i) {
+          var sub = [o.option, o.date ? o.date + ' 주문' : '', o.status].filter(Boolean).join(' · ');
+          return '<button class="order" data-order="' + i + '">' + (o.img ? '<img class="thumb" src="' + U.esc(o.img) + '" alt="" style="object-fit:cover">' : '<span class="thumb"></span>') + '<span><b>' + U.esc(o.name) + '</b><span>' + U.esc(sub) + '</span></span></button>';
+        }).join('') : '<div class="note">최근 6개월 주문이 없어요. 주문번호를 아시면 아래 \'목록에 없어요\'를 눌러 알려 주세요.</div>') + '<button class="link" data-order="none">목록에 없어요</button></div>';
+      setInput(false, '주문을 골라 주세요');
+    } else {
+      h += '<form class="pick" id="orderNoForm"><div class="q">주문번호를 알려 주세요.</div>' +
+        '<label class="field">주문번호<input id="oNo" placeholder="예) 20261214-0001842"></label>' +
+        '<button class="small">다음</button><button type="button" class="link" data-order="none">주문번호를 몰라요</button></form>';
+      setInput(false, '주문번호를 입력해 주세요');
+    }
     return h;
   }
 
@@ -548,7 +560,10 @@
     });
     document.querySelectorAll('[data-nav]').forEach(function (b) {
       b.onclick = function () {
-        if (b.getAttribute('data-nav') === 'reset' || (!flow.type && !flow.order)) flow = { step: 'cat' };
+        var ct = CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] || {};
+        if (b.getAttribute('data-nav') === 'reset' || (!flow.type && !flow.order && !flow.sub)) flow = { step: 'cat' };
+        else if (flow.sub) delete flow.sub;
+        else if (!ct.needOrder && flow.order) delete flow.order;
         else if (flow.type) delete flow.type;
         else delete flow.order;
         render();
@@ -579,6 +594,9 @@
     document.querySelectorAll('[data-type]').forEach(function (b) {
       b.onclick = function () { flow.type = b.getAttribute('data-type'); render(); };
     });
+    document.querySelectorAll('[data-sub]').forEach(function (b) {
+      b.onclick = function () { flow.sub = b.getAttribute('data-sub'); render(); };
+    });
   }
 
   /* 보내기 */
@@ -590,11 +608,11 @@
       // 워크플로우 완료 → 상담 생성
       var cat = CFG.categories.filter(function (x) { return x.id === flow.cat; })[0];
       var order = flow.order && flow.order !== 'none' ? flow.order : null;
-      var c = S.createConversation(who, { category: cat.id, categoryLabel: cat.label, order: order, detail: flow.type || '', page: viewPage || null });
+      var c = S.createConversation(who, { category: cat.id, categoryLabel: cat.label, order: order, detail: (flow.type || '') + (flow.sub ? ' · ' + flow.sub : ''), page: viewPage || null });
       convId = c.id;
       S.addMessage(c.id, { from: 'bot', text: CFG.greeting });
-      var summary = cat.label + (flow.type ? ' · ' + flow.type : '');
-      S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type } : null });
+      var summary = cat.label + (flow.type ? ' · ' + flow.type : '') + (flow.sub ? ' · ' + flow.sub : '');
+      S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type + (flow.sub ? ' · ' + flow.sub : '') } : null });
       S.addMessage(c.id, { from: 'customer', text: text, page: pageForMessage(c.id) });
       var st = H.state();
       S.addMessage(c.id, { from: 'bot', text: st.open ? CFG.receivedMessage : (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
