@@ -248,6 +248,9 @@
   .shipc-log div span{color:#9A9189;margin-right:6px}
   .shipwrap{margin:0 29px 0 29px}
   .b.me.pickme{margin:14px 29px 4px auto;max-width:78%;font-size:14.5px}
+  .ocardme{display:flex;flex-direction:column;gap:8px;margin:14px 29px 4px auto;width:fit-content;min-width:58%;max-width:78%;background:#fff;border:1px solid #E3D7C5;border-radius:18px 4px 18px 18px;padding:12px 14px;box-sizing:border-box}
+  .ocardme .oitem span{font-size:13px;color:#5A5651}
+  .ocardme .thumb{width:36px;height:44px}
   .b.them.askb{background:#fff;border-radius:4px 18px 18px 18px;padding:11px 16px;margin:2px 29px 0 29px;max-width:calc(100% - 58px);align-self:flex-start;box-sizing:border-box}
   .logintip{font-size:12.5px;line-height:1.5;color:#8C847C;margin-top:10px;text-align:center}
   .logintip a{color:#5A5651;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
@@ -332,9 +335,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222r"></script>
-<script src="config.js?v=20261222r"></script>
-<script src="store.js?v=20261222r"></script>
+<script src="firebase-config.js?v=20261222s"></script>
+<script src="config.js?v=20261222s"></script>
+<script src="store.js?v=20261222s"></script>
 <script>
 (function () {
   'use strict';
@@ -501,6 +504,7 @@
   function bubble(m) {
     if (m.from === 'system') return '<div class="sys">' + U.esc(m.text) + '</div>';
     var mine = m.from === 'customer';
+    if (mine && Array.isArray(m.flow) && m.flow.length) return histHtml(m.flow);
     var html = '';
     var card = '';
     if (m.card && m.card.order) {
@@ -565,15 +569,28 @@
       return h;
     }
 
+    // 지나온 단계는 지우지 않고 질문·답 말풍선으로 쌓아요 (보낸 뒤에도 같은 기록이 남아요)
+    var hist = [{ a: cat.label }];
+    if (!me().member && me().phone) hist.push({ q: '원활한 상담을 위해 성함과 연락처를 알려 주세요.', a: me().name + ' · ' + me().phone });
+    curHist = hist;
+    h += histHtml(hist.slice(1));
+    var ordEntry = function () {
+      var oq = !me().member ? '주문번호를 알려 주세요.' : (cat.pickItems && me().orders && me().orders.length ? (cat.itemAsk || cat.orderAsk || cat.ask) : (cat.orderAsk || cat.ask));
+      return flow.order === 'none' ? { q: oq, a: me().member ? '목록에 없어요' : '주문번호를 몰라요' } : { q: oq, order: histOrder(flow.order) };
+    };
+    var step = function (e) { hist.push(e); h += histHtml([e]); };
     var needOrd = cat.needOrder || !!(cat.typeNeedsOrder && flow.type && cat.typeNeedsOrder[flow.type]);
     if (cat.needOrder && !flow.order) return h + orderStep(cat);
+    if (cat.needOrder) step(ordEntry());
     if (cat.types && !flow.type) {
       h += '<div class="pick"><div class="q">' + U.esc(cat.typesQ || '어떤 처리를 원하세요?') + '</div><div class="grid2">' +
         cat.types.map(function (x) { return '<button class="opt" data-type="' + U.esc(x) + '">' + U.esc(x) + '</button>'; }).join('') + '</div></div>';
       setInput(false, '원하시는 항목을 골라 주세요');
       return h;
     }
+    if (cat.types) step({ q: cat.typesQ || '어떤 처리를 원하세요?', a: flow.type });
     if (needOrd && !flow.order) return h + orderStep(cat);   // 입고 일정 → '주문한 상품'처럼 고른 뒤 주문이 필요한 경우
+    if (needOrd && !cat.needOrder) step(ordEntry());
     var sub = cat.subs && flow.type && cat.subs[flow.type];
     if (sub && !flow.sub) {
       h += '<div class="pick"><div class="q">' + U.esc(sub.q) + '</div><div class="grid2">' +
@@ -581,18 +598,39 @@
       setInput(false, '해당하는 항목을 골라 주세요');
       return h;
     }
+    if (sub) step({ q: sub.q, a: flow.sub });
     // 마지막: 자세한 내용 입력
     var ask = sub && flow.sub && (sub.ask && sub.ask[flow.sub] || sub.askAll) ? ((sub.ask && sub.ask[flow.sub]) || sub.askAll) : (cat.typeAsk && !cat.needOrder && flow.type && cat.typeAsk[flow.type]) ? cat.typeAsk[flow.type] : cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : (cat.typeAsk && cat.typeAsk[flow.type]) || (flow.type === '배송 조회' ? '궁금하신 점을 남겨 주세요. 배송 현황은 바로 확인해서 알려드릴게요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.')) : cat.ask;
-    // 고른 내용을 내 말풍선으로, 질문은 상담원 말풍선으로 보여줘서 채팅처럼 보이게
-    var picked = [cat.label, flow.order && flow.order.name ? flow.order.name : '', flow.type || '', flow.sub || ''].filter(Boolean).join(' · ');
-    h += '<div class="b me pickme">' + U.esc(picked) + '</div>';
+    hist.push({ q: ask });
     h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(ask) + '</div>';
     setInput(true, '내용을 입력하고 보내 주세요');
     return h;
   }
 
+  var curHist = null;
+  // 대화 기록용 주문 정보 (고른 상품만, 사진 주소 포함)
+  function histOrder(o) {
+    if (!o || o === 'none') return null;
+    var its = o.items && o.items.length ? o.items : (o.name && !/^주문번호 /.test(o.name) ? [{ name: o.name, option: o.option, img: o.img }] : []);
+    return { no: String(o.no || ''), date: String(o.date || ''), status: String(o.status || ''),
+      items: its.slice(0, 8).map(function (it) { return { name: String(it.name || '').slice(0, 80), option: String(it.option || '').slice(0, 80), img: /^https:\/\//.test(it.img || '') ? String(it.img).slice(0, 400) : '' }; }) };
+  }
+  function histHtml(list) {
+    return (list || []).map(function (e) {
+      if (!e) return '';
+      var x = '';
+      if (e.q) x += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(String(e.q)) + '</div>';
+      if (e.order) {
+        var o = e.order;
+        x += '<div class="ocardme">' + ohead(o) + (o.items || []).map(function (it) {
+          return '<span class="oitem">' + othumb(it) + '<span><b>' + U.esc(it.name) + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</span></span>';
+        }).join('') + '</div>';
+      } else if (e.a) x += '<div class="b me pickme">' + U.esc(String(e.a)) + '</div>';
+      return x;
+    }).join('');
+  }
   function ohead(o) {
-    return '<span class="ohead"><span class="ono">' + (o.date ? '<span>' + U.esc(o.date) + ' 주문</span>' : '') + '<span>' + U.esc(o.no) + '</span></span>' + (o.status ? '<em>' + U.esc(o.status) + '</em>' : '') + '</span>';
+    return '<span class="ohead"><span class="ono">' + (o.date ? '<span>' + U.esc(o.date) + ' 주문</span>' : '') + '<span>' + (o.date ? '' : '주문번호 ') + U.esc(o.no) + '</span></span>' + (o.status ? '<em>' + U.esc(o.status) + '</em>' : '') + '</span>';
   }
   function othumb(it) { return it.img ? '<img class="thumb" src="' + U.esc(it.img) + '" alt="" style="object-fit:cover">' : '<span class="thumb"></span>'; }
   function orderStep(cat) {
@@ -688,14 +726,14 @@
       var picked = sel.map(function (x) { return its[+x.getAttribute('data-ii')]; }).filter(Boolean);
       flow.order = { no: o.no, date: o.date, status: o.status, img: (picked[0] && picked[0].img) || o.img || '',
         name: picked.map(function (it) { return it.name + (it.option ? ' (' + it.option + ')' : ''); }).join(', ').slice(0, 300), option: '',
-        items: picked.map(function (it) { return { name: it.name, option: it.option || '' }; }) };
+        items: picked.map(function (it) { return { name: it.name, option: it.option || '', img: it.img || '' }; }) };
       render();
     };
     document.querySelectorAll('[data-type]').forEach(function (b) {
       b.onclick = function () {
         flow.type = b.getAttribute('data-type');
         // 배송 조회: 주문만 골랐으면 입력 없이 바로 배송 카드를 불러와요
-        if (flow.cat === 'delivery' && flow.type === '배송 조회' && flow.order && flow.order !== 'none' && /^\d{8}-\d{7}$/.test(flow.order.no || '')) { send('배송 현황을 알려 주세요', { ship: true }); return; }
+        if (flow.cat === 'delivery' && flow.type === '배송 조회' && flow.order && flow.order !== 'none' && /^\d{8}-\d{7}$/.test(flow.order.no || '')) { renderFlow(); send('배송 현황을 알려 주세요', { ship: true }); return; }
         render();
       };
     });
@@ -735,7 +773,8 @@
       convId = c.id;
       S.addMessage(c.id, { from: 'bot', text: CFG.greeting });
       var summary = cat.label + (flow.type ? ' · ' + flow.type : '') + (flow.sub ? ' · ' + flow.sub : '');
-      S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type + (flow.sub ? ' · ' + flow.sub : '') } : null });
+      var fl = (curHist || []).filter(function (e) { return !(opts.ship && e.q && !e.a && !e.order); });
+      S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type + (flow.sub ? ' · ' + flow.sub : '') } : null, flow: fl });
       S.addMessage(c.id, { from: 'customer', text: text, page: pageForMessage(c.id) });
       var st = H.state();
       if (opts.ship) {

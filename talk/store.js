@@ -349,7 +349,7 @@
       var now = stamp();
       var c = cache.convs[convId] || {};
       var text = String(msg.text || '').slice(0, 2000);
-      var m = clean({ from: msg.from, text: text, by: msg.by || '', at: now, card: msg.card || null, page: msg.page || undefined, image: msg.image || undefined, ship: typeof msg.ship === 'string' ? msg.ship.slice(0, 20000) : undefined });
+      var m = clean({ from: msg.from, text: text, by: msg.by || '', at: now, card: msg.card || null, page: msg.page || undefined, image: msg.image || undefined, ship: typeof msg.ship === 'string' ? msg.ship.slice(0, 20000) : undefined, flow: Array.isArray(msg.flow) && msg.flow.length ? msg.flow.slice(0, 10) : undefined });
       var batch = db.batch();
       batch.set(convRef(convId).collection('messages').doc(), m);
       var patch = { updatedAt: now, lastText: text };
