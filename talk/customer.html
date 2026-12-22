@@ -189,6 +189,8 @@
   /* 유형 버튼: 3칸 고정 격자 → 고르거나 스크롤바가 생겨도 버튼 자리가 안 바뀌어요 */
   .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .subchips{margin-top:14px}
+  .chip:disabled{cursor:default}
+  .chip:disabled:not([style]){opacity:.4}
   .chip{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #scroller{scrollbar-gutter:stable}
   .pagecard{margin-left:29px;margin-right:29px;border-color:#ECE6DC}
@@ -336,9 +338,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222v"></script>
-<script src="config.js?v=20261222v"></script>
-<script src="store.js?v=20261222v"></script>
+<script src="firebase-config.js?v=20261222w"></script>
+<script src="config.js?v=20261222w"></script>
+<script src="store.js?v=20261222w"></script>
 <script>
 (function () {
   'use strict';
@@ -555,7 +557,8 @@
     var cat = flow.cat ? CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] : null;
     h += '<div class="chips">' + CFG.categories.map(function (x) {
       var on = flow.cat === x.id;
-      return '<button class="chip" data-cat="' + x.id + '"' + (on ? ' style="background:#231F20;color:#fff;border-color:#231F20"' : '') + '>' + U.esc(x.label) + '</button>';
+      // 한 번 고르면 잠가요 (바꾸려면 아래 '← 이전'·'처음부터 다시')
+      return '<button class="chip" data-cat="' + x.id + '"' + (flow.cat ? ' disabled' : '') + (on ? ' style="background:#231F20;color:#fff;border-color:#231F20"' : '') + '>' + U.esc(x.label) + '</button>';
     }).join('') + '</div>';
     if (!cat) { setInput(false, '위에서 문의 유형을 골라 주세요'); return h; }
 
@@ -589,7 +592,7 @@
       h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(cat.typesQ || '어떤 문의이신가요?') + '</div>';
       h += '<div class="chips subchips">' + cat.types.map(function (x) {
         var on = flow.type === x;
-        return '<button class="chip" data-type="' + U.esc(x) + '"' + (on ? ' style="background:#231F20;color:#fff;border-color:#231F20"' : '') + '>' + U.esc(x) + '</button>';
+        return '<button class="chip" data-type="' + U.esc(x) + '"' + (flow.type ? ' disabled' : '') + (on ? ' style="background:#231F20;color:#fff;border-color:#231F20"' : '') + '>' + U.esc(x) + '</button>';
       }).join('') + '</div>';
       if (!flow.type) { setInput(false, '원하시는 항목을 골라 주세요'); return h; }
       hist.push({ q: cat.typesQ || '어떤 문의이신가요?', a: flow.type });   // 보낸 뒤 기록에는 질문·답으로 남겨요
@@ -683,7 +686,7 @@
 
   function bindFlow() {
     document.querySelectorAll('[data-cat]').forEach(function (b) {
-      b.onclick = function () { var id = b.getAttribute('data-cat'); if (flow && flow.cat === id) return; flow = { step: 'x', cat: id }; render(); };
+      b.onclick = function () { var id = b.getAttribute('data-cat'); if (b.disabled || (flow && flow.cat)) return; flow = { step: 'x', cat: id }; render(); };
     });
     document.querySelectorAll('[data-nav]').forEach(function (b) {
       b.onclick = function () {
@@ -745,7 +748,7 @@
     document.querySelectorAll('[data-type]').forEach(function (b) {
       b.onclick = function () {
         var nt = b.getAttribute('data-type');
-        if (flow.type === nt) return;
+        if (b.disabled || flow.type) return;
         if (flow.type) { delete flow.sub; var ct0 = CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] || {}; if (ct0.typeFirst) delete flow.order; }
         flow.type = nt;
         // 배송 조회: 주문만 골랐으면 입력 없이 바로 배송 카드를 불러와요
