@@ -336,9 +336,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222u"></script>
-<script src="config.js?v=20261222u"></script>
-<script src="store.js?v=20261222u"></script>
+<script src="firebase-config.js?v=20261222v"></script>
+<script src="config.js?v=20261222v"></script>
+<script src="store.js?v=20261222v"></script>
 <script>
 (function () {
   'use strict';
@@ -586,12 +586,13 @@
     if (cat.needOrder && !cat.typeFirst) step(ordEntry());
     // 교환·반품: 질문 없이 버튼 줄이 한 번 더 나와요 (고른 버튼은 검정으로 남음)
     if (cat.typeFirst && cat.types) {
+      h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(cat.typesQ || '어떤 문의이신가요?') + '</div>';
       h += '<div class="chips subchips">' + cat.types.map(function (x) {
         var on = flow.type === x;
         return '<button class="chip" data-type="' + U.esc(x) + '"' + (on ? ' style="background:#231F20;color:#fff;border-color:#231F20"' : '') + '>' + U.esc(x) + '</button>';
       }).join('') + '</div>';
       if (!flow.type) { setInput(false, '원하시는 항목을 골라 주세요'); return h; }
-      hist[0] = { a: cat.label + ' · ' + flow.type };
+      hist.push({ q: cat.typesQ || '어떤 문의이신가요?', a: flow.type });   // 보낸 뒤 기록에는 질문·답으로 남겨요
     }
     if (cat.types && !cat.typeFirst && !flow.type) {
       h += '<div class="pick"><div class="q">' + U.esc(cat.typesQ || '어떤 처리를 원하세요?') + '</div><div class="grid2">' +
