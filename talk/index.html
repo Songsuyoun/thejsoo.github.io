@@ -438,9 +438,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222c"></script>
-<script src="config.js?v=20261222c"></script>
-<script src="store.js?v=20261222c"></script>
+<script src="firebase-config.js?v=20261222d"></script>
+<script src="config.js?v=20261222d"></script>
+<script src="store.js?v=20261222d"></script>
 <script>
 (function () {
   'use strict';
@@ -677,6 +677,12 @@
   }
   /* 배송 문의 자동 답변: '주문·배송' + 주문번호가 있으면 카페24 배송 상태를 찾아 자동 안내 (한 상담에 한 번) */
   var shipTried = {};
+  function traceLine(tr) {
+    var last = tr && tr.steps && tr.steps[tr.steps.length - 1];
+    if (!last) return tr && tr.state ? '📍 ' + tr.state : '';
+    var md = String(last.d).replace(/^\d{4}[-.]?(\d{2})[-.]?(\d{2})$/, function (m, a, b) { return Number(a) + '/' + Number(b); });
+    return '📍 ' + (last.s || tr.state) + (last.at ? ' · ' + last.at : '') + ' (' + md + (last.t ? ' ' + last.t : '') + ')';
+  }
   function autoShipSweep() {
     if (!CFG.ship || !CFG.ship.on || !window.JSOO_CAFE24_BRIDGE) return;
     S.conversations().forEach(function (c) {
@@ -692,11 +698,13 @@
           var o = j && j.ok && j.orders && j.orders[0]; if (!o || !o.items || !o.items.length) return;
           var lines = o.items.slice(0, 6).map(function (it) {
             var st = it.statusText || it.status || '';
-            return '• ' + it.name + (it.option ? ' (' + it.option + ')' : '') + '\n   ' + st + (it.invoice ? ' · ' + (it.courier ? it.courier + ' ' : '') + it.invoice : '');
+            return '• ' + it.name + (it.option ? ' (' + it.option + ')' : '') + '\n   ' + st + (it.invoice ? ' · ' + (it.courier ? it.courier + ' ' : '') + it.invoice : '') +
+              (it.trace ? '\n   ' + traceLine(it.trace) : '');
           }).join('\n');
           var anyInv = o.items.some(function (it) { return it.invoice; });
+          var allTr = anyInv && o.items.every(function (it) { return !it.invoice || it.trace; });
           var text = '📦 주문하신 상품의 배송 현황이에요 (주문번호 ' + o.no + ')\n' + lines + '\n\n' +
-            (anyInv ? '송장번호로 택배사 홈페이지에서 실시간 위치를 확인하실 수 있어요.' : '아직 출고 전인 상품은 출고되면 송장번호를 알려드릴게요.') +
+            (allTr ? '📍 표시는 우체국에서 방금 확인한 현재 위치예요.' : anyInv ? '송장번호로 택배사 홈페이지에서 실시간 위치를 확인하실 수 있어요.' : '아직 출고 전인 상품은 출고되면 송장번호를 알려드릴게요.') +
             '\n추가로 궁금하신 점을 남겨 주시면 담당자가 확인해 드릴게요.';
           S.addMessage(c.id, { from: 'bot', text: text });
         }).catch(function () {});
@@ -1005,6 +1013,8 @@
             (it.option ? '<br><span class="k">' + U.esc(it.option) + '</span>' : '') +
             '<br><span class="tag">' + U.esc(it.statusText || it.status || '') + '</span> ' + dayBadge(it) +
             (it.invoice ? ' <span class="k">' + U.esc(it.courier) + ' ' + U.esc(it.invoice) + '</span> <button class="btn" style="min-height:24px;padding:0 8px;font-size:11px" data-inv="' + U.esc((it.courier ? it.courier + ' ' : '') + it.invoice) + '">송장 넣기</button>' : '') +
+            (it.trace ? '<details style="margin-top:3px"><summary class="k" style="cursor:pointer">' + U.esc(traceLine(it.trace)) + '</summary>' +
+              it.trace.steps.slice().reverse().map(function (st) { return '<div class="k" style="font-size:12px;padding-left:12px">' + U.esc(st.d + ' ' + st.t + ' · ' + st.s + ' · ' + st.at) + '</div>'; }).join('') + '</details>' : '') +
             '</div>';
         }).join('') + '</div>';
     }).join('');

@@ -158,7 +158,56 @@ function findOrders_(req) {
         return { name: it.product_name, option: it.option_value || '', qty: it.quantity, status: it.order_status, statusText: it.status_text || '', invoice: it.tracking_no || '', courier: it.shipping_company_name || '', shipped: String(it.shipped_date || '').slice(0, 10), delivered: String(it.delivered_date || '').slice(0, 10) };
       })
     };
+  }).map(function (o, oi) { addTrace_(o, oi); return o; });
+}
+
+/* ── 2-1. 우체국 배송 위치 (공공데이터포털 '우체국 종적 조회', 스크립트 속성 EPOST_KEY) ── */
+var traceBudget_ = 0;
+function addTrace_(o, oi) {
+  if (oi === 0) traceBudget_ = 6;                          // 한 번 조회에 우체국 호출은 최대 6번
+  if (!prop_('EPOST_KEY')) return;
+  var seen = {};
+  o.items.forEach(function (it) {
+    var no = String(it.invoice || '').replace(/\D/g, '');
+    if (!/^\d{13}$/.test(no) || (it.courier && !/우체국|우편|epost/i.test(it.courier))) return;
+    if (it.delivered && Date.now() - new Date(it.delivered + 'T00:00:00+09:00').getTime() > 3 * 864e5) return;
+    if (!seen[no]) { if (traceBudget_ <= 0) return; traceBudget_--; seen[no] = tracePost_(no) || 'none'; }
+    if (seen[no] !== 'none') it.trace = seen[no];
   });
+}
+function tracePost_(no) {
+  var cache = CacheService.getScriptCache(), ck = 'TRACE_' + no, hit = cache.get(ck);
+  if (hit) return hit === 'none' ? null : JSON.parse(hit);
+  var out = null;
+  try {
+    var url = 'http://openapi.epost.go.kr/trace/retrieveLongitudinalCombinedService/retrieveLongitudinalCombinedService/getLongitudinalCombinedList' +
+      '?ServiceKey=' + encodeURIComponent(prop_('EPOST_KEY')) + '&rgist=' + no;
+    var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) out = parseTrace_(res.getContentText());
+  } catch (e) { out = null; }
+  cache.put(ck, out ? JSON.stringify(out) : 'none', out ? 600 : 120);   // 10분 (실패는 2분) 동안 다시 안 물어봄
+  return out;
+}
+function parseTrace_(xml) {
+  var root = XmlService.parse(xml).getRootElement(), steps = [], state = '';
+  (function walk(el) {
+    var kids = el.getChildren(), names = {};
+    kids.forEach(function (k) { names[k.getName().toLowerCase()] = k.getText().trim(); });
+    if (names.trackstate && !state) state = names.trackstate;
+    if (names.date && (names.location || names.statue)) steps.push({ d: names.date, t: names.time || '', s: names.statue || names.status || '', at: names.location || '' });
+    kids.forEach(walk);
+  })(root);
+  if (!steps.length && !state) return null;
+  steps.sort(function (a, b) { return (a.d + a.t) < (b.d + b.t) ? -1 : 1; });
+  return { state: state, steps: steps.slice(-6) };
+}
+// 고객·직원에게 보여줄 한 줄: "📍 배달준비 · 김해우체국 (12/22 14:20)"
+function traceLine_(tr) {
+  if (!tr) return '';
+  var last = tr.steps[tr.steps.length - 1];
+  if (!last) return tr.state ? '📍 ' + tr.state : '';
+  var md = last.d.replace(/^\d{4}[-.]?(\d{2})[-.]?(\d{2})$/, function (m, a, b) { return Number(a) + '/' + Number(b); });
+  return '📍 ' + (last.s || tr.state) + (last.at ? ' · ' + last.at : '') + ' (' + md + (last.t ? ' ' + last.t : '') + ')';
 }
 
 /* ── 3. 답변 알림톡 (솔라피) ── */
@@ -360,11 +409,13 @@ function sweep() {
       }
       var lines = o.items.slice(0, 6).map(function (it) {
         var st = it.statusText || it.status || '';
-        return '• ' + it.name + (it.option ? ' (' + it.option + ')' : '') + '\n   ' + st + (it.invoice ? ' · ' + (it.courier ? it.courier + ' ' : '') + it.invoice : '');
+        return '• ' + it.name + (it.option ? ' (' + it.option + ')' : '') + '\n   ' + st + (it.invoice ? ' · ' + (it.courier ? it.courier + ' ' : '') + it.invoice : '') +
+          (it.trace ? '\n   ' + traceLine_(it.trace) : '');
       }).join('\n');
       var anyInv = o.items.some(function (it) { return it.invoice; });
+      var allTr = anyInv && o.items.every(function (it) { return !it.invoice || it.trace; });
       var text = '📦 주문하신 상품의 배송 현황이에요 (주문번호 ' + o.no + ')\n' + lines + '\n\n' +
-        (anyInv ? '송장번호로 택배사 홈페이지에서 실시간 위치를 확인하실 수 있어요.' : '아직 출고 전인 상품은 출고되면 송장번호를 알려드릴게요.') +
+        (allTr ? '📍 표시는 우체국에서 방금 확인한 현재 위치예요.' : anyInv ? '송장번호로 택배사 홈페이지에서 실시간 위치를 확인하실 수 있어요.' : '아직 출고 전인 상품은 출고되면 송장번호를 알려드릴게요.') +
         '\n추가로 궁금하신 점을 남겨 주시면 담당자가 확인해 드릴게요.';
       commitBot_(c, [{ text: text }], { autoShip: now, updatedAt: '@now', lastText: text });
     });
