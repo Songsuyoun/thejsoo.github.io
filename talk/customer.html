@@ -188,6 +188,7 @@
   .chips{margin-left:29px;margin-right:29px}
   /* 유형 버튼: 3칸 고정 격자 → 고르거나 스크롤바가 생겨도 버튼 자리가 안 바뀌어요 */
   .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .subchips{margin-top:14px}
   .chip{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #scroller{scrollbar-gutter:stable}
   .pagecard{margin-left:29px;margin-right:29px;border-color:#ECE6DC}
@@ -335,9 +336,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222t"></script>
-<script src="config.js?v=20261222t"></script>
-<script src="store.js?v=20261222t"></script>
+<script src="firebase-config.js?v=20261222u"></script>
+<script src="config.js?v=20261222u"></script>
+<script src="store.js?v=20261222u"></script>
 <script>
 (function () {
   'use strict';
@@ -583,13 +584,22 @@
     // 교환·반품은 처리 종류(교환/반품/불량)를 먼저 고르고, 그다음 상품을 골라요
     if (cat.needOrder && !cat.typeFirst && !flow.order) return h + orderStep(cat);
     if (cat.needOrder && !cat.typeFirst) step(ordEntry());
-    if (cat.types && !flow.type) {
+    // 교환·반품: 질문 없이 버튼 줄이 한 번 더 나와요 (고른 버튼은 검정으로 남음)
+    if (cat.typeFirst && cat.types) {
+      h += '<div class="chips subchips">' + cat.types.map(function (x) {
+        var on = flow.type === x;
+        return '<button class="chip" data-type="' + U.esc(x) + '"' + (on ? ' style="background:#231F20;color:#fff;border-color:#231F20"' : '') + '>' + U.esc(x) + '</button>';
+      }).join('') + '</div>';
+      if (!flow.type) { setInput(false, '원하시는 항목을 골라 주세요'); return h; }
+      hist[0] = { a: cat.label + ' · ' + flow.type };
+    }
+    if (cat.types && !cat.typeFirst && !flow.type) {
       h += '<div class="pick"><div class="q">' + U.esc(cat.typesQ || '어떤 처리를 원하세요?') + '</div><div class="grid2">' +
         cat.types.map(function (x) { return '<button class="opt" data-type="' + U.esc(x) + '">' + U.esc(x) + '</button>'; }).join('') + '</div></div>';
       setInput(false, '원하시는 항목을 골라 주세요');
       return h;
     }
-    if (cat.types) step({ q: cat.typesQ || '어떤 처리를 원하세요?', a: flow.type });
+    if (cat.types && !cat.typeFirst) step({ q: cat.typesQ || '어떤 처리를 원하세요?', a: flow.type });
     if (needOrd && !flow.order) return h + orderStep(cat);   // 입고 일정 → '주문한 상품'처럼 고른 뒤 주문이 필요한 경우
     if (needOrd && (!cat.needOrder || cat.typeFirst)) step(ordEntry());
     var sub = cat.subs && flow.type && cat.subs[flow.type];
@@ -733,7 +743,10 @@
     };
     document.querySelectorAll('[data-type]').forEach(function (b) {
       b.onclick = function () {
-        flow.type = b.getAttribute('data-type');
+        var nt = b.getAttribute('data-type');
+        if (flow.type === nt) return;
+        if (flow.type) { delete flow.sub; var ct0 = CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] || {}; if (ct0.typeFirst) delete flow.order; }
+        flow.type = nt;
         // 배송 조회: 주문만 골랐으면 입력 없이 바로 배송 카드를 불러와요
         if (flow.cat === 'delivery' && flow.type === '배송 조회' && flow.order && flow.order !== 'none' && /^\d{8}-\d{7}$/.test(flow.order.no || '')) { renderFlow(); send('배송 현황을 알려 주세요', { ship: true }); return; }
         render();
