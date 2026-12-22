@@ -438,9 +438,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222f"></script>
-<script src="config.js?v=20261222f"></script>
-<script src="store.js?v=20261222f"></script>
+<script src="firebase-config.js?v=20261222g"></script>
+<script src="config.js?v=20261222g"></script>
+<script src="store.js?v=20261222g"></script>
 <script>
 (function () {
   'use strict';
@@ -681,7 +681,8 @@
     var last = tr && tr.steps && tr.steps[tr.steps.length - 1];
     if (!last) return tr && tr.state ? '📍 ' + tr.state : '';
     var md = String(last.d).replace(/^\d{4}[-.]?(\d{2})[-.]?(\d{2})$/, function (m, a, b) { return Number(a) + '/' + Number(b); });
-    return '📍 ' + (last.s || tr.state) + (last.at ? ' · ' + last.at : '') + ' (' + md + (last.t ? ' ' + last.t : '') + ')';
+    var st = (last.s || tr.state) === '운송장출력' ? '송장 발행 (우체국 접수 전)' : (last.s || tr.state);
+    return '📍 ' + st + (last.at ? ' · ' + last.at : '') + ' (' + md + (last.t ? ' ' + last.t : '') + ')';
   }
   function autoShipSweep() {
     if (!CFG.ship || !CFG.ship.on || !window.JSOO_CAFE24_BRIDGE) return;

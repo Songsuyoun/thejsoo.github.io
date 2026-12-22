@@ -207,7 +207,8 @@ function traceLine_(tr) {
   var last = tr.steps[tr.steps.length - 1];
   if (!last) return tr.state ? '📍 ' + tr.state : '';
   var md = last.d.replace(/^\d{4}[-.]?(\d{2})[-.]?(\d{2})$/, function (m, a, b) { return Number(a) + '/' + Number(b); });
-  return '📍 ' + (last.s || tr.state) + (last.at ? ' · ' + last.at : '') + ' (' + md + (last.t ? ' ' + last.t : '') + ')';
+  var st = (last.s || tr.state) === '운송장출력' ? '송장 발행 (우체국 접수 전)' : (last.s || tr.state);
+  return '📍 ' + st + (last.at ? ' · ' + last.at : '') + ' (' + md + (last.t ? ' ' + last.t : '') + ')';
 }
 
 /* ── 3. 답변 알림톡 (솔라피) ── */
