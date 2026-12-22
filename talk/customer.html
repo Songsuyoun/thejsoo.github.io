@@ -100,7 +100,16 @@
   .order b{display:block;font-size:15px;line-height:20px}
   .order span{font-size:13px;color:#5A5651}
   .ogroup{flex-direction:column;align-items:stretch;gap:8px;padding:12px}
-  .ohead{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:#8C847C;padding-bottom:8px;border-bottom:1px solid #EFEBE6}
+  .ohead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:12.5px;line-height:1.45;color:#8C847C;padding-bottom:8px;border-bottom:1px solid #EFEBE6}
+  .ono{display:flex;flex-wrap:wrap;column-gap:6px}.ono span{white-space:nowrap}
+  div.ogroup{cursor:default}div.ogroup:hover{border-color:#E2DFDB}
+  .ocheck{cursor:pointer;position:relative}
+  .ocheck input{position:absolute;opacity:0;width:1px;height:1px}
+  .ckbox{width:22px;height:22px;border:1.5px solid #C9C2BA;border-radius:6px;flex-shrink:0;background:#fff;display:flex;align-items:center;justify-content:center}
+  .ocheck input:checked + .ckbox{background:#231F20;border-color:#231F20}
+  .ocheck input:checked + .ckbox::after{content:'';width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+  .ocheck input:focus-visible + .ckbox{outline:2px solid #9A7B5F;outline-offset:2px}
+  #pickItemsBtn{margin-top:4px}#pickItemsBtn:disabled{opacity:.4;cursor:default}
   .ohead em{font-style:normal;color:#231F20;font-weight:600;white-space:nowrap}
   .oitem{display:flex;gap:10px;align-items:center}
   .oitem b{display:block;font-size:15px;line-height:20px;color:#231F20}
@@ -320,9 +329,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222p"></script>
-<script src="config.js?v=20261222p"></script>
-<script src="store.js?v=20261222p"></script>
+<script src="firebase-config.js?v=20261222q"></script>
+<script src="config.js?v=20261222q"></script>
+<script src="store.js?v=20261222q"></script>
 <script>
 (function () {
   'use strict';
@@ -579,17 +588,31 @@
     return h;
   }
 
+  function ohead(o) {
+    return '<span class="ohead"><span class="ono">' + (o.date ? '<span>' + U.esc(o.date) + ' 주문</span>' : '') + '<span>' + U.esc(o.no) + '</span></span>' + (o.status ? '<em>' + U.esc(o.status) + '</em>' : '') + '</span>';
+  }
+  function othumb(it) { return it.img ? '<img class="thumb" src="' + U.esc(it.img) + '" alt="" style="object-fit:cover">' : '<span class="thumb"></span>'; }
   function orderStep(cat) {
     var h = '', q = cat.orderAsk || cat.ask;
-    if (me().member) {
+    if (me().member && cat.pickItems && me().orders && me().orders.length) {
+      // 교환·반품: 주문별 묶음 안에서 상품을 체크박스로 골라요 (한 번에 한 주문만)
+      h += '<div class="pick"><div class="q">' + U.esc(cat.itemAsk || q) + '</div><div class="note">한 주문 안에서 여러 상품을 함께 고를 수 있어요</div>' +
+        me().orders.map(function (o, i) {
+          var its = o.items && o.items.length ? o.items : [{ name: o.name, option: o.option, img: o.img }];
+          return '<div class="order ogroup">' + ohead(o) + its.map(function (it, j) {
+            return '<label class="oitem ocheck"><input type="checkbox" data-oi="' + i + '" data-ii="' + j + '"><span class="ckbox"></span>' + othumb(it) + '<span><b>' + U.esc(it.name) + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</span></label>';
+          }).join('') + '</div>';
+        }).join('') +
+        '<button class="small" id="pickItemsBtn" disabled>상품을 골라 주세요</button><button class="link" data-order="none">목록에 없어요</button></div>';
+      setInput(false, '상품을 골라 주세요');
+    } else if (me().member) {
       h += '<div class="pick"><div class="q">' + U.esc(q) + '</div><div class="note">로그인 회원이라 최근 주문을 불러왔어요</div>' +
         (me().orders && me().orders.length ? me().orders.map(function (o, i) {
           var its = o.items && o.items.length ? o.items : [{ name: o.name, option: o.option, img: o.img }];
-          var head = '<span class="ohead"><span>' + U.esc([o.date ? o.date + ' 주문' : '', o.no].filter(Boolean).join(' · ')) + '</span>' + (o.status ? '<em>' + U.esc(o.status) + '</em>' : '') + '</span>';
           var rows = its.map(function (it) {
-            return '<span class="oitem">' + (it.img ? '<img class="thumb" src="' + U.esc(it.img) + '" alt="" style="object-fit:cover">' : '<span class="thumb"></span>') + '<span><b>' + U.esc(it.name) + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</span></span>';
+            return '<span class="oitem">' + othumb(it) + '<span><b>' + U.esc(it.name) + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</span></span>';
           }).join('');
-          return '<button class="order ogroup" data-order="' + i + '">' + head + rows + '</button>';
+          return '<button class="order ogroup" data-order="' + i + '">' + ohead(o) + rows + '</button>';
         }).join('') : '<div class="note">최근 6개월 주문이 없어요. 주문번호를 아시면 아래 \'목록에 없어요\'를 눌러 알려 주세요.</div>') + '<button class="link" data-order="none">목록에 없어요</button></div>';
       setInput(false, '주문을 골라 주세요');
     } else {
@@ -640,6 +663,25 @@
         render();
       };
     });
+    var ckAll = document.querySelectorAll('input[data-oi]'), pb = $('pickItemsBtn');
+    ckAll.forEach(function (ck) {
+      ck.onchange = function () {
+        if (ck.checked) ckAll.forEach(function (x) { if (x.getAttribute('data-oi') !== ck.getAttribute('data-oi')) x.checked = false; });
+        var n = document.querySelectorAll('input[data-oi]:checked').length;
+        pb.disabled = !n; pb.textContent = n ? '선택한 상품 ' + n + '개로 문의하기' : '상품을 골라 주세요';
+      };
+    });
+    if (pb) pb.onclick = function () {
+      var sel = Array.prototype.slice.call(document.querySelectorAll('input[data-oi]:checked'));
+      if (!sel.length) return;
+      var o = (me().orders || [])[+sel[0].getAttribute('data-oi')];
+      var its = o.items && o.items.length ? o.items : [{ name: o.name, option: o.option, img: o.img }];
+      var picked = sel.map(function (x) { return its[+x.getAttribute('data-ii')]; }).filter(Boolean);
+      flow.order = { no: o.no, date: o.date, status: o.status, img: (picked[0] && picked[0].img) || o.img || '',
+        name: picked.map(function (it) { return it.name + (it.option ? ' (' + it.option + ')' : ''); }).join(', ').slice(0, 300), option: '',
+        items: picked.map(function (it) { return { name: it.name, option: it.option || '' }; }) };
+      render();
+    };
     document.querySelectorAll('[data-type]').forEach(function (b) {
       b.onclick = function () {
         flow.type = b.getAttribute('data-type');
