@@ -313,9 +313,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222k"></script>
-<script src="config.js?v=20261222k"></script>
-<script src="store.js?v=20261222k"></script>
+<script src="firebase-config.js?v=20261222l"></script>
+<script src="config.js?v=20261222l"></script>
+<script src="store.js?v=20261222l"></script>
 <script>
 (function () {
   'use strict';
@@ -643,9 +643,9 @@
 
   // 배송 카드를 바로 불러달라고 다리(Apps Script)에 요청 — 실패해도 1분 안에 자동 처리가 다시 해요
   function askShipNow(cid) {
-    if (!window.JSOO_CAFE24_BRIDGE || !window.firebase || !firebase.auth().currentUser) return;
+    if (!window.JSOO_CAFE24_BRIDGE || !S.idToken) return;
     setTimeout(function () {
-      firebase.auth().currentUser.getIdToken().then(function (tok) {
+      S.idToken().then(function (tok) {
         return fetch(window.JSOO_CAFE24_BRIDGE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'shipNow', idToken: tok, cid: cid }) });
       }).catch(function () {});
     }, 800);
@@ -670,7 +670,7 @@
       var st = H.state();
       if (opts.ship) {
         S.addMessage(c.id, { from: 'bot', text: '📦 배송 현황을 확인하고 있어요. 잠시만 기다려 주세요.' });
-        askShipNow(c.id);
+        try { askShipNow(c.id); } catch (er) {}
       } else {
         S.addMessage(c.id, { from: 'bot', text: st.open ? CFG.receivedMessage : (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
       }

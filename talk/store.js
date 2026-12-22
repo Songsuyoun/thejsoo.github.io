@@ -636,6 +636,7 @@
   };
 
 
+  Store.idToken = function () { return auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error('no user')); };
   window.TalkStore = Store;
   window.TalkHours = Hours;
   window.TalkUtil = Util;
