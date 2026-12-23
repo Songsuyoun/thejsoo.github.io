@@ -254,6 +254,12 @@
   .ocardme{display:flex;flex-direction:column;gap:8px;margin:14px 29px 4px auto;width:fit-content;min-width:58%;max-width:78%;background:#fff;border:1px solid #E3D7C5;border-radius:18px 4px 18px 18px;padding:12px 14px;box-sizing:border-box}
   .ocardme .oitem span{font-size:13px;color:#5A5651}
   .ocardme .thumb{width:36px;height:44px}
+  .ocardme .oitem.off{opacity:.4}
+  .ckmini{width:16px;height:16px;border:1.5px solid #C9C2BA;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+  .ckmini.on{background:#231F20;border-color:#231F20}
+  .ckmini.on::after{content:'';width:4px;height:8px;border:solid #fff;border-width:0 1.8px 1.8px 0;transform:rotate(45deg) translate(-.5px,-1px)}
+  .oscope{align-self:flex-start;font-size:12.5px;font-weight:700;color:#2F6B4F;background:#EEF5F0;border-radius:6px;padding:3px 8px}
+  .oscope.part{color:#B5532F;background:#FBEFE9}
   .b.them.askb{background:#fff;border-radius:4px 18px 18px 18px;padding:11px 16px;margin:2px 29px 0 29px;max-width:calc(100% - 58px);align-self:flex-start;box-sizing:border-box}
   .logintip{font-size:12.5px;line-height:1.5;color:#8C847C;margin-top:10px;text-align:center}
   .logintip a{color:#5A5651;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
@@ -338,9 +344,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223a"></script>
-<script src="config.js?v=20261223a"></script>
-<script src="store.js?v=20261223a"></script>
+<script src="firebase-config.js?v=20261223b"></script>
+<script src="config.js?v=20261223b"></script>
+<script src="store.js?v=20261223b"></script>
 <script>
 (function () {
   'use strict';
@@ -628,8 +634,8 @@
   function histOrder(o) {
     if (!o || o === 'none') return null;
     var its = o.items && o.items.length ? o.items : (o.name && !/^주문번호 /.test(o.name) ? [{ name: o.name, option: o.option, img: o.img }] : []);
-    return { no: String(o.no || ''), date: String(o.date || ''), status: String(o.status || ''),
-      items: its.slice(0, 8).map(function (it) { return { name: String(it.name || '').slice(0, 80), option: String(it.option || '').slice(0, 80), img: /^https:\/\//.test(it.img || '') ? String(it.img).slice(0, 400) : '' }; }) };
+    return { no: String(o.no || ''), date: String(o.date || ''), status: String(o.status || ''), kind: String(o.kind || ''),
+      items: its.slice(0, 8).map(function (it) { var r = { name: String(it.name || '').slice(0, 80), option: String(it.option || '').slice(0, 80), img: /^https:\/\//.test(it.img || '') ? String(it.img).slice(0, 400) : '' }; if (typeof it.picked === 'boolean') r.picked = it.picked; return r; }) };
   }
   function histHtml(list) {
     return (list || []).map(function (e) {
@@ -638,8 +644,10 @@
       if (e.q) x += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(String(e.q)) + '</div>';
       if (e.order) {
         var o = e.order;
-        x += '<div class="ocardme">' + ohead(o) + (o.items || []).map(function (it) {
-          return '<span class="oitem">' + othumb(it) + '<span><b>' + U.esc(it.name) + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</span></span>';
+        var hasPick = (o.items || []).some(function (it) { return typeof it.picked === 'boolean'; });
+        x += '<div class="ocardme">' + ohead(o) + U.scopeHtml(o) + (o.items || []).map(function (it) {
+          var ck = hasPick ? '<span class="ckmini' + (it.picked ? ' on' : '') + '"></span>' : '';
+          return '<span class="oitem' + (hasPick && !it.picked ? ' off' : '') + '">' + ck + othumb(it) + '<span><b>' + U.esc(it.name) + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</span></span>';
         }).join('') + '</div>';
       } else if (e.a) x += '<div class="b me pickme">' + U.esc(String(e.a)) + '</div>';
       return x;
@@ -740,9 +748,11 @@
       var o = (me().orders || [])[+sel[0].getAttribute('data-oi')];
       var its = o.items && o.items.length ? o.items : [{ name: o.name, option: o.option, img: o.img }];
       var picked = sel.map(function (x) { return its[+x.getAttribute('data-ii')]; }).filter(Boolean);
-      flow.order = { no: o.no, date: o.date, status: o.status, img: (picked[0] && picked[0].img) || o.img || '',
+      // 주문 안 상품 전부를 체크 상태와 함께 남겨요 (부분/전체 확인용 기록)
+      var pickIdx = sel.map(function (x) { return +x.getAttribute('data-ii'); });
+      flow.order = { no: o.no, date: o.date, status: o.status, img: (picked[0] && picked[0].img) || o.img || '', kind: flow.type || '',
         name: picked.map(function (it) { return it.name + (it.option ? ' (' + it.option + ')' : ''); }).join(', ').slice(0, 300), option: '',
-        items: picked.map(function (it) { return { name: it.name, option: it.option || '', img: it.img || '' }; }) };
+        items: its.map(function (it, j) { return { name: it.name, option: it.option || '', img: it.img || '', picked: pickIdx.indexOf(j) >= 0 }; }) };
       render();
     };
     document.querySelectorAll('[data-type]').forEach(function (b) {

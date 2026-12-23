@@ -580,6 +580,19 @@
       if (m < 60) return m + '분';
       return Math.floor(m / 60) + '시간 ' + (m % 60) + '분';
     },
+    /* 교환·반품 범위: 주문 안 상품 중 몇 개를 골랐는지 → '부분 반품 · 2개 중 1개' / '전체 반품' */
+    orderScope: function (o) {
+      var its = (o && o.items) || [];
+      if (!its.length || !its.some(function (it) { return typeof it.picked === 'boolean'; })) return null;
+      var n = its.filter(function (it) { return it.picked; }).length, all = n === its.length;
+      var k = String((o && o.kind) || '');
+      var word = (k === '교환' || k === '반품') ? (all ? '전체 ' : '부분 ') + k : (all ? '주문 전체' : '일부 상품');
+      return { part: !all, text: word + (all ? (its.length > 1 ? ' · ' + its.length + '개 모두' : '') : ' · ' + its.length + '개 중 ' + n + '개') };
+    },
+    scopeHtml: function (o) {
+      var sc = Util.orderScope(o);
+      return sc ? '<span class="oscope' + (sc.part ? ' part' : '') + '">' + Util.esc(sc.text) + '</span>' : '';
+    },
     /* 배송 조회 카드 — 주문(카페24)과 우체국 위치로 '오늘의집' 같은 단계 카드를 그려요 */
     shipData: function (o) {
       var groups = [], byInv = {};

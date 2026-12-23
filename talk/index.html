@@ -101,6 +101,12 @@
   .ogit img,.ogth{width:34px;height:42px;border-radius:6px;object-fit:cover;background:#E9E6E1;flex-shrink:0;display:block}
   .ogit b{display:block;font-size:13px;color:#231F20;font-weight:600}
   .ogit span{display:block;font-size:12px;color:#8C847C}
+  .ogit.off{opacity:.4}
+  .ckmini{width:16px;height:16px;border:1.5px solid #C9C2BA;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+  .ckmini.on{background:#231F20;border-color:#231F20}
+  .ckmini.on::after{content:'';width:4px;height:8px;border:solid #fff;border-width:0 1.8px 1.8px 0;transform:rotate(45deg) translate(-.5px,-1px)}
+  .oscope{align-self:flex-start;font-size:12px;font-weight:700;color:#2F6B4F;background:#EEF5F0;border-radius:6px;padding:3px 8px}
+  .oscope.part{color:#B5532F;background:#FBEFE9}
   .aibtn{flex-shrink:0;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:58px;border:1px solid #E2DFDB;background:#F8F7F5;border-radius:10px;cursor:pointer;color:#231F20;font-size:11px;padding:4px 2px}
   .aibtn span{font-size:15px;line-height:16px}.aibtn b{font-weight:600;font-size:11px}.aibtn i{font-style:normal;font-size:10px;color:#8A8178}
   .aibtn:hover{background:#EFEBE4}.aibtn.busy{opacity:.55;cursor:wait}.aibtn.off{opacity:.4;cursor:not-allowed}
@@ -471,9 +477,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223a"></script>
-<script src="config.js?v=20261223a"></script>
-<script src="store.js?v=20261223a"></script>
+<script src="firebase-config.js?v=20261223b"></script>
+<script src="config.js?v=20261223b"></script>
+<script src="store.js?v=20261223b"></script>
 <script>
 (function () {
   'use strict';
@@ -844,11 +850,13 @@
     (m.flow || []).forEach(function (e) { if (e && e.order) fo = e.order; });
     var its = (fo && fo.items && fo.items.length ? fo.items : (o.items && o.items.length ? o.items : null));
     var date = (fo && fo.date) || o.date || '', st = (fo && fo.status) || o.status || '';
+    var src = fo && fo.items && fo.items.length ? fo : o, hasPick = (its || []).some(function (it) { return typeof it.picked === 'boolean'; });
     if (!its) its = [{ name: o.name, option: o.option, img: o.img }];
     var head = '<div class="oghead"><span>' + (date ? U.esc(date) + ' 주문 · ' : '') + (o.no ? U.esc(o.no) : '주문번호 없음') + '</span>' + (st ? '<b>' + U.esc(st) + '</b>' : '') + '</div>';
-    return '<div class="ocard og">' + head + its.map(function (it) {
+    return '<div class="ocard og">' + head + U.scopeHtml({ items: its, kind: src.kind || o.kind || String((m.card && m.card.type) || '').split(' · ')[0] }) + its.map(function (it) {
       var img = /^https:\/\//.test(it.img || '') ? '<img src="' + U.esc(it.img) + '" alt="">' : '<span class="ogth"></span>';
-      return '<div class="ogit">' + img + '<div><b>' + U.esc(it.name || '') + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</div></div>';
+      var ck = hasPick ? '<span class="ckmini' + (it.picked ? ' on' : '') + '"></span>' : '';
+      return '<div class="ogit' + (hasPick && !it.picked ? ' off' : '') + '">' + ck + img + '<div><b>' + U.esc(it.name || '') + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</div></div>';
     }).join('') + '</div>';
   }
   function renderConv() {
