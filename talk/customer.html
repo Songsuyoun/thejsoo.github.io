@@ -350,9 +350,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223o"></script>
-<script src="config.js?v=20261223o"></script>
-<script src="store.js?v=20261223o"></script>
+<script src="firebase-config.js?v=20261223p"></script>
+<script src="config.js?v=20261223p"></script>
+<script src="store.js?v=20261223p"></script>
 <script>
 (function () {
   'use strict';
@@ -638,6 +638,11 @@
     // 마지막: 자세한 내용 입력
     var ask = sub && flow.sub && (sub.ask && sub.ask[flow.sub] || sub.askAll) ? ((sub.ask && sub.ask[flow.sub]) || sub.askAll) : (cat.typeAsk && !cat.needOrder && flow.type && cat.typeAsk[flow.type]) ? cat.typeAsk[flow.type] : cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : (cat.typeAsk && cat.typeAsk[flow.type]) || (flow.type === '배송 조회' ? '궁금하신 점을 남겨 주세요. 배송 현황은 바로 확인해서 알려드릴게요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.')) : cat.ask;
     if (viewProd && flow.prod === 'yes' && cat.viewAsk) ask = cat.viewAsk;
+    // 주문번호 없이(목록에 없어요) 넘어오면: 전용 멘트, 없으면 상품명을 함께 적어 달라는 줄을 덧붙여요
+    if (needOrd && flow.order === 'none') {
+      var noa = cat.noOrderAsk && (cat.noOrderAsk[flow.sub] || cat.noOrderAsk[flow.type]);
+      ask = noa || (ask + '\n어떤 상품인지(상품명·색상·사이즈)도 함께 적어 주시면 주문을 찾아 확인해 드릴게요.');
+    }
     var tf = cat.typeForm && flow.type && cat.typeForm[flow.type];
     if (tf) {
       hist.push({ q: tf.q });
