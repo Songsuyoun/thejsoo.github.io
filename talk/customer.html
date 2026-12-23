@@ -360,9 +360,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224b"></script>
-<script src="config.js?v=20261224b"></script>
-<script src="store.js?v=20261224b"></script>
+<script src="firebase-config.js?v=20261224c"></script>
+<script src="config.js?v=20261224c"></script>
+<script src="store.js?v=20261224c"></script>
 <script>
 (function () {
   'use strict';
@@ -416,7 +416,7 @@
   function refreshState() {
     var st = H.state();
     $('stateText').textContent = st.open ? '지금 상담 가능해요' : st.next + ' 운영해요';
-    $('chatState').textContent = st.open ? '보통 10분 안에 답변드려요' : (st.next + ' 순서대로 답변드려요');
+    $('chatState').textContent = st.open ? '순서대로 빠르게 답변드려요' : (st.next + ' 순서대로 답변드려요');
   }
 
   function currentConv() {
@@ -574,7 +574,7 @@
   /* 접수 전 워크플로우 */
   function renderFlow() {
     var t = S.now();
-    var h = metaLine(CFG.brandCs, 0) + '<div class="b them">' + fmt(CFG.greeting) + '</div>';
+    var h = metaLine(CFG.brandCs, 0) + '<div class="b them">' + fmt(greetingFor(me())) + '</div>';
     if (viewPage && viewPage.productNo && flow.cat !== 'product') h += pageCard(viewPage);   // 상품 문의에서는 아래 질문 카드로 보여줘요
     var cat = flow.cat ? CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] : null;
     h += '<div class="chips">' + CFG.categories.map(function (x) {
@@ -601,7 +601,7 @@
     curHist = hist;
     h += histHtml(hist.slice(1));
     var ordEntry = function () {
-      var oq = !me().member ? GUEST_ORDER_Q : (cat.pickItems && me().orders && me().orders.length ? itemAskOf(cat) : (cat.orderAsk || cat.ask));
+      var oq = !me().member ? GUEST_ORDER_Q : (cat.pickItems && me().orders && me().orders.length ? itemAskOf(cat) : orderAskOf(cat));
       return flow.order === 'none' ? { q: oq, a: me().member ? '목록에 없어요' : '주문번호 없이 문의할게요' } : { q: oq, order: histOrder(flow.order) };
     };
     var step = function (e) { hist.push(e); h += histHtml([e]); };
@@ -685,6 +685,12 @@
   }
 
   var pfFiles = [], curHist = null, GUEST_ORDER_Q = '주문번호를 아시면 적어 주세요.';
+  function orderAskOf(cat) { return (cat.orderAskByType && flow && flow.type && cat.orderAskByType[flow.type]) || cat.orderAsk || cat.ask; }
+  // 로그인 회원에게는 '로그인하고 문의하시면…' 줄을 빼고 보여줘요
+  function greetingFor(who) {
+    var g = CFG.greeting || '';
+    return who && who.member ? g.replace(/\n*※[^\n]*로그인[^\n]*/, '').replace(/\n{3,}/g, '\n\n') : g;
+  }
   function itemAskOf(cat) { return (cat.itemAskByType && flow && flow.type && cat.itemAskByType[flow.type]) || cat.itemAsk || cat.orderAsk || cat.ask; }
   // 대화 기록용 주문 정보 (고른 상품만, 사진 주소 포함)
   function histOrder(o) {
@@ -724,7 +730,7 @@
   }
   function othumb(it) { return it.img ? '<img class="thumb" src="' + U.esc(it.img) + '" alt="" style="object-fit:cover">' : '<span class="thumb"></span>'; }
   function orderStep(cat) {
-    var h = '', q = cat.orderAsk || cat.ask;
+    var h = '', q = orderAskOf(cat);
     if (me().member && cat.pickItems && me().orders && me().orders.length) {
       // 교환·반품: 주문별 묶음 안에서 상품을 체크박스로 골라요 (한 번에 한 주문만)
       h += '<div class="pick"><div class="q">' + U.esc(itemAskOf(cat)) + '</div><div class="note">같은 주문 안에서는 여러 상품을 함께 고를 수 있어요</div>' +
@@ -912,7 +918,7 @@
       var order = flow.order && flow.order !== 'none' ? flow.order : null;
       var c = S.createConversation(who, { category: cat.id, categoryLabel: cat.label, order: order, detail: (flow.type || '') + (flow.sub ? ' · ' + flow.sub : ''), page: viewPage || null });
       convId = c.id;
-      S.addMessage(c.id, { from: 'bot', text: CFG.greeting });
+      S.addMessage(c.id, { from: 'bot', text: greetingFor(who) });
       var summary = cat.label + (flow.type ? ' · ' + flow.type : '') + (flow.sub ? ' · ' + flow.sub : '') +
         (flow.prod === 'yes' && viewPage ? ' · ' + (viewPage.title || '보던 상품') : flow.prod === 'no' ? ' · 다른 상품' : '');
       var fl = (curHist || []).filter(function (e) { return !(opts.ship && e.q && !e.a && !e.order); });
