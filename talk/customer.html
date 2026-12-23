@@ -347,9 +347,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223i"></script>
-<script src="config.js?v=20261223i"></script>
-<script src="store.js?v=20261223i"></script>
+<script src="firebase-config.js?v=20261223j"></script>
+<script src="config.js?v=20261223j"></script>
+<script src="store.js?v=20261223j"></script>
 <script>
 (function () {
   'use strict';
@@ -597,7 +597,7 @@
     if (cat.needOrder && !cat.typeFirst && !flow.order) return h + orderStep(cat);
     if (cat.needOrder && !cat.typeFirst) step(ordEntry());
     // 교환·반품: 질문 없이 버튼 줄이 한 번 더 나와요 (고른 버튼은 검정으로 남음)
-    if (cat.typeFirst && cat.types) {
+    if (cat.typeChips && cat.types) {
       h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(cat.typesQ || '어떤 문의이신가요?') + '</div>';
       h += '<div class="chips subchips">' + cat.types.map(function (x) {
         var on = flow.type === x;
@@ -606,13 +606,13 @@
       if (!flow.type) { setInput(false, '원하시는 항목을 골라 주세요'); return h; }
       hist.push({ q: cat.typesQ || '어떤 문의이신가요?', a: flow.type });   // 보낸 뒤 기록에는 질문·답으로 남겨요
     }
-    if (cat.types && !cat.typeFirst && !flow.type) {
+    if (cat.types && !cat.typeChips && !flow.type) {
       h += '<div class="pick"><div class="q">' + U.esc(cat.typesQ || '어떤 처리를 원하세요?') + '</div><div class="grid2">' +
         cat.types.map(function (x) { return '<button class="opt" data-type="' + U.esc(x) + '">' + U.esc(x) + '</button>'; }).join('') + '</div></div>';
       setInput(false, '원하시는 항목을 골라 주세요');
       return h;
     }
-    if (cat.types && !cat.typeFirst) step({ q: cat.typesQ || '어떤 처리를 원하세요?', a: flow.type });
+    if (cat.types && !cat.typeChips) step({ q: cat.typesQ || '어떤 처리를 원하세요?', a: flow.type });
     if (needOrd && !flow.order) return h + orderStep(cat);   // 입고 일정 → '주문한 상품'처럼 고른 뒤 주문이 필요한 경우
     if (needOrd && (!cat.needOrder || cat.typeFirst)) step(ordEntry());
     var sub = cat.subs && flow.type && cat.subs[flow.type];
@@ -668,6 +668,13 @@
       } else if (e.a) x += '<div class="b me pickme">' + U.esc(String(e.a)) + '</div>';
       return x;
     }).join('');
+  }
+  // 배송 조회: 처리 종류 → 주문 순서라, 주문을 고르는 순간 입력 없이 바로 배송 카드를 불러와요
+  function shipShortcut() {
+    if (flow.cat === 'delivery' && flow.type === '배송 조회' && flow.order && flow.order !== 'none' && /^\d{8}-\d{7}$/.test(flow.order.no || '')) {
+      renderFlow(); send('배송 현황을 알려 주세요', { ship: true }); return true;
+    }
+    return false;
   }
   function ohead(o) {
     return '<span class="ohead"><span class="ono">' + (o.date ? '<span>' + U.esc(o.date) + ' 주문</span>' : '') + '<span>' + (o.date ? '' : '주문번호 ') + U.esc(o.no) + '</span></span>' + (o.status ? '<em>' + U.esc(o.status) + '</em>' : '') + '</span>';
@@ -750,12 +757,14 @@
       e.preventDefault();
       var no = $('oNo').value.trim();
       flow.order = no ? { no: no, name: '주문번호 ' + no, option: '', date: '' } : 'none';
+      if (shipShortcut()) return;
       render();
     };
     document.querySelectorAll('[data-order]').forEach(function (b) {
       b.onclick = function () {
         var v = b.getAttribute('data-order');
         flow.order = v === 'none' ? 'none' : (me().orders || [])[+v];
+        if (shipShortcut()) return;
         render();
       };
     });
