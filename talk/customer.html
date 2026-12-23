@@ -360,9 +360,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224g"></script>
-<script src="config.js?v=20261224g"></script>
-<script src="store.js?v=20261224g"></script>
+<script src="firebase-config.js?v=20261224h"></script>
+<script src="config.js?v=20261224h"></script>
+<script src="store.js?v=20261224h"></script>
 <script>
 (function () {
   'use strict';
@@ -924,6 +924,21 @@
       var fl = (curHist || []).filter(function (e) { return !(opts.ship && e.q && !e.a && !e.order); });
       S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type + (flow.sub ? ' · ' + flow.sub : '') } : null, flow: fl });
       S.addMessage(c.id, { from: 'customer', text: text, page: pageForMessage(c.id) });
+      // 자동 안내는 고객이 보낸 글·사진이 다 올라간 뒤에 붙여요 (사진 사이에 끼지 않게)
+      var cidB = c.id;
+      var botReply = function () {
+        var st = H.state();
+        if (opts.ship) {
+          S.addMessage(cidB, { from: 'bot', text: '📦 배송 현황을 확인하고 있어요. 잠시만 기다려 주세요.' });
+          try { askShipNow(cidB); } catch (er) {}
+        } else if (opts.confirm) {
+          // 접수 확인 안내(예: 배송지 변경) — 상담 시간 밖이면 언제 답하는지도 이어서 알려요
+          S.addMessage(cidB, { from: 'bot', text: opts.confirm });
+          if (!st.open) S.addMessage(cidB, { from: 'bot', text: (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
+        } else {
+          S.addMessage(cidB, { from: 'bot', text: st.open ? CFG.receivedMessage : (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
+        }
+      };
       if (opts.photos && opts.photos.length) {
         var cid0 = c.id, pc = S.whenSaved(cid0);
         opts.photos.forEach(function (f) {
@@ -933,19 +948,8 @@
             });
           });
         });
-        pc.catch(function (er) { alert((er && er.message) || '사진을 보내지 못했어요. 왼쪽 카메라 버튼으로 다시 보내 주세요.'); });
-      }
-      var st = H.state();
-      if (opts.ship) {
-        S.addMessage(c.id, { from: 'bot', text: '📦 배송 현황을 확인하고 있어요. 잠시만 기다려 주세요.' });
-        try { askShipNow(c.id); } catch (er) {}
-      } else if (opts.confirm) {
-        // 접수 확인 안내(예: 배송지 변경) — 상담 시간 밖이면 언제 답하는지도 이어서 알려요
-        S.addMessage(c.id, { from: 'bot', text: opts.confirm });
-        if (!st.open) S.addMessage(c.id, { from: 'bot', text: (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
-      } else {
-        S.addMessage(c.id, { from: 'bot', text: st.open ? CFG.receivedMessage : (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
-      }
+        pc.catch(function (er) { alert((er && er.message) || '사진을 보내지 못했어요. 왼쪽 카메라 버튼으로 다시 보내 주세요.'); }).then(botReply);
+      } else botReply();
       flow = null;
     } else {
       S.addMessage(convId, { from: 'customer', text: text, page: pageForMessage(convId) });
