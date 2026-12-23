@@ -14,6 +14,7 @@
   var FV = firebase.firestore.FieldValue;
 
   var listeners = [];
+  var savedConv = {};
   var cache = { convs: {}, found: {}, msgs: {}, macros: {}, staff: {}, settings: { testAutoClose: false } };
   var unsubs = [];
   var msgUnsubs = {};
@@ -293,9 +294,11 @@
         keys: searchKeys(customer.name, customer.phone, meta.order && meta.order.no)
       };
       cache.convs[ref.id] = Object.assign({ id: ref.id }, c);
-      ref.set(c).catch(fail);
+      savedConv[ref.id] = ref.set(c).catch(function (e) { fail(e); throw e; });
       return Object.assign({ id: ref.id, messages: [] }, c);
     },
+    // 새 상담방이 서버에 저장된 뒤에 사진을 올려야 사진 보관함 규칙을 통과해요
+    whenSaved: function (convId) { return savedConv[convId] || Promise.resolve(); },
 
     // 상담창 공개 설정(상단 이미지 등) — 고객도 읽을 수 있는 public/home 문서
     // 워크플로우(자동 멘트·자동 종료) — public/workflow 문서, 없으면 config.js 기본값

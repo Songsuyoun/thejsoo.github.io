@@ -360,9 +360,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223s"></script>
-<script src="config.js?v=20261223s"></script>
-<script src="store.js?v=20261223s"></script>
+<script src="firebase-config.js?v=20261223t"></script>
+<script src="config.js?v=20261223t"></script>
+<script src="store.js?v=20261223t"></script>
 <script>
 (function () {
   'use strict';
@@ -918,8 +918,14 @@
       S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type + (flow.sub ? ' · ' + flow.sub : '') } : null, flow: fl });
       S.addMessage(c.id, { from: 'customer', text: text, page: pageForMessage(c.id) });
       if (opts.photos && opts.photos.length) {
-        var pc = Promise.resolve(), cid0 = c.id;
-        opts.photos.forEach(function (f) { pc = pc.then(function () { return S.sendImage(cid0, f, { from: 'customer' }); }); });
+        var cid0 = c.id, pc = S.whenSaved(cid0);
+        opts.photos.forEach(function (f) {
+          pc = pc.then(function () {
+            return S.sendImage(cid0, f, { from: 'customer' }).catch(function () {   // 한 번 더 시도
+              return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return S.sendImage(cid0, f, { from: 'customer' }); });
+            });
+          });
+        });
         pc.catch(function (er) { alert((er && er.message) || '사진을 보내지 못했어요. 왼쪽 카메라 버튼으로 다시 보내 주세요.'); });
       }
       var st = H.state();
