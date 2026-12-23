@@ -479,9 +479,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223f"></script>
-<script src="config.js?v=20261223f"></script>
-<script src="store.js?v=20261223f"></script>
+<script src="firebase-config.js?v=20261223g"></script>
+<script src="config.js?v=20261223g"></script>
+<script src="store.js?v=20261223g"></script>
 <script>
 (function () {
   'use strict';
@@ -1090,7 +1090,7 @@
     };
     if (r && r.orders && r.orders.length) {
       var nDiff = r.q && r.q.phone && custName ? r.orders.filter(function (o) { return o.buyer && String(o.buyer).replace(/\s/g, '') !== custName; }).length : 0;
-      if (nDiff) h += '<div class="namewarn" style="margin-top:2px">이 연락처 주문 중 ' + nDiff + '건은 주문자 이름이 달라요. 가족·지인 주문인지 확인해 주세요.</div>';
+      if (nDiff) h += '<div class="namewarn" style="margin-top:2px">이 연락처 주문 중 ' + nDiff + '건은 주문자 이름이 달라요. 확인해 주세요.</div>';
       h += r.orders.slice(0, 5).map(function (o) { return orderBlock(o, false); }).join('');
     }
     if (r && r.nameOrders && r.nameOrders.length) {
