@@ -195,6 +195,8 @@
   .chip{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #scroller{scrollbar-gutter:stable}
   .pagecard{margin-left:29px;margin-right:29px;border-color:#ECE6DC}
+  .pick .pagecard{margin:0;max-width:100%}
+  .pagecard.mecard{margin:14px 29px 4px auto;width:fit-content;max-width:78%;border-color:#E3D7C5;border-radius:18px 4px 18px 18px}
   .fbox{background:#F8F6F2;border:1px solid #EFEAE2}
   .send{background:#1E1B19}
   .send:disabled{background:#DDD6CC}
@@ -345,9 +347,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223g"></script>
-<script src="config.js?v=20261223g"></script>
-<script src="store.js?v=20261223g"></script>
+<script src="firebase-config.js?v=20261223h"></script>
+<script src="config.js?v=20261223h"></script>
+<script src="store.js?v=20261223h"></script>
 <script>
 (function () {
   'use strict';
@@ -480,7 +482,7 @@
   window.addEventListener('message', function (e) {
     if (e.source !== window.parent || !e.data || !e.data.jsooTalkPage) return;
     var p = cleanPage(e.data.jsooTalkPage);
-    if (p && (!viewPage || viewPage.url !== p.url)) { viewPage = p; if ($('msgs')) render(); }
+    if (p && (!viewPage || viewPage.url !== p.url)) { viewPage = p; if ($('msgs') && (convId || flow)) render(); }
   });
   if (window.parent !== window) window.parent.postMessage({ jsooTalk: 'ready' }, '*');
   var PAGE_KEY = 'jsoo_talk_page_';
@@ -560,7 +562,7 @@
   function renderFlow() {
     var t = S.now();
     var h = metaLine(CFG.brandCs, 0) + '<div class="b them">' + fmt(CFG.greeting) + '</div>';
-    if (viewPage && viewPage.productNo) h += pageCard(viewPage);
+    if (viewPage && viewPage.productNo && flow.cat !== 'product') h += pageCard(viewPage);   // 상품 문의에서는 아래 질문 카드로 보여줘요
     var cat = flow.cat ? CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] : null;
     h += '<div class="chips">' + CFG.categories.map(function (x) {
       var on = flow.cat === x.id;
@@ -621,8 +623,18 @@
       return h;
     }
     if (sub) step({ q: sub.q, a: flow.sub });
+    // 상품 페이지에서 연 상품 문의: 보던 상품이 맞는지 먼저 물어봐요
+    var viewProd = cat.viewQ && viewPage && viewPage.productNo ? viewPage : null;
+    if (viewProd && !flow.prod) {
+      h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(cat.viewQ) + '</div>' +
+        '<div class="pick">' + pageCard(viewProd) + '<div class="grid2"><button class="opt" data-prod="yes">네, 이 상품이에요</button><button class="opt" data-prod="no">다른 상품이에요</button></div></div>';
+      setInput(false, '상품을 확인해 주세요');
+      return h;
+    }
+    if (viewProd) step(flow.prod === 'yes' ? { q: cat.viewQ, product: { title: viewProd.title || '', img: viewProd.img || '', url: viewProd.url || '' } } : { q: cat.viewQ, a: '다른 상품이에요' });
     // 마지막: 자세한 내용 입력
     var ask = sub && flow.sub && (sub.ask && sub.ask[flow.sub] || sub.askAll) ? ((sub.ask && sub.ask[flow.sub]) || sub.askAll) : (cat.typeAsk && !cat.needOrder && flow.type && cat.typeAsk[flow.type]) ? cat.typeAsk[flow.type] : cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : (cat.typeAsk && cat.typeAsk[flow.type]) || (flow.type === '배송 조회' ? '궁금하신 점을 남겨 주세요. 배송 현황은 바로 확인해서 알려드릴게요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.')) : cat.ask;
+    if (viewProd && flow.prod === 'yes' && cat.viewAsk) ask = cat.viewAsk;
     hist.push({ q: ask });
     h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(ask) + '</div>';
     setInput(true, '내용을 입력하고 보내 주세요');
@@ -650,6 +662,9 @@
           var ck = hasPick ? '<span class="ckmini' + (it.picked ? ' on' : '') + '"></span>' : '';
           return '<span class="oitem' + (hasPick && !it.picked ? ' off' : '') + '">' + ck + othumb(it) + '<span><b>' + U.esc(it.name) + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</span></span>';
         }).join('') + '</div>';
+      } else if (e.product) {
+        x += '<div class="pagecard mecard">' + (/^https:\/\//.test(e.product.img || '') ? '<img src="' + U.esc(e.product.img) + '" alt="">' : '<span class="ph"></span>') +
+          '<span>이 상품 문의예요<b>' + U.esc(e.product.title || '상품 페이지') + '</b></span></div>';
       } else if (e.a) x += '<div class="b me pickme">' + U.esc(String(e.a)) + '</div>';
       return x;
     }).join('');
@@ -699,10 +714,14 @@
     document.querySelectorAll('[data-cat]').forEach(function (b) {
       b.onclick = function () { var id = b.getAttribute('data-cat'); if (b.disabled || (flow && flow.cat)) return; flow = { step: 'x', cat: id }; render(); };
     });
+    document.querySelectorAll('[data-prod]').forEach(function (b) {
+      b.onclick = function () { if (flow.prod) return; flow.prod = b.getAttribute('data-prod'); render(); };
+    });
     document.querySelectorAll('[data-nav]').forEach(function (b) {
       b.onclick = function () {
         var ct = CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] || {};
-        if (b.getAttribute('data-nav') === 'reset' || (!flow.type && !flow.order && !flow.sub)) flow = { step: 'cat' };
+        if (b.getAttribute('data-nav') === 'reset' || (!flow.type && !flow.order && !flow.sub && !flow.prod)) flow = { step: 'cat' };
+        else if (flow.prod) delete flow.prod;
         else if (flow.sub) delete flow.sub;
         else if ((!ct.needOrder || ct.typeFirst) && flow.order) delete flow.order;
         else if (flow.type) delete flow.type;
@@ -812,7 +831,8 @@
       var c = S.createConversation(who, { category: cat.id, categoryLabel: cat.label, order: order, detail: (flow.type || '') + (flow.sub ? ' · ' + flow.sub : ''), page: viewPage || null });
       convId = c.id;
       S.addMessage(c.id, { from: 'bot', text: CFG.greeting });
-      var summary = cat.label + (flow.type ? ' · ' + flow.type : '') + (flow.sub ? ' · ' + flow.sub : '');
+      var summary = cat.label + (flow.type ? ' · ' + flow.type : '') + (flow.sub ? ' · ' + flow.sub : '') +
+        (flow.prod === 'yes' && viewPage ? ' · ' + (viewPage.title || '보던 상품') : flow.prod === 'no' ? ' · 다른 상품' : '');
       var fl = (curHist || []).filter(function (e) { return !(opts.ship && e.q && !e.a && !e.order); });
       S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type + (flow.sub ? ' · ' + flow.sub : '') } : null, flow: fl });
       S.addMessage(c.id, { from: 'customer', text: text, page: pageForMessage(c.id) });
