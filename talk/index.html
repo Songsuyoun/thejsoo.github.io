@@ -94,6 +94,13 @@
   .sys{align-self:center;font-size:12px;color:#3D3935;background:#ECE8E0;border-radius:14px;padding:6px 14px;display:flex;align-items:center;gap:6px}
   .m.cust .ocard a{color:#231F20}
   .ocard{margin-top:6px;border-top:1px solid #ECEAE7;padding-top:6px;font-size:12px;color:#5A5651}
+  .ocard.og{border:1px solid #ECEAE7;border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff;display:flex;flex-direction:column;gap:8px;min-width:240px}
+  .oghead{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#8C847C;padding-bottom:7px;border-bottom:1px solid #F0EDE9}
+  .oghead b{color:#231F20;font-weight:600;white-space:nowrap}
+  .ogit{display:flex;gap:10px;align-items:center}
+  .ogit img,.ogth{width:34px;height:42px;border-radius:6px;object-fit:cover;background:#E9E6E1;flex-shrink:0;display:block}
+  .ogit b{display:block;font-size:13px;color:#231F20;font-weight:600}
+  .ogit span{display:block;font-size:12px;color:#8C847C}
   .aibtn{flex-shrink:0;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:58px;border:1px solid #E2DFDB;background:#F8F7F5;border-radius:10px;cursor:pointer;color:#231F20;font-size:11px;padding:4px 2px}
   .aibtn span{font-size:15px;line-height:16px}.aibtn b{font-weight:600;font-size:11px}.aibtn i{font-style:normal;font-size:10px;color:#8A8178}
   .aibtn:hover{background:#EFEBE4}.aibtn.busy{opacity:.55;cursor:wait}.aibtn.off{opacity:.4;cursor:not-allowed}
@@ -464,9 +471,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261222x"></script>
-<script src="config.js?v=20261222x"></script>
-<script src="store.js?v=20261222x"></script>
+<script src="firebase-config.js?v=20261223a"></script>
+<script src="config.js?v=20261223a"></script>
+<script src="store.js?v=20261223a"></script>
 <script>
 (function () {
   'use strict';
@@ -831,6 +838,19 @@
   }
 
   /* ── 대화 ── */
+  // 고객이 고른 주문: 주문번호 묶음 + 고른 상품만 (사진·이름·옵션). 고객 화면과 같은 모양
+  function orderCardHtml(m) {
+    var o = m.card.order, fo = null;
+    (m.flow || []).forEach(function (e) { if (e && e.order) fo = e.order; });
+    var its = (fo && fo.items && fo.items.length ? fo.items : (o.items && o.items.length ? o.items : null));
+    var date = (fo && fo.date) || o.date || '', st = (fo && fo.status) || o.status || '';
+    if (!its) its = [{ name: o.name, option: o.option, img: o.img }];
+    var head = '<div class="oghead"><span>' + (date ? U.esc(date) + ' 주문 · ' : '') + (o.no ? U.esc(o.no) : '주문번호 없음') + '</span>' + (st ? '<b>' + U.esc(st) + '</b>' : '') + '</div>';
+    return '<div class="ocard og">' + head + its.map(function (it) {
+      var img = /^https:\/\//.test(it.img || '') ? '<img src="' + U.esc(it.img) + '" alt="">' : '<span class="ogth"></span>';
+      return '<div class="ogit">' + img + '<div><b>' + U.esc(it.name || '') + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</div></div>';
+    }).join('') + '</div>';
+  }
   function renderConv() {
     var c = state.sel && S.conversation(state.sel);
     $('noconv').classList.toggle('hidden', !!c);
@@ -844,7 +864,7 @@
       var who = m.from === 'customer' ? c.customer.name : m.from === 'staff' ? (whoLabel(m.by, m.byReal) || '직원') : '자동 안내';
       var cls = m.from === 'customer' ? 'cust' : m.from === 'staff' ? 'staff' : 'bot';
       html += '<div class="meta' + (m.from === 'customer' ? '' : ' r') + '">' + U.esc(who) + ' · ' + U.time(m.at) + '</div>';
-      var card = m.card && m.card.order ? '<div class="ocard">' + U.esc(m.card.order.name) + (m.card.order.option ? ' · ' + U.esc(m.card.order.option) : '') + (m.card.order.no ? '<br>주문번호 ' + U.esc(m.card.order.no) : '') + '</div>' : '';
+      var card = m.card && m.card.order ? orderCardHtml(m) : '';
       if (m.page) card += '<div class="ocard">📎 보던 페이지 · <a href="' + U.esc(m.page.url) + '" target="_blank" rel="noopener">' + U.esc(m.page.title || m.page.url) + '</a></div>';
       var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : U.esc(m.from === 'bot' ? String(m.text || '').replace(/\*\*/g, '') : m.text);
       var sc = m.ship ? U.shipCard(m.ship) : '';
