@@ -121,6 +121,8 @@
   .opt:hover{border-color:#231F20}
   .field{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#5A5651}
   .field input{height:44px;border:1px solid #E2DFDB;border-radius:10px;padding:0 12px;font-size:16px;color:#231F20;background:#FAF9F7}
+  .field textarea{border:1px solid #E2DFDB;border-radius:10px;padding:11px 12px;font-size:16px;line-height:1.45;color:#231F20;background:#FAF9F7}
+  .field textarea:focus{outline:2px solid #231F20;outline-offset:-1px;background:#fff}
   .small{min-height:44px;border-radius:10px;border:0;background:#231F20;color:#fff;font-size:16px;font-weight:500;cursor:pointer}
   .small.ghost{background:#fff;color:#231F20;border:1px solid #D9D4CD}
   .link{border:0;background:none;font-size:14px;color:#5A5651;text-decoration:underline;cursor:pointer;padding:6px 0}
@@ -348,9 +350,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223n"></script>
-<script src="config.js?v=20261223n"></script>
-<script src="store.js?v=20261223n"></script>
+<script src="firebase-config.js?v=20261223o"></script>
+<script src="config.js?v=20261223o"></script>
+<script src="store.js?v=20261223o"></script>
 <script>
 (function () {
   'use strict';
@@ -636,6 +638,15 @@
     // 마지막: 자세한 내용 입력
     var ask = sub && flow.sub && (sub.ask && sub.ask[flow.sub] || sub.askAll) ? ((sub.ask && sub.ask[flow.sub]) || sub.askAll) : (cat.typeAsk && !cat.needOrder && flow.type && cat.typeAsk[flow.type]) ? cat.typeAsk[flow.type] : cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : (cat.typeAsk && cat.typeAsk[flow.type]) || (flow.type === '배송 조회' ? '궁금하신 점을 남겨 주세요. 배송 현황은 바로 확인해서 알려드릴게요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.')) : cat.ask;
     if (viewProd && flow.prod === 'yes' && cat.viewAsk) ask = cat.viewAsk;
+    var tf = cat.typeForm && flow.type && cat.typeForm[flow.type];
+    if (tf) {
+      hist.push({ q: tf.q });
+      h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(tf.q) + '</div>' +
+        '<form class="pick" id="typeForm"><label class="field">' + U.esc(tf.label) + '<textarea id="tfIn" rows="2" placeholder="' + U.esc(tf.placeholder || '') + '" required style="resize:none;font:inherit"></textarea></label>' +
+        '<button class="small">' + U.esc(tf.button || '보내기') + '</button></form>';
+      setInput(false, tf.label + '을 적어 주세요');
+      return h;
+    }
     hist.push({ q: ask });
     h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(ask) + '</div>';
     setInput(true, '내용을 입력하고 보내 주세요');
@@ -753,6 +764,14 @@
       localStorage.setItem(GUEST_KEY, JSON.stringify({ id: 'g-' + p.replace(/\D/g, ''), name: n, phone: p, member: false }));
       render();
     };
+    var tff = $('typeForm');
+    if (tff) tff.onsubmit = function (e) {
+      e.preventDefault();
+      var cat0 = CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] || {}, tf = (cat0.typeForm || {})[flow.type];
+      var v = $('tfIn').value.replace(/\s+/g, ' ').trim();
+      if (!tf || v.length < 5) { $('tfIn').focus(); return; }
+      send((tf.prefix || '') + v, { confirm: String(tf.reply || '').replace('{값}', v.replace(/\*/g, '')) });
+    };
     var of = $('orderNoForm');
     if (of) of.onsubmit = function (e) {
       e.preventDefault();
@@ -850,6 +869,10 @@
       if (opts.ship) {
         S.addMessage(c.id, { from: 'bot', text: '📦 배송 현황을 확인하고 있어요. 잠시만 기다려 주세요.' });
         try { askShipNow(c.id); } catch (er) {}
+      } else if (opts.confirm) {
+        // 접수 확인 안내(예: 배송지 변경) — 상담 시간 밖이면 언제 답하는지도 이어서 알려요
+        S.addMessage(c.id, { from: 'bot', text: opts.confirm });
+        if (!st.open) S.addMessage(c.id, { from: 'bot', text: (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
       } else {
         S.addMessage(c.id, { from: 'bot', text: st.open ? CFG.receivedMessage : (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
       }
