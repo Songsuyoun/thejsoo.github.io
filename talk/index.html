@@ -62,8 +62,9 @@
   .items{flex:1;overflow-y:auto}
   .item{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #F0EEEB;background:#fff;padding:13px 14px}
   .item.on{background:#F4F3F1}
-  .item .r1{display:flex;align-items:center;gap:7px}
-  .item b{font-size:14px}
+  .item .r1{display:flex;align-items:center;gap:7px;flex-wrap:wrap;row-gap:4px}
+  .item .r1>*{white-space:nowrap}
+  .item b{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
   .tag{white-space:nowrap;font-size:11px;padding:1px 8px;border-radius:10px;background:#ECEAE7;color:#3D3935}
   .item .tm{margin-left:auto;font-size:11px;color:#6B6762}
   .item .last{font-size:13px;color:#5A5651;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
@@ -395,17 +396,17 @@
       <div class="wf-step"><div class="wf-no">1</div><div class="wf-body">
         <div class="wf-t">고객이 상담창을 열면 <span class="wf-tag">상담창 홈</span></div>
         <div class="wf-d">상담창 첫 화면 로고 옆에 보이는 웰컴 멘트예요. <b>**굵게**</b> 쓰면 굵은 글씨로 보여요.</div>
-        <textarea id="wfWelcome" rows="3"></textarea></div></div>
+        <textarea id="wfWelcome" rows="4"></textarea></div></div>
       <div class="wf-step"><div class="wf-no">2</div><div class="wf-body">
         <div class="wf-t">'문의하기'를 누르면 <span class="wf-tag">첫 인사</span></div>
         <div class="wf-d">채팅 맨 위에 나가는 인사예요. 아래에 문의 유형 버튼(배송 문의, 취소·변경, 교환·반품 …)이 이어서 나와요.</div>
-        <textarea id="wfGreeting" rows="8"></textarea></div></div>
+        <textarea id="wfGreeting" rows="11"></textarea></div></div>
       <div class="wf-step"><div class="wf-no">3</div><div class="wf-body">
         <div class="wf-t">고객이 문의를 남기면 <span class="wf-tag">자동 안내</span></div>
         <div class="wf-d"><b>운영시간 중</b></div>
-        <textarea id="wfReceived" rows="2"></textarea>
+        <textarea id="wfReceived" rows="4"></textarea>
         <div class="wf-d" style="margin-top:8px"><b>운영시간 외</b> · <code>{다음운영}</code> 자리에 '내일 오전 10:30부터' 같은 말이 자동으로 들어가요</div>
-        <textarea id="wfOffHours" rows="2"></textarea></div></div>
+        <textarea id="wfOffHours" rows="5"></textarea></div></div>
       <div class="wf-step"><div class="wf-no">4</div><div class="wf-body">
         <div class="wf-t">직원이 답한 뒤 고객이 답이 없으면 <span class="wf-tag">자동 종료</span></div>
         <div class="wf-row">
@@ -430,9 +431,9 @@
         </div>
         <div class="wf-d">상담 목록에 <span class="lateb">⏰ 30분+</span> 빨간 표시가 뜨고, 한 번 알림음과 오른쪽 아래 경고가 떠요.</div></div></div>
       <div class="wf-step"><div class="wf-no">7</div><div class="wf-body">
-        <div class="wf-t">'배송 문의' 문의에 주문번호가 있으면 <span class="wf-tag">배송 자동 답변</span></div>
+        <div class="wf-t">'배송 문의'에 주문번호가 있으면 <span class="wf-tag">배송 자동 답변</span></div>
         <div class="wf-row"><label class="wf-sw"><input type="checkbox" id="wfShOn"> 사용</label></div>
-        <div class="wf-d">카페24에서 그 주문의 상품별 배송 상태와 택배사·송장번호를 찾아 자동으로 안내해요. 한 상담에 한 번만 보내요.<br>※ 직원 상담 화면이 하나라도 열려 있을 때 동작해요 (사무실 PC를 켜 두면 운영시간 외에도 동작).</div></div></div>
+        <div class="wf-d">카페24에서 그 주문의 상품별 배송 상태와 택배사·송장번호를 찾아 자동으로 안내해요. 한 상담에 한 번만 보내요.<br>※ 서버에서 1분마다 확인해서, 직원 화면이 꺼져 있어도 운영시간 외에도 동작해요. 고객이 '배송 조회'에서 주문을 고르면 그 자리에서 바로 안내돼요.</div></div></div>
       <div class="wf-step"><div class="wf-no">8</div><div class="wf-body">
         <div class="wf-t">휴무일 <span class="wf-tag">운영시간</span></div>
         <div class="wf-d" id="wfHours"></div>
@@ -450,7 +451,7 @@
     <div style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px">
       <h2 style="margin:0;font-size:18px">직원 관리 <span style="font-size:13px;font-weight:400;color:#5A5651">등록된 구글 계정만 상담 화면에 들어올 수 있어요</span></h2>
       <table><thead><tr><th>구글 계정</th><th style="width:110px">실제 이름</th><th style="width:110px">상담명</th><th style="width:80px">권한</th><th style="width:70px"></th></tr></thead><tbody id="staffRows"></tbody></table>
-      <form id="staffForm" style="background:#fff;border:1px solid #E2DFDB;border-radius:12px;padding:16px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end">
+      <form id="staffForm" style="background:#fff;border:1px solid #E2DFDB;border-radius:12px;padding:16px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,0.8fr) auto;gap:8px;align-items:end">
         <label class="f">구글 계정<input id="sfMail" type="email" placeholder="name@gmail.com" required></label>
         <label class="f">실제 이름<input id="sfName" placeholder="수나" required></label>
         <label class="f">상담명<input id="sfNick" placeholder="젬마" required></label>
@@ -459,7 +460,7 @@
       </form>
       <div class="soon">퇴사한 직원은 '삭제'를 누르면 바로 상담 화면에 못 들어와요. 관리자는 직원 관리와 테스트 대화 지우기를 할 수 있어요.</div>
 
-      <h2 style="margin:18px 0 0;font-size:18px">고객 상담창 꾸미기 <span style="font-size:13px;font-weight:400;color:#5A5651">고객이 '1:1 문의'를 누르면 맨 위에 보이는 사진</span></h2>
+      <h2 style="margin:18px 0 0;font-size:18px">고객 상담창 꾸미기 <span style="font-size:13px;font-weight:400;color:#5A5651">고객 상담창 첫 화면 맨 위에 보이는 사진</span></h2>
       <div style="background:#fff;border:1px solid #E2DFDB;border-radius:12px;padding:16px;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
         <div id="heroPrev" style="position:relative;width:390px;max-width:100%;aspect-ratio:780/320;border-radius:12px;background:#E4DED3 url('hero-default.jpg') center/cover no-repeat;overflow:hidden">
           <div style="position:absolute;inset:auto 0 0 0;height:70%;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.28))"></div>
@@ -480,9 +481,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224d"></script>
-<script src="config.js?v=20261224d"></script>
-<script src="store.js?v=20261224d"></script>
+<script src="firebase-config.js?v=20261224e"></script>
+<script src="config.js?v=20261224e"></script>
+<script src="store.js?v=20261224e"></script>
 <script>
 (function () {
   'use strict';
@@ -590,7 +591,7 @@
     var me = S.me() || {};
     $('staffRows').innerHTML = S.staffList().map(function (x) {
       return '<tr><td>' + U.esc(x.email) + '</td><td>' + U.esc(x.name) + '</td><td><b>' + U.esc(x.nick) + '</b></td><td>' + (x.role === 'admin' ? '관리자' : '직원') + '</td><td>' +
-        (x.email === me.email ? '<span style="font-size:12px;color:#6B6762">나</span>' : '<button class="btn" data-del="' + U.esc(x.email) + '" style="min-height:32px">삭제</button>') + '</td></tr>';
+        (x.email === me.email ? '<span style="font-size:12px;color:#6B6762">나</span>' : '<button class="btn" data-del="' + U.esc(x.email) + '" style="min-height:32px;white-space:nowrap">삭제</button>') + '</td></tr>';
     }).join('');
     $('staffRows').querySelectorAll('[data-del]').forEach(function (b) {
       b.onclick = function () { var m = b.getAttribute('data-del'); if (confirm(m + ' 계정을 직원 명단에서 삭제할까요? 바로 상담 화면에 못 들어와요.')) S.deleteStaff(m).then(function () { toast('삭제했어요'); }, function () { toast('삭제하지 못했어요'); }); };
@@ -884,7 +885,7 @@
       html += '<div class="meta' + (m.from === 'customer' ? '' : ' r') + '">' + U.esc(who) + ' · ' + U.time(m.at) + '</div>';
       var card = m.card && m.card.order ? orderCardHtml(m) : '';
       if (m.page) card += '<div class="ocard">📎 보던 페이지 · <a href="' + U.esc(m.page.url) + '" target="_blank" rel="noopener">' + U.esc(m.page.title || m.page.url) + '</a></div>';
-      var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : U.esc(m.from === 'bot' ? String(m.text || '').replace(/\*\*/g, '') : m.text);
+      var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : (m.from === 'customer' ? U.esc(m.text) : U.esc(String(m.text || '')).replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\*\*/g, ''));
       var sc = m.ship ? U.shipCard(m.ship) : '';
       if (sc) body = '배송 현황 자동 안내 (고객에게 이렇게 보여요)' + sc;
       html += '<div class="m ' + cls + '">' + body + card + '</div>';
@@ -1077,7 +1078,7 @@
       (r && r.q ? '<span class="k" style="font-size:11px">' + label[Object.keys(r.q)[0]] + '로 찾음</span>' : '') + '</div>';
     if (!r) h += '<span class="k">고객 정보로 찾을 수 없어요. 아래에서 검색해 주세요.</span>';
     else if (r.loading) h += '<span class="k">주문을 불러오는 중…</span>';
-    else if (r.error) h += '<span class="k">' + U.esc(r.error) + '</span>';
+    else if (r.error) h += '<span class="k">' + U.esc(/404|cannot be found|not found/i.test(r.error) ? (r.q && r.q.orderNo ? '이 주문번호(' + r.q.orderNo + ')로 찾은 주문이 없어요. 번호를 다시 확인하거나 이름·전화번호로 찾아 주세요.' : '찾은 주문이 없어요.') : /401|403|token|auth/i.test(r.error) ? '카페24 연결이 끊겼어요. 대표님께 알려 주세요.' : '카페24 주문을 불러오지 못했어요. 잠시 후 다시 찾아 주세요.') + '</span>';
     else if (!r.orders.length) h += '<span class="k">최근 90일 주문이 없어요.</span>';
     var custName = String(c.customer.name || '').replace(/\s/g, '');
     var orderBlock = function (o, sameName) {
@@ -1226,7 +1227,7 @@
     var rows = all.filter(function (m) { return (state.mCat === '전체' || (m.cat || '분류 없음') === state.mCat) && (!q || (m.key + m.text).toLowerCase().indexOf(q) >= 0); });
     $('mTitle').innerHTML = U.esc(state.mCat) + ' <span style="font-size:13px;font-weight:400;color:#5A5651">' + rows.length + '개 · 많이 쓴 순</span>';
     $('mrows').innerHTML = rows.map(function (m) {
-      return '<tr data-mr="' + m.id + '"' + (state.mSel === m.id ? ' class="on"' : '') + '><td><b>/' + U.esc(m.key) + '</b>' + (m.fav ? ' <span class="tag">즐겨찾기</span>' : '') + '</td><td class="txt">' + U.esc(m.text) + '</td><td>' + U.esc(m.cat || '') + '</td><td>' + (m.uses || 0) + '회</td></tr>';
+      return '<tr data-mr="' + m.id + '"' + (state.mSel === m.id ? ' class="on"' : '') + '><td><b>/' + U.esc(m.key) + '</b>' + (m.fav ? ' <span class="tag">즐겨찾기</span>' : '') + '</td><td class="txt">' + U.esc(String(m.text || '').replace(/\*\*/g, '')) + '</td><td>' + U.esc(m.cat || '') + '</td><td>' + (m.uses || 0) + '회</td></tr>';
     }).join('') || '<tr><td colspan="4" class="empty">매크로가 없어요</td></tr>';
     $('mrows').querySelectorAll('[data-mr]').forEach(function (r) { r.onclick = function () { state.mSel = r.getAttribute('data-mr'); fillEditor(); renderMacros(); if (window.innerWidth <= 820) document.querySelector('.medit').scrollIntoView({ behavior: 'smooth' }); }; });
   }
