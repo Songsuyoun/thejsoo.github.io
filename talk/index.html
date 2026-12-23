@@ -479,9 +479,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223e"></script>
-<script src="config.js?v=20261223e"></script>
-<script src="store.js?v=20261223e"></script>
+<script src="firebase-config.js?v=20261223f"></script>
+<script src="config.js?v=20261223f"></script>
+<script src="store.js?v=20261223f"></script>
 <script>
 (function () {
   'use strict';
@@ -1072,8 +1072,8 @@
     else if (r.error) h += '<span class="k">' + U.esc(r.error) + '</span>';
     else if (!r.orders.length) h += '<span class="k">최근 90일 주문이 없어요.</span>';
     var custName = String(c.customer.name || '').replace(/\s/g, '');
-    var orderBlock = function (o) {
-      var diff = r.q && r.q.phone && custName && o.buyer && String(o.buyer).replace(/\s/g, '') !== custName;
+    var orderBlock = function (o, sameName) {
+      var diff = !sameName && r.q && r.q.phone && custName && o.buyer && String(o.buyer).replace(/\s/g, '') !== custName;
       return '<div style="border-top:1px solid #F0EEEB;padding-top:8px;margin-top:2px">' +
         '<div style="display:flex;justify-content:space-between;gap:6px"><b>' + U.esc(o.no) + '</b><span class="k">' + U.esc(o.date) + '</span></div>' +
         (diff ? '<div class="namewarn">주문자 이름 다름 · ' + U.esc(o.buyer) + ' (상담 고객: ' + U.esc(c.customer.name) + ')</div>' : '') +
@@ -1091,11 +1091,11 @@
     if (r && r.orders && r.orders.length) {
       var nDiff = r.q && r.q.phone && custName ? r.orders.filter(function (o) { return o.buyer && String(o.buyer).replace(/\s/g, '') !== custName; }).length : 0;
       if (nDiff) h += '<div class="namewarn" style="margin-top:2px">이 연락처 주문 중 ' + nDiff + '건은 주문자 이름이 달라요. 가족·지인 주문인지 확인해 주세요.</div>';
-      h += r.orders.slice(0, 5).map(orderBlock).join('');
+      h += r.orders.slice(0, 5).map(function (o) { return orderBlock(o, false); }).join('');
     }
     if (r && r.nameOrders && r.nameOrders.length) {
       h += '<div class="namesec"><b>이름이 같은 다른 주문 ' + r.nameOrders.length + '건</b><br>연락처가 달라요. 다른 사람일 수 있으니 본인 확인 후 응대해 주세요.</div>' +
-        r.nameOrders.slice(0, 5).map(orderBlock).join('');
+        r.nameOrders.slice(0, 5).map(function (o) { return orderBlock(o, true); }).join('');
     }
     h += '<form id="c24f" style="display:flex;gap:6px;margin-top:6px"><input id="c24q" placeholder="주문번호·이름·전화번호" style="flex:1;min-width:0;height:34px;border:1px solid #E2DFDB;border-radius:8px;padding:0 10px;font-size:13px;background:#F8F7F5"><button class="btn" style="min-height:34px">찾기</button></form>';
     el.innerHTML = h;
