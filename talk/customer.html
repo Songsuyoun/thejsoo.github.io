@@ -344,9 +344,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223c"></script>
-<script src="config.js?v=20261223c"></script>
-<script src="store.js?v=20261223c"></script>
+<script src="firebase-config.js?v=20261223d"></script>
+<script src="config.js?v=20261223d"></script>
+<script src="store.js?v=20261223d"></script>
 <script>
 (function () {
   'use strict';
@@ -572,7 +572,7 @@
     if (!me()) {
       h += '<form class="pick" id="guestForm"><div class="q">원활한 상담을 위해 성함과 연락처를 알려 주세요.</div>' +
         '<label class="field">성함<input id="gName" autocomplete="name" required></label>' +
-        '<label class="field">연락처<input id="gPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" required></label>' +
+        '<label class="field">연락처<input id="gPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="숫자만 입력 (예: 01012345678)" maxlength="13" required></label>' +
         '<div class="note">답변이 도착하면 이 번호로 카카오톡 알림을 보내드려요. 연락처는 상담 답변 안내에만 사용돼요.</div>' +
         '<button class="small">다음</button>' + loginTip() + '</form>';
       setInput(false, '성함과 연락처를 먼저 입력해 주세요');
@@ -707,9 +707,17 @@
         render();
       };
     });
+    var gp = $('gPhone');
+    // 숫자만 쳐도 010-1234-5678 모양으로 '-'가 자동으로 들어가요
+    if (gp) gp.oninput = function () {
+      var d = gp.value.replace(/\D/g, '').slice(0, 11), a = /^02/.test(d) ? 2 : 3;   // 서울 02는 앞 두 자리
+      if (a === 2) d = d.slice(0, 10);
+      gp.value = d.length <= a ? d : d.length <= a + 4 ? d.slice(0, a) + '-' + d.slice(a) : d.slice(0, a) + '-' + d.slice(a, d.length - 4) + '-' + d.slice(-4);
+    };
     var gf = $('guestForm');
     if (gf) gf.onsubmit = function (e) {
       e.preventDefault();
+      if (gp) gp.oninput();
       var n = $('gName').value.trim(), p = $('gPhone').value.trim();
       if (!n || p.replace(/\D/g, '').length < 10) { alert('성함과 연락처를 정확히 입력해 주세요.'); return; }
       localStorage.setItem(GUEST_KEY, JSON.stringify({ id: 'g-' + p.replace(/\D/g, ''), name: n, phone: p, member: false }));
