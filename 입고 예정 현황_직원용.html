@@ -226,7 +226,6 @@ function renderCheckPanel() {
 // 선주문 목록 렌더링
 // ============================================================
 function renderPreorders() {
-  var year = document.getElementById('yearSelect').value;
   var supplierFilter = document.getElementById('supplierFilter').value;
   var searchQuery = (document.getElementById('searchInput').value || '').trim().toLowerCase();
   var container = document.getElementById('poList');
@@ -310,14 +309,13 @@ function onDateChange(input) {
   var val = input.value.trim();
 
   // MM/DD → YYYY-MM-DD
-  var year = document.getElementById('yearSelect').value;
   var fullDate = '';
   if (val) {
     var parts = val.replace(/[./]/g, '/').split('/');
     if (parts.length === 2) {
       var mm = parts[0].padStart(2, '0');
       var dd = parts[1].padStart(2, '0');
-      fullDate = year + '-' + mm + '-' + dd;
+      fullDate = pickYear(mm, dd) + '-' + mm + '-' + dd;
       input.value = mm + '/' + dd;
     } else if (parts.length === 3) {
       fullDate = parts[0] + '-' + parts[1].padStart(2, '0') + '-' + parts[2].padStart(2, '0');
@@ -455,7 +453,6 @@ function parseKakao() {
   if (!text) return;
 
   var lines = text.split('\n');
-  var year = document.getElementById('yearSelect').value;
 
   // 1단계: 카톡에서 배치 정보 추출
   // 형식: 수-상품명 : 색상(설명)수량 색상수량 > MM/DD날짜 예정
@@ -516,7 +513,7 @@ function parseKakao() {
 
   // 날짜순 정렬
   Object.keys(batchGroups).forEach(function(gKey) {
-    batchGroups[gKey].sort(function(a, b) { return a.date.localeCompare(b.date); });
+    batchGroups[gKey].sort(function(a, b) { return withYear(a.date).localeCompare(withYear(b.date)); });
   });
 
   // 2.5단계: 모르는 약어 확인
@@ -609,7 +606,6 @@ function saveChanges() {
   var keys = Object.keys(changes);
   if (keys.length === 0) return;
 
-  var year = document.getElementById('yearSelect').value;
   var updates = keys.map(function(key) {
     var parts = key.split('|');
     var val = changes[key];
@@ -617,7 +613,7 @@ function saveChanges() {
     if (val) {
       var dp = val.replace(/[./]/g, '/').split('/');
       if (dp.length === 2) {
-        fullDate = year + '-' + dp[0].padStart(2, '0') + '-' + dp[1].padStart(2, '0');
+        fullDate = pickYear(dp[0], dp[1]) + '-' + dp[0].padStart(2, '0') + '-' + dp[1].padStart(2, '0');
       } else {
         fullDate = val;
       }
@@ -695,11 +691,34 @@ function formatDateShort(d) {
   return d;
 }
 
+// 월/일에 맞는 연도 찾기. '자동'이면 오늘과 가장 가까운 연도 (12월에 1/5를 넣으면 다음 해)
+function pickYear(mm, dd) {
+  var sel = document.getElementById('yearSelect').value;
+  if (sel !== 'auto') return sel;
+  var now = new Date();
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var best = now.getFullYear(), bestGap = Infinity;
+  for (var y = now.getFullYear() - 1; y <= now.getFullYear() + 1; y++) {
+    var gap = Math.abs(new Date(y, parseInt(mm, 10) - 1, parseInt(dd, 10)) - today);
+    if (gap < bestGap) { best = y; bestGap = gap; }
+  }
+  return String(best);
+}
+
+function withYear(mmdd) {
+  var p = mmdd.split('/');
+  return pickYear(p[0], p[1]) + '-' + p[0] + '-' + p[1];
+}
+
 // 연도 셀렉트 초기화
 function initYearSelect() {
   var sel = document.getElementById('yearSelect');
   var now = new Date();
   var currentYear = now.getFullYear();
+  var auto = document.createElement('option');
+  auto.value = 'auto';
+  auto.textContent = '자동';
+  sel.appendChild(auto);
   for (var y = currentYear; y <= currentYear + 1; y++) {
     var opt = document.createElement('option');
     opt.value = y;
