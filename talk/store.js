@@ -623,7 +623,7 @@
         var st = Util.shipStage(g), steps = (g.trace && g.trace.steps) || [], last = steps[steps.length - 1];
         var head = st === 3 ? '배송이 완료됐어요' : st === 2 ? '<em>오늘</em> 도착 예정이에요' : st === 1 ? '배송 중이에요' : g.invoice ? '곧 출고돼요' : '출고 준비 중이에요';
         var h = '<div class="shipc"><div class="shipc-h">' + head + '</div>';
-        if (g.invoice) h += '<div class="shipc-inv"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg><span>' + esc(g.courier || '택배') + ' ' + esc(g.invoice) + '</span><button type="button" class="shipc-copy" data-copy="' + esc(g.invoice) + '">복사</button></div>';
+        if (g.invoice) h += '<div class="shipc-inv"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg><span><em>' + esc(g.courier || '택배') + '</em>' + esc(g.invoice) + '</span><button type="button" class="shipc-copy" data-copy="' + esc(g.invoice) + '">복사</button></div>';
         h += '<ol class="shipc-steps">' + LABEL.map(function (lb, i) {
           var cls = i < st ? 'done' : i === st ? 'now' : '';
           var sub = '';
