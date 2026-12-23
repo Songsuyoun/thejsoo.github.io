@@ -480,9 +480,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224c"></script>
-<script src="config.js?v=20261224c"></script>
-<script src="store.js?v=20261224c"></script>
+<script src="firebase-config.js?v=20261224d"></script>
+<script src="config.js?v=20261224d"></script>
+<script src="store.js?v=20261224d"></script>
 <script>
 (function () {
   'use strict';
@@ -766,7 +766,7 @@
 
   /* ── 상담 목록 ── */
   document.querySelectorAll('[data-st]').forEach(function (b) {
-    b.onclick = function () { state.tab = b.getAttribute('data-st'); document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x === b); }); renderList(); };
+    b.onclick = function () { state.tabPicked = true; state.tab = b.getAttribute('data-st'); document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x === b); }); renderList(); };
   });
   $('mineOnly').onchange = function () { state.mine = $('mineOnly').checked; renderList(); };
   $('q').oninput = function () { state.q = $('q').value.trim(); state.oldDone = ''; state.oldHint = ''; renderList(); };
@@ -778,6 +778,13 @@
   }
   function renderList() {
     var all = S.conversations();
+    // 처음 열 때: 답변 안 한 문의(대기)가 있으면 '대기' 탭부터 보여줘요 (직원이 탭을 직접 고르기 전까지 한 번만)
+    if (!state.tabAuto && !state.tabPicked && all.length) {
+      state.tabAuto = true;
+      if (all.some(function (c) { return c.status === 'waiting'; }) && state.tab !== 'waiting') {
+        state.tab = 'waiting'; document.querySelectorAll('[data-st]').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-st') === 'waiting'); });
+      }
+    }
     ['waiting', 'open', 'closed'].forEach(function (s) {
       $('c' + s.charAt(0).toUpperCase() + s.slice(1)).textContent = all.filter(function (c) { return c.status === s; }).length;
     });
