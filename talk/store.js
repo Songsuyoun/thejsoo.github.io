@@ -64,7 +64,7 @@
   }
   var WF_DEFAULT = null;
   function applyWorkflow(d) {
-    if (!WF_DEFAULT) WF_DEFAULT = { greeting: CFG.greeting, homeWelcome: CFG.homeWelcome, receivedMessage: CFG.receivedMessage, offHoursMessage: CFG.offHoursMessage, autoClose: Object.assign({}, CFG.autoClose), holidays: (CFG.holidays || []).slice() };
+    if (!WF_DEFAULT) WF_DEFAULT = { greeting: CFG.greeting, homeWelcome: CFG.homeWelcome, receivedMessage: CFG.receivedMessage, offHoursMessage: CFG.offHoursMessage, lunchMessage: CFG.lunchMessage, autoClose: Object.assign({}, CFG.autoClose), holidays: (CFG.holidays || []).slice() };
     var b = WF_DEFAULT; d = d || {};
     function str(v, def) { return typeof v === 'string' && v.trim() ? v : def; }
     CFG.greeting = str(d.greeting, b.greeting);
@@ -73,6 +73,7 @@
     var OLD = { r: '문의가 접수됐어요. 담당자가 확인 후 답변드릴게요.', o: '지금은 상담 시간이 아니에요. {다음운영} 답변드릴게요. 답변이 오면 카톡으로 알려드려요.' };
     CFG.receivedMessage = d.receivedMessage === OLD.r ? b.receivedMessage : str(d.receivedMessage, b.receivedMessage);
     CFG.offHoursMessage = d.offHoursMessage === OLD.o ? b.offHoursMessage : str(d.offHoursMessage, b.offHoursMessage);
+    CFG.lunchMessage = str(d.lunchMessage, b.lunchMessage);
     CFG.autoClose = {
       on: typeof d.autoCloseOn === 'boolean' ? d.autoCloseOn : b.autoClose.on !== false,
       hours: +d.autoCloseHours > 0 ? +d.autoCloseHours : b.autoClose.hours,
@@ -309,13 +310,13 @@
       return db.collection('public').doc('workflow').onSnapshot(function (d) { applyWorkflow(d.exists ? d.data() : null); if (cb) cb(Store.workflow()); }, function () {});
     },
     workflow: function () {
-      return { greeting: CFG.greeting, homeWelcome: CFG.homeWelcome, receivedMessage: CFG.receivedMessage, offHoursMessage: CFG.offHoursMessage,
+      return { greeting: CFG.greeting, homeWelcome: CFG.homeWelcome, receivedMessage: CFG.receivedMessage, offHoursMessage: CFG.offHoursMessage, lunchMessage: CFG.lunchMessage,
         autoCloseOn: CFG.autoClose.on !== false, autoCloseHours: CFG.autoClose.hours, autoCloseBusinessOnly: !!CFG.autoClose.countOnlyBusinessHours, autoCloseMessage: CFG.autoClose.message,
         holidays: (CFG.holidays || []).slice().sort(), delayOn: CFG.delay.on, delayMinutes: CFG.delay.minutes,
         remindOn: CFG.remind.on, remindMinutes: CFG.remind.minutes, remindMessage: CFG.remind.message, shipOn: CFG.ship.on };
     },
     saveWorkflow: function (w) {
-      var data = clean({ greeting: w.greeting, homeWelcome: w.homeWelcome, receivedMessage: w.receivedMessage, offHoursMessage: w.offHoursMessage,
+      var data = clean({ greeting: w.greeting, homeWelcome: w.homeWelcome, receivedMessage: w.receivedMessage, offHoursMessage: w.offHoursMessage, lunchMessage: w.lunchMessage,
         autoCloseOn: !!w.autoCloseOn, autoCloseHours: Math.max(0.5, Math.min(72, +w.autoCloseHours || 4)), autoCloseBusinessOnly: !!w.autoCloseBusinessOnly, autoCloseMessage: w.autoCloseMessage,
         holidays: Array.isArray(w.holidays) ? w.holidays : undefined, delayOn: !!w.delayOn, delayMinutes: Math.max(5, Math.min(480, +w.delayMinutes || 30)),
         remindOn: !!w.remindOn, remindMinutes: Math.max(10, Math.min(600, +w.remindMinutes || 60)), remindMessage: w.remindMessage, shipOn: !!w.shipOn,

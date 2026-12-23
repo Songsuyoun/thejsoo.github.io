@@ -406,7 +406,9 @@
         <div class="wf-d"><b>운영시간 중</b></div>
         <textarea id="wfReceived" rows="4"></textarea>
         <div class="wf-d" style="margin-top:8px"><b>운영시간 외</b> · <code>{다음운영}</code> 자리에 '내일 오전 10:30부터' 같은 말이 자동으로 들어가요</div>
-        <textarea id="wfOffHours" rows="5"></textarea></div></div>
+        <textarea id="wfOffHours" rows="5"></textarea>
+        <div class="wf-d" style="margin-top:8px"><b>점심시간 (13:00~14:00)</b> · <code>{다음운영}</code> 자리에 '오후 2:00부터' 같은 말이 자동으로 들어가요</div>
+        <textarea id="wfLunch" rows="5"></textarea></div></div>
       <div class="wf-step"><div class="wf-no">4</div><div class="wf-body">
         <div class="wf-t">직원이 답한 뒤 고객이 답이 없으면 <span class="wf-tag">자동 종료</span></div>
         <div class="wf-row">
@@ -481,9 +483,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224e"></script>
-<script src="config.js?v=20261224e"></script>
-<script src="store.js?v=20261224e"></script>
+<script src="firebase-config.js?v=20261224f"></script>
+<script src="config.js?v=20261224f"></script>
+<script src="store.js?v=20261224f"></script>
 <script>
 (function () {
   'use strict';
@@ -542,13 +544,13 @@
   /* ── 워크플로우 ── */
   function renderFlow() {
     var w = S.workflow(), admin = staff && staff.role === 'admin' || (staff && staff.email === window.JSOO_OWNER_EMAIL);
-    $('wfWelcome').value = w.homeWelcome; $('wfGreeting').value = w.greeting; $('wfReceived').value = w.receivedMessage; $('wfOffHours').value = w.offHoursMessage;
+    $('wfWelcome').value = w.homeWelcome; $('wfGreeting').value = w.greeting; $('wfReceived').value = w.receivedMessage; $('wfOffHours').value = w.offHoursMessage; $('wfLunch').value = w.lunchMessage || '';
     $('wfAcOn').checked = w.autoCloseOn; $('wfAcHours').value = w.autoCloseHours; $('wfAcBiz').checked = w.autoCloseBusinessOnly; $('wfAcMsg').value = w.autoCloseMessage;
     var ht = H.hoursText(); $('wfHours').textContent = '상담 ' + ht.days + ' ' + ht.time + (ht.lunch ? ' · 점심 ' + ht.lunch : '') + ' · 주말 휴무';
     $('wfRmOn').checked = w.remindOn; $('wfRmMin').value = w.remindMinutes; $('wfRmMsg').value = w.remindMessage;
     $('wfDlOn').checked = w.delayOn; $('wfDlMin').value = w.delayMinutes; $('wfShOn').checked = w.shipOn;
     wfHolidays = w.holidays.slice(); paintHolidays(admin);
-    ['wfWelcome', 'wfGreeting', 'wfReceived', 'wfOffHours', 'wfAcOn', 'wfAcHours', 'wfAcBiz', 'wfAcMsg', 'wfRmOn', 'wfRmMin', 'wfRmMsg', 'wfDlOn', 'wfDlMin', 'wfShOn', 'wfHolDate', 'wfHolAdd', 'wfSave', 'wfReset'].forEach(function (id) { $(id).disabled = !admin; });
+    ['wfWelcome', 'wfGreeting', 'wfReceived', 'wfOffHours', 'wfLunch', 'wfAcOn', 'wfAcHours', 'wfAcBiz', 'wfAcMsg', 'wfRmOn', 'wfRmMin', 'wfRmMsg', 'wfDlOn', 'wfDlMin', 'wfShOn', 'wfHolDate', 'wfHolAdd', 'wfSave', 'wfReset'].forEach(function (id) { $(id).disabled = !admin; });
     $('wfInfo').textContent = admin ? '' : '관리자만 바꿀 수 있어요 (보기 전용)';
   }
   var wfHolidays = [];
@@ -562,7 +564,7 @@
   }
   $('wfHolAdd').onclick = function () { var d = $('wfHolDate').value; if (!d) { toast('날짜를 골라 주세요'); return; } if (wfHolidays.indexOf(d) < 0) wfHolidays.push(d); paintHolidays(true); toast('추가했어요 · 아래 [저장]을 눌러야 적용돼요'); };
   $('wfSave').onclick = function () {
-    S.saveWorkflow({ homeWelcome: $('wfWelcome').value, greeting: $('wfGreeting').value, receivedMessage: $('wfReceived').value, offHoursMessage: $('wfOffHours').value,
+    S.saveWorkflow({ homeWelcome: $('wfWelcome').value, greeting: $('wfGreeting').value, receivedMessage: $('wfReceived').value, offHoursMessage: $('wfOffHours').value, lunchMessage: $('wfLunch').value,
       autoCloseOn: $('wfAcOn').checked, autoCloseHours: $('wfAcHours').value, autoCloseBusinessOnly: $('wfAcBiz').checked, autoCloseMessage: $('wfAcMsg').value,
       remindOn: $('wfRmOn').checked, remindMinutes: $('wfRmMin').value, remindMessage: $('wfRmMsg').value,
       delayOn: $('wfDlOn').checked, delayMinutes: $('wfDlMin').value, shipOn: $('wfShOn').checked, holidays: wfHolidays.slice().sort() })
