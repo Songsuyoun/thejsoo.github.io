@@ -360,9 +360,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223y"></script>
-<script src="config.js?v=20261223y"></script>
-<script src="store.js?v=20261223y"></script>
+<script src="firebase-config.js?v=20261223z"></script>
+<script src="config.js?v=20261223z"></script>
+<script src="store.js?v=20261223z"></script>
 <script>
 (function () {
   'use strict';
@@ -758,7 +758,8 @@
     return h;
   }
 
-  function setInput(on, ph) { $('input').disabled = !on; $('input').placeholder = ph; $('sendBtn').disabled = !on; $('attachBtn').disabled = true; }
+  // 마지막 입력 단계에서는 카메라 버튼도 바로 열려요 (첫 메시지로 사진을 보낼 수 있게)
+  function setInput(on, ph) { $('input').disabled = !on; $('input').placeholder = ph; $('sendBtn').disabled = !on; $('attachBtn').disabled = !on; }
 
   function bindFlow() {
     document.querySelectorAll('[data-cat]').forEach(function (b) {
@@ -947,10 +948,15 @@
     autosize();
     render();
   }
-  $('attachBtn').onclick = function () { if (convId) $('fileIn').click(); };
+  $('attachBtn').onclick = function () { if (convId || (flow && !$('input').disabled)) $('fileIn').click(); };
   $('fileIn').onchange = function () {
     var files = Array.prototype.slice.call($('fileIn').files || [], 0, 5); $('fileIn').value = '';
-    if (!files.length || !convId) return;
+    if (!files.length) return;
+    if (!convId) {   // 문의를 보내기 전: 사진을 첫 메시지로 보내요 (적어 둔 글이 있으면 함께)
+      if (!flow || $('input').disabled) return;
+      send($('input').value.trim() || '사진을 보냈어요', { photos: files });
+      return;
+    }
     var cid = convId, btn = $('attachBtn'); btn.disabled = true;
     var chain = Promise.resolve();
     files.forEach(function (f) { chain = chain.then(function () { return S.sendImage(cid, f, { from: 'customer', page: pageForMessage(cid) }); }); });
