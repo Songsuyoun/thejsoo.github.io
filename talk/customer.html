@@ -121,6 +121,16 @@
   .opt:hover{border-color:#231F20}
   .field{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#5A5651}
   .field input{height:44px;border:1px solid #E2DFDB;border-radius:10px;padding:0 12px;font-size:16px;color:#231F20;background:#FAF9F7}
+  .photobig{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:118px;border:1.5px dashed #C9C2BA;border-radius:14px;background:#FAF8F5;color:#231F20;cursor:pointer;text-align:center;padding:14px}
+  .photobig b{font-size:16px;font-weight:600}
+  .photobig span{font-size:12.5px;color:#8C847C}
+  .photobig:active{background:#F1ECE4}
+  .pfthumbs{display:flex;flex-wrap:wrap;gap:8px}
+  .pfthumbs:empty{display:none}
+  .pfth{position:relative;width:64px;height:64px}
+  .pfth img{width:64px;height:64px;object-fit:cover;border-radius:10px;display:block}
+  .pfth button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:#231F20;color:#fff;font-size:14px;line-height:22px;padding:0;cursor:pointer}
+  #pfSend:disabled{opacity:.4;cursor:default}
   .field textarea{border:1px solid #E2DFDB;border-radius:10px;padding:11px 12px;font-size:16px;line-height:1.45;color:#231F20;background:#FAF9F7}
   .field textarea:focus{outline:2px solid #231F20;outline-offset:-1px;background:#fff}
   .small{min-height:44px;border-radius:10px;border:0;background:#231F20;color:#fff;font-size:16px;font-weight:500;cursor:pointer}
@@ -350,9 +360,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223r"></script>
-<script src="config.js?v=20261223r"></script>
-<script src="store.js?v=20261223r"></script>
+<script src="firebase-config.js?v=20261223s"></script>
+<script src="config.js?v=20261223s"></script>
+<script src="store.js?v=20261223s"></script>
 <script>
 (function () {
   'use strict';
@@ -644,6 +654,21 @@
       var lead = (cat.noOrderLead && cat.noOrderLead[flow.type]) || '{연락처} 주문을 찾아 확인해 드릴게요.';
       ask = (noa || (lead + '\n' + ask)).replace(/\{연락처\}/g, me().member ? '회원 정보로' : '입력하신 연락처로');
     }
+    var pf = sub && flow.sub && sub.photo && sub.photo[flow.sub];
+    if (pf) {
+      var pq = (needOrd && flow.order === 'none' ? ((cat.noOrderLead && cat.noOrderLead[flow.type]) || '{연락처} 주문을 찾아 확인해 드릴게요.').replace(/\{연락처\}/g, me().member ? '회원 정보로' : '입력하신 연락처로') + '\n' : '') + pf.q;
+      hist.push({ q: pq });
+      h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(pq) + '</div>' +
+        '<form class="pick" id="photoForm">' +
+          '<label class="photobig"><input type="file" id="pfIn" accept="image/*" multiple hidden>' +
+            '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>' +
+            '<b>사진 첨부하기</b><span>눌러서 사진을 골라 주세요 (최대 5장)</span></label>' +
+          '<div class="pfthumbs" id="pfThumbs"></div>' +
+          '<label class="field">' + U.esc(pf.textLabel || '남기실 말씀 (선택)') + '<input id="pfText" placeholder="' + U.esc(pf.placeholder || '') + '"></label>' +
+          '<button class="small" id="pfSend" disabled>사진을 올려 주세요</button></form>';
+      setInput(false, '사진을 올려 주세요');
+      return h;
+    }
     var tf = cat.typeForm && flow.type && cat.typeForm[flow.type];
     if (tf) {
       hist.push({ q: tf.q });
@@ -659,7 +684,7 @@
     return h;
   }
 
-  var curHist = null, GUEST_ORDER_Q = '주문번호를 아시면 적어 주세요.';
+  var pfFiles = [], curHist = null, GUEST_ORDER_Q = '주문번호를 아시면 적어 주세요.';
   function itemAskOf(cat) { return (cat.itemAskByType && flow && flow.type && cat.itemAskByType[flow.type]) || cat.itemAsk || cat.orderAsk || cat.ask; }
   // 대화 기록용 주문 정보 (고른 상품만, 사진 주소 포함)
   function histOrder(o) {
@@ -770,6 +795,27 @@
       localStorage.setItem(GUEST_KEY, JSON.stringify({ id: 'g-' + p.replace(/\D/g, ''), name: n, phone: p, member: false }));
       render();
     };
+    // 사진 첨부 칸: 고른 사진은 다시 그려져도 유지돼요
+    var pfIn = $('pfIn');
+    if (pfIn) {
+      var paintPf = function () {
+        var box = $('pfThumbs'), btn = $('pfSend');
+        box.innerHTML = pfFiles.map(function (f, i) { return '<span class="pfth"><img src="' + (f._u || (f._u = URL.createObjectURL(f))) + '" alt=""><button type="button" data-pfdel="' + i + '" aria-label="사진 빼기">×</button></span>'; }).join('');
+        btn.disabled = !pfFiles.length; btn.textContent = pfFiles.length ? '사진 ' + pfFiles.length + '장 보내기' : '사진을 올려 주세요';
+        box.querySelectorAll('[data-pfdel]').forEach(function (x) { x.onclick = function () { pfFiles.splice(+x.getAttribute('data-pfdel'), 1); paintPf(); }; });
+      };
+      pfIn.onchange = function () {
+        Array.prototype.slice.call(pfIn.files || []).forEach(function (f) { if (/^image\//.test(f.type) && pfFiles.length < 5) pfFiles.push(f); });
+        pfIn.value = ''; paintPf();
+      };
+      paintPf();
+      $('photoForm').onsubmit = function (e) {
+        e.preventDefault();
+        if (!pfFiles.length) return;
+        var files = pfFiles.slice(); pfFiles = [];
+        send($('pfText').value.trim() || '사진을 보냈어요', { photos: files });
+      };
+    }
     var tff = $('typeForm');
     if (tff) tff.onsubmit = function (e) {
       e.preventDefault();
@@ -871,6 +917,11 @@
       var fl = (curHist || []).filter(function (e) { return !(opts.ship && e.q && !e.a && !e.order); });
       S.addMessage(c.id, { from: 'customer', text: summary, card: order ? { order: order, type: flow.type + (flow.sub ? ' · ' + flow.sub : '') } : null, flow: fl });
       S.addMessage(c.id, { from: 'customer', text: text, page: pageForMessage(c.id) });
+      if (opts.photos && opts.photos.length) {
+        var pc = Promise.resolve(), cid0 = c.id;
+        opts.photos.forEach(function (f) { pc = pc.then(function () { return S.sendImage(cid0, f, { from: 'customer' }); }); });
+        pc.catch(function (er) { alert((er && er.message) || '사진을 보내지 못했어요. 왼쪽 카메라 버튼으로 다시 보내 주세요.'); });
+      }
       var st = H.state();
       if (opts.ship) {
         S.addMessage(c.id, { from: 'bot', text: '📦 배송 현황을 확인하고 있어요. 잠시만 기다려 주세요.' });
