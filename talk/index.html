@@ -6,7 +6,7 @@
 <title>the J.Soo 톡 · 상담 관리</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1E1B19">
-<link rel="icon" href="app-icon-192.png">
+<link rel="icon" href="app-icon-r-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -93,6 +93,8 @@
   .meta.r{align-self:flex-end}
   .sys{align-self:center;font-size:12px;color:#3D3935;background:#ECE8E0;border-radius:14px;padding:6px 14px;display:flex;align-items:center;gap:6px}
   .m.cust .ocard a{color:#231F20}
+  .namewarn{font-size:12px;font-weight:600;color:#B5532F;background:#FBEFE9;border-radius:6px;padding:4px 8px;margin:4px 0;line-height:1.45}
+  .namesec{font-size:12px;color:#7A5A12;background:#FBF4E2;border:1px solid #F0E2BC;border-radius:8px;padding:8px 10px;margin-top:10px;line-height:1.5}
   .ocard{margin-top:6px;border-top:1px solid #ECEAE7;padding-top:6px;font-size:12px;color:#5A5651}
   .ocard.og{border:1px solid #ECEAE7;border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff;display:flex;flex-direction:column;gap:8px;min-width:240px}
   .oghead{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#8C847C;padding-bottom:7px;border-bottom:1px solid #F0EDE9}
@@ -477,9 +479,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223d"></script>
-<script src="config.js?v=20261223d"></script>
-<script src="store.js?v=20261223d"></script>
+<script src="firebase-config.js?v=20261223e"></script>
+<script src="config.js?v=20261223e"></script>
+<script src="store.js?v=20261223e"></script>
 <script>
 (function () {
   'use strict';
@@ -624,7 +626,7 @@
     var text = String(c.lastText || '').replace(/\s+/g, ' ').slice(0, 90);
     var body = (text ? '“' + text + '”\n' : '') + 'the J.Soo 톡 · ' + U.time(S.now()) + (c.assignee ? ' · 담당 ' + c.assignee : ' · 담당 없음');
     var opts = { body: body, tag: (late ? 'late-' : '') + c.id, renotify: true, requireInteraction: false,
-      icon: 'app-icon-192.png', badge: 'app-icon-192.png', silent: false, data: { cid: c.id } };
+      icon: 'app-icon-r-192.png', badge: 'app-icon-192.png', silent: false, data: { cid: c.id } };
     // 서비스워커 알림: 윈도우 알림 센터로 넘어간 뒤에 눌러도 그 상담이 열려요
     if (swReg) { swReg.showNotification(title, opts).catch(function () {}); return { close: function () {} }; }
     var n = new Notification(title, opts);
@@ -1023,14 +1025,22 @@
     if (/^[a-z0-9_@.\-]+$/i.test(t)) return { memberId: t };
     return { name: t };
   }
-  function c24Fetch(id, q) {
+  // nameAlso: 비회원(연락처로 찾을 때)은 같은 이름으로도 한 번 더 찾아, 연락처가 다른 주문을 따로 보여줘요
+  function c24Fetch(id, q, nameAlso) {
     var url = window.JSOO_CAFE24_BRIDGE;
     if (!url || !q) return;
     c24[id] = { q: q, loading: true };
     firebase.auth().currentUser.getIdToken().then(function (tok) {
-      return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ idToken: tok, action: 'orders' }, q)) });
-    }).then(function (r) { return r.json(); }).then(function (j) {
+      var call = function (qq) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ idToken: tok, action: 'orders' }, qq)) }).then(function (r) { return r.json(); }); };
+      return Promise.all([call(q), nameAlso ? call({ name: nameAlso }).catch(function () { return null; }) : null]);
+    }).then(function (res) {
+      var j = res[0], jn = res[1];
       c24[id] = j.ok ? { q: q, orders: j.orders || [] } : { q: q, error: j.error || '조회하지 못했어요' };
+      if (j.ok && jn && jn.ok) {
+        var seen = {}; (j.orders || []).forEach(function (o) { seen[o.no] = 1; });
+        c24[id].nameOrders = (jn.orders || []).filter(function (o) { return !seen[o.no]; });
+        c24[id].nameAlso = nameAlso;
+      }
     }, function () { c24[id] = { q: q, error: '카페24 연결이 잠시 안 돼요' }; }).then(function () {
       if (state.sel === id) { var cc = S.conversation(id); if (cc) renderC24(cc); }
     });
@@ -1053,7 +1063,7 @@
     var keep = $('c24q') ? { v: $('c24q').value, f: document.activeElement === $('c24q') } : null;
     if (!window.JSOO_CAFE24_BRIDGE) { el.innerHTML = '<span class="k">카페24 연결 설정이 없어요</span>'; return; }
     var r = c24[c.id];
-    if (!r) { var q = c24Query(c); if (q) { c24Fetch(c.id, q); r = c24[c.id]; } }
+    if (!r) { var q = c24Query(c); if (q) { c24Fetch(c.id, q, q.phone && c.customer.name && !c.customer.member ? c.customer.name : ''); r = c24[c.id]; } }
     var label = { orderNo: '주문번호', memberId: '회원아이디', phone: '전화번호', name: '주문자명' };
     var h = '<div style="display:flex;justify-content:space-between;align-items:center"><b>카페24 주문</b>' +
       (r && r.q ? '<span class="k" style="font-size:11px">' + label[Object.keys(r.q)[0]] + '로 찾음</span>' : '') + '</div>';
@@ -1061,9 +1071,12 @@
     else if (r.loading) h += '<span class="k">주문을 불러오는 중…</span>';
     else if (r.error) h += '<span class="k">' + U.esc(r.error) + '</span>';
     else if (!r.orders.length) h += '<span class="k">최근 90일 주문이 없어요.</span>';
-    else h += r.orders.slice(0, 5).map(function (o) {
+    var custName = String(c.customer.name || '').replace(/\s/g, '');
+    var orderBlock = function (o) {
+      var diff = r.q && r.q.phone && custName && o.buyer && String(o.buyer).replace(/\s/g, '') !== custName;
       return '<div style="border-top:1px solid #F0EEEB;padding-top:8px;margin-top:2px">' +
         '<div style="display:flex;justify-content:space-between;gap:6px"><b>' + U.esc(o.no) + '</b><span class="k">' + U.esc(o.date) + '</span></div>' +
+        (diff ? '<div class="namewarn">주문자 이름 다름 · ' + U.esc(o.buyer) + ' (상담 고객: ' + U.esc(c.customer.name) + ')</div>' : '') +
         '<div class="k">' + U.esc(money(o.amount)) + (o.paid ? '' : ' · 입금 전') + (o.buyer ? ' · ' + U.esc(o.buyer) : '') + '</div>' +
         (o.items || []).map(function (it) {
           return '<div style="margin-top:4px;line-height:1.5">' + U.esc(it.name) + (it.qty > 1 ? ' ×' + it.qty : '') +
@@ -1074,7 +1087,16 @@
               it.trace.steps.slice().reverse().map(function (st) { return '<div class="k" style="font-size:12px;padding-left:12px">' + U.esc(st.d + ' ' + st.t + ' · ' + st.s + ' · ' + st.at) + '</div>'; }).join('') + '</details>' : '') +
             '</div>';
         }).join('') + '</div>';
-    }).join('');
+    };
+    if (r && r.orders && r.orders.length) {
+      var nDiff = r.q && r.q.phone && custName ? r.orders.filter(function (o) { return o.buyer && String(o.buyer).replace(/\s/g, '') !== custName; }).length : 0;
+      if (nDiff) h += '<div class="namewarn" style="margin-top:2px">이 연락처 주문 중 ' + nDiff + '건은 주문자 이름이 달라요. 가족·지인 주문인지 확인해 주세요.</div>';
+      h += r.orders.slice(0, 5).map(orderBlock).join('');
+    }
+    if (r && r.nameOrders && r.nameOrders.length) {
+      h += '<div class="namesec"><b>이름이 같은 다른 주문 ' + r.nameOrders.length + '건</b><br>연락처가 달라요. 다른 사람일 수 있으니 본인 확인 후 응대해 주세요.</div>' +
+        r.nameOrders.slice(0, 5).map(orderBlock).join('');
+    }
     h += '<form id="c24f" style="display:flex;gap:6px;margin-top:6px"><input id="c24q" placeholder="주문번호·이름·전화번호" style="flex:1;min-width:0;height:34px;border:1px solid #E2DFDB;border-radius:8px;padding:0 10px;font-size:13px;background:#F8F7F5"><button class="btn" style="min-height:34px">찾기</button></form>';
     el.innerHTML = h;
     if (keep) { $('c24q').value = keep.v; if (keep.f) $('c24q').focus(); }

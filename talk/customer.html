@@ -122,6 +122,7 @@
   .field{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#5A5651}
   .field input{height:44px;border:1px solid #E2DFDB;border-radius:10px;padding:0 12px;font-size:16px;color:#231F20;background:#FAF9F7}
   .small{min-height:44px;border-radius:10px;border:0;background:#231F20;color:#fff;font-size:16px;font-weight:500;cursor:pointer}
+  .small.ghost{background:#fff;color:#231F20;border:1px solid #D9D4CD}
   .link{border:0;background:none;font-size:14px;color:#5A5651;text-decoration:underline;cursor:pointer;padding:6px 0}
   .lightbox{position:fixed;inset:0;background:rgba(20,18,18,.9);display:flex;align-items:center;justify-content:center;z-index:100;cursor:zoom-out;padding:16px}
   .lightbox img{max-width:100%;max-height:100%;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
@@ -344,9 +345,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261223d"></script>
-<script src="config.js?v=20261223d"></script>
-<script src="store.js?v=20261223d"></script>
+<script src="firebase-config.js?v=20261223e"></script>
+<script src="config.js?v=20261223e"></script>
+<script src="store.js?v=20261223e"></script>
 <script>
 (function () {
   'use strict';
@@ -585,8 +586,8 @@
     curHist = hist;
     h += histHtml(hist.slice(1));
     var ordEntry = function () {
-      var oq = !me().member ? '주문번호를 알려 주세요.' : (cat.pickItems && me().orders && me().orders.length ? itemAskOf(cat) : (cat.orderAsk || cat.ask));
-      return flow.order === 'none' ? { q: oq, a: me().member ? '목록에 없어요' : '주문번호를 몰라요' } : { q: oq, order: histOrder(flow.order) };
+      var oq = !me().member ? GUEST_ORDER_Q : (cat.pickItems && me().orders && me().orders.length ? itemAskOf(cat) : (cat.orderAsk || cat.ask));
+      return flow.order === 'none' ? { q: oq, a: me().member ? '목록에 없어요' : '주문번호 없이 문의할게요' } : { q: oq, order: histOrder(flow.order) };
     };
     var step = function (e) { hist.push(e); h += histHtml([e]); };
     var needOrd = cat.needOrder || !!(cat.typeNeedsOrder && flow.type && cat.typeNeedsOrder[flow.type]);
@@ -628,7 +629,7 @@
     return h;
   }
 
-  var curHist = null;
+  var curHist = null, GUEST_ORDER_Q = '주문번호를 아시면 적어 주세요.';
   function itemAskOf(cat) { return (cat.itemAskByType && flow && flow.type && cat.itemAskByType[flow.type]) || cat.itemAsk || cat.orderAsk || cat.ask; }
   // 대화 기록용 주문 정보 (고른 상품만, 사진 주소 포함)
   function histOrder(o) {
@@ -682,10 +683,12 @@
         }).join('') : '<div class="note">최근 6개월 주문이 없어요. 주문번호를 아시면 아래 \'목록에 없어요\'를 눌러 알려 주세요.</div>') + '<button class="link" data-order="none">목록에 없어요</button></div>';
       setInput(false, '주문을 골라 주세요');
     } else {
-      h += '<form class="pick" id="orderNoForm"><div class="q">주문번호를 알려 주세요.</div>' +
-        '<label class="field">주문번호<input id="oNo" placeholder="예) 20261214-0001842"></label>' +
-        '<button class="small">다음</button><button type="button" class="link" data-order="none">주문번호를 몰라요</button>' + loginTip() + '</form>';
-      setInput(false, '주문번호를 입력해 주세요');
+      // 비회원: 주문번호는 아는 사람만. 직원 화면에서 연락처로 주문을 자동으로 찾아요
+      h += '<form class="pick" id="orderNoForm"><div class="q">' + GUEST_ORDER_Q + '</div>' +
+        '<div class="note">몰라도 괜찮아요. 입력하신 연락처로 담당자가 주문을 찾아 확인해 드릴게요.</div>' +
+        '<label class="field">주문번호 (선택)<input id="oNo" inputmode="numeric" placeholder="예) 20261214-0001842"></label>' +
+        '<button class="small">다음</button><button type="button" class="small ghost" data-order="none">주문번호 없이 넘어가기</button>' + loginTip() + '</form>';
+      setInput(false, '주문번호를 입력하거나 넘어가 주세요');
     }
     return h;
   }
