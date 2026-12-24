@@ -117,7 +117,8 @@
   .oitem{display:flex;gap:10px;align-items:center}
   .oitem b{display:block;font-size:15px;line-height:20px;color:#231F20}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .opt{min-height:42px;border-radius:10px;border:1px solid #D6D1C7;background:#fff;font-size:15px;cursor:pointer}
+  .opt.long{font-size:13.5px;white-space:nowrap;letter-spacing:-0.5px;padding:6px 4px}
+  .opt{min-height:42px;border-radius:10px;border:1px solid #D6D1C7;background:#fff;font-size:15px;cursor:pointer;word-break:keep-all;padding:6px 6px;letter-spacing:-0.3px}
   .opt:hover{border-color:#231F20}
   .field{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#5A5651}
   .field input{height:44px;border:1px solid #E2DFDB;border-radius:10px;padding:0 12px;font-size:16px;color:#231F20;background:#FAF9F7}
@@ -363,9 +364,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224u"></script>
-<script src="config.js?v=20261224u"></script>
-<script src="store.js?v=20261224u"></script>
+<script src="firebase-config.js?v=20261224v"></script>
+<script src="config.js?v=20261224v"></script>
+<script src="store.js?v=20261224v"></script>
 <script>
 (function () {
   'use strict';
@@ -639,7 +640,7 @@
     var sub = cat.subs && flow.type && cat.subs[flow.type];
     if (sub && !flow.sub) {
       h += '<div class="pick"><div class="q">' + U.esc(sub.q) + '</div><div class="grid2">' +
-        sub.opts.map(function (x) { return '<button class="opt" data-sub="' + U.esc(x) + '">' + U.esc(x) + '</button>'; }).join('') + '</div></div>';
+        sub.opts.map(function (x) { return '<button class="opt' + (x.length > 9 ? ' long' : '') + '" data-sub="' + U.esc(x) + '">' + U.esc(x) + '</button>'; }).join('') + '</div></div>';
       setInput(false, '해당하는 항목을 골라 주세요');
       return h;
     }
