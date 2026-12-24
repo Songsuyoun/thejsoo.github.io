@@ -294,6 +294,13 @@
   #guidePane .r{color:#B03A2E}
   #guidePane .gpill{display:inline-block;background:#2A2522;color:#fff;border-radius:10px;padding:1px 8px;font-size:11.5px;white-space:nowrap}
   #guidePane .gfoot{color:#8A8580;font-size:12px}
+  #guidePane .gsearch{padding:10px 14px 0}
+  #guidePane .gsearch input{width:100%;box-sizing:border-box;border:1px solid #E2DFDB;border-radius:10px;padding:8px 12px;font-size:13px;background:#FBFAF8}
+  #guidePane .gres{margin-bottom:14px}
+  #guidePane .gresh{display:block;width:100%;text-align:left;border:0;background:#F4F2EF;border-radius:8px;padding:7px 10px;font-size:13px;font-weight:700;cursor:pointer;margin-bottom:4px}
+  #guidePane .gresh em{font-style:normal;color:#B03A2E;margin-right:5px}
+  #guidePane .gresi{padding:6px 10px;border-bottom:1px solid #F0EEEB;font-size:13px}
+  #guidePane mark{background:#FFE58F;padding:0 1px}
   .guidelink{display:block;width:100%;text-align:left;border:1px solid #E2DFDB;background:#FBFAF8;border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;color:#3A3633}
   .guidelink:hover{background:#F4F2EF}
 </style>
@@ -328,6 +335,7 @@
 <div id="app" class="hidden">
   <aside id="guidePane" class="hidden" aria-label="CS 응대 가이드">
     <div class="gh"><b>CS 응대 가이드</b><span class="k" id="guideVer"></span><button class="gx" id="guideClose" aria-label="닫기">✕</button></div>
+    <div class="gsearch"><input id="guideQ" type="search" placeholder="가이드에서 찾기 (예: 적립금, 휴대폰, 세트)" autocomplete="off"></div>
     <div class="gtabs" id="guideTabs"></div>
     <div class="gbody" id="guideBody"><div class="k">불러오는 중…</div></div>
   </aside>
@@ -521,9 +529,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224o"></script>
-<script src="config.js?v=20261224o"></script>
-<script src="store.js?v=20261224o"></script>
+<script src="firebase-config.js?v=20261224p"></script>
+<script src="config.js?v=20261224p"></script>
+<script src="store.js?v=20261224p"></script>
 <script>
 (function () {
   'use strict';
@@ -611,6 +619,7 @@
   $('wfReset').onclick = function () { if (confirm('모든 문구와 자동 종료 설정을 기본값으로 되돌릴까요?')) S.resetWorkflow().then(function () { renderFlow(); toast('기본값으로 되돌렸어요'); }, function () { toast('되돌리지 못했어요 (관리자만 가능)'); }); };
   $('guideBtn').onclick = function () { if ($('guidePane').classList.contains('hidden')) openGuide(); else $('guidePane').classList.add('hidden'); };
   $('guideClose').onclick = function () { $('guidePane').classList.add('hidden'); };
+  $('guideQ').oninput = function () { paintGuide(); $('guideBody').scrollTop = 0; };
   $('navChat').onclick = function () { nav('navChat'); };
   $('navMacro').onclick = function () { nav('navMacro'); };
   $('navStaff').onclick = function () { nav('navStaff'); };
@@ -1110,11 +1119,38 @@
     if (cat === 'product') return '09';
     return '01';
   }
+  // 가이드 검색: 모든 항목에서 글자가 들어간 줄만 모아 보여줘요
+  function guideSearch(q) {
+    var secs = (guideData && guideData.sections) || [], box = document.createElement('div'), out = '', total = 0;
+    var esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    secs.forEach(function (x) {
+      box.innerHTML = x.html;
+      var hits = [];
+      box.querySelectorAll('li, tr, p, .gwarn, .gnote, .ggood').forEach(function (el) {
+        if (el.closest('li') && el.tagName !== 'LI') return;
+        if (el.matches('.gwarn,.gnote,.ggood') && el.querySelector('li')) return;
+        var t = el.textContent.replace(/\s+/g, ' ').trim();
+        if (t && t.toLowerCase().indexOf(q.toLowerCase()) >= 0) {
+          var hd = '';
+          var prev = el.closest('table, ul, ol, div, p') || el; var h4 = prev; while (h4 && h4.tagName !== 'H4') h4 = h4.previousElementSibling; hd = h4 ? h4.textContent : '';
+          hits.push({ t: t, hd: hd });
+        }
+      });
+      if (!hits.length) return;
+      total += hits.length;
+      out += '<div class="gres"><button type="button" class="gresh" data-gt="' + U.esc(x.no) + '"><em>' + U.esc(x.no) + '</em>' + U.esc(x.title) + ' <span class="k">' + hits.length + '건 · 항목 보기 ›</span></button>' +
+        hits.slice(0, 12).map(function (hh) { return '<div class="gresi">' + (hh.hd ? '<span class="k">' + U.esc(hh.hd) + '</span>' : '') + '<div>' + U.esc(hh.t).replace(new RegExp(esc, 'gi'), function (m) { return '<mark>' + m + '</mark>'; }) + '</div></div>'; }).join('') + '</div>';
+    });
+    $('guideBody').innerHTML = total ? '<div class="k" style="margin-bottom:8px">\'' + U.esc(q) + '\' 찾은 결과 ' + total + '건</div>' + out : '<div class="k">\'' + U.esc(q) + '\'(이)가 들어간 내용이 없어요.</div>';
+    $('guideBody').querySelectorAll('.gresh').forEach(function (b) { b.onclick = function () { guideSel = b.getAttribute('data-gt'); $('guideQ').value = ''; paintGuide(); $('guideBody').scrollTop = 0; }; });
+  }
   function paintGuide() {
+    var gq = ($('guideQ').value || '').trim();
+    if (gq && guideData) { $('guideTabs').querySelectorAll('button').forEach(function (b) { b.classList.remove('on'); }); return guideSearch(gq); }
     var secs = (guideData && guideData.sections) || [];
     $('guideVer').textContent = guideData ? ' ' + (guideData.version || '') + ' · ' + (guideData.date || '') : '';
     $('guideTabs').innerHTML = secs.map(function (x) { return '<button type="button" class="' + (x.no === guideSel ? 'on' : '') + '" data-gt="' + U.esc(x.no) + '"><em>' + U.esc(x.no) + '</em>' + U.esc(x.title) + '</button>'; }).join('');
-    $('guideTabs').querySelectorAll('[data-gt]').forEach(function (b) { b.onclick = function () { guideSel = b.getAttribute('data-gt'); paintGuide(); $('guideBody').scrollTop = 0; }; });
+    $('guideTabs').querySelectorAll('[data-gt]').forEach(function (b) { b.onclick = function () { guideSel = b.getAttribute('data-gt'); $('guideQ').value = ''; paintGuide(); $('guideBody').scrollTop = 0; }; });
     var cur = secs.filter(function (x) { return x.no === guideSel; })[0];
     $('guideBody').innerHTML = !guideData ? '<div class="k">가이드를 불러오지 못했어요. 대표님께 알려 주세요.</div>' :
       cur ? '<div class="gsec">SECTION ' + U.esc(cur.no) + '</div><h2>' + U.esc(cur.title) + '</h2><div class="gdesc">' + U.esc(cur.desc || '') + '</div>' + cur.html : '';
