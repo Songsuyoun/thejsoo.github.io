@@ -108,6 +108,7 @@ function doPost(e) {
   try {
     var req = JSON.parse(e.postData.contents || '{}');
     if (req.action === 'shipNow') return ContentService.createTextOutput(JSON.stringify(shipNow_(req))).setMimeType(ContentService.MimeType.JSON);
+    if (req.action === 'guestOrder') return ContentService.createTextOutput(JSON.stringify(guestOrder_(req))).setMimeType(ContentService.MimeType.JSON);
     var staff = verifyStaff_(req.idToken);
     if (!staff) throw new Error('등록된 직원만 조회할 수 있어요');
     if (req.action === 'notify') out = notify_(req, req.idToken);
@@ -160,6 +161,23 @@ function findOrders_(req) {
       })
     };
   }).map(function (o, oi) { addTrace_(o, oi); return o; });
+}
+
+// 비회원 고객 상담창: 주문번호 + 연락처가 둘 다 맞는 주문만 상품명·옵션을 돌려줘요 (주소·금액은 안 보내요)
+function guestOrder_(req) {
+  var no = String(req.orderNo || '').trim(), ph = String(req.phone || '').replace(/\D/g, '');
+  if (!/^\d{8}-\d{7}$/.test(no) || !/^01\d{8,9}$/.test(ph) || !prop_('CAFE24_REFRESH_TOKEN')) return { ok: true, found: false };
+  var cache = CacheService.getScriptCache(), ck = 'GUEST_' + ph, n = Number(cache.get(ck) || 0);
+  if (n >= 8) return { ok: true, found: false, limited: true };          // 같은 번호로 10분에 8번까지
+  cache.put(ck, String(n + 1), 600);
+  try {
+    var end = new Date(), start = new Date(Date.now() - 90 * 24 * 3600 * 1000);
+    var j = api_('/admin/orders?start_date=' + ymd_(start) + '&end_date=' + ymd_(end) + '&buyer_cellphone=' + encodeURIComponent(ph) + '&embed=items&limit=50');
+    var o = (j.orders || []).filter(function (x) { return x.order_id === no; })[0];
+    if (!o) return { ok: true, found: false };
+    return { ok: true, found: true, order: { no: o.order_id, date: String(o.order_date || '').slice(0, 10),
+      items: (o.items || []).slice(0, 8).map(function (it) { return { name: it.product_name, option: it.option_value || '' }; }) } };
+  } catch (e) { return { ok: true, found: false }; }
 }
 
 // 배송 조회 카드용 데이터 (송장별로 묶어요) — store.js 의 U.shipData 와 같은 모양

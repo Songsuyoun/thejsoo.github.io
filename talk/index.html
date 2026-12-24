@@ -264,6 +264,10 @@
   .shipc-log summary{cursor:pointer;color:#7A716A;padding:4px 0}
   .shipc-log div{padding:5px 0;border-bottom:1px dashed #EFEAE3}
   .shipc-log div span{color:#9A9189;margin-right:6px}
+  /* 상품 문의: 빨리 답하면 매출로 이어져서 연한 파란색으로 눈에 띄게 */
+  .item.prodq{background:#EAF3FF}
+  .item.prodq.on{background:#DCEBFF}
+  .item.prodq .tag{background:#CFE2FF;color:#1D4E89}
 </style>
 </head>
 <body>
@@ -483,9 +487,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224l"></script>
-<script src="config.js?v=20261224l"></script>
-<script src="store.js?v=20261224l"></script>
+<script src="firebase-config.js?v=20261224n"></script>
+<script src="config.js?v=20261224n"></script>
+<script src="store.js?v=20261224n"></script>
 <script>
 (function () {
   'use strict';
@@ -811,7 +815,7 @@
     }
     $('items').innerHTML = rows.map(function (c) {
       var dd = S.delayDueAt(c), late = dd && S.now() >= dd;
-      return '<button class="item' + (state.sel === c.id ? ' on' : '') + (late ? ' late' : '') + '" data-id="' + c.id + '"><div class="r1"><b>' + U.esc(c.customer.name) + '</b><span class="tag">' + U.esc(c.categoryLabel) + '</span>' +
+      return '<button class="item' + (state.sel === c.id ? ' on' : '') + (late ? ' late' : '') + (c.category === 'product' && c.status !== 'closed' ? ' prodq' : '') + '" data-id="' + c.id + '"><div class="r1"><b>' + U.esc(c.customer.name) + '</b><span class="tag">' + U.esc(c.categoryLabel) + '</span>' +
         (late ? '<span class="lateb">⏰ ' + CFG.delay.minutes + '분+</span>' : '') +
         (function () { var ad = S.autoCloseDueAt(c); return ad ? '<span class="acb" title="고객 답이 없으면 이 시각에 자동 종료">⏱ ' + U.dueText(ad, true) + '</span>' : ''; })() +
         (c.assignee ? '<span class="ab' + (c.assignee === staff.nick ? ' mine' : '') + '">' + U.esc(c.assignee === staff.nick ? '나' : c.assignee) + '</span>' : (c.status !== 'closed' ? '<span class="ab none">미배정</span>' : '')) +
@@ -1058,14 +1062,21 @@
   }
   // 받은 날(배송완료일) 포함 며칠째인지 — 교환·반품 7일 기준으로 색 표시
   function kstDay(d) { var t = new Date(d + 'T00:00:00+09:00').getTime(); return isNaN(t) ? null : Math.floor((t + 9 * 3600e3) / 864e5); }
+  // 카페24에 배송완료가 아직 안 찍혀도 우체국 추적에 '배달완료'가 있으면 그 날짜를 받은 날로 써요
+  function traceDelivered(it) {
+    var st = it.trace && it.trace.steps ? it.trace.steps.filter(function (x) { return /배달완료/.test(x.s || ''); }).pop() : null;
+    var m = st && String(st.d || '').match(/(\d{4})\D?(\d{2})\D?(\d{2})/);
+    return m ? m[1] + '-' + m[2] + '-' + m[3] : '';
+  }
   function dayBadge(it) {
     var today = Math.floor((S.now() + 9 * 3600e3) / 864e5);
-    if (it.delivered) {
-      var n = today - kstDay(it.delivered) + 1; if (isNaN(n)) return '';
+    var dv = it.delivered || traceDelivered(it);
+    if (dv) {
+      var n = today - kstDay(dv) + 1; if (isNaN(n)) return '';
       var ok = n <= 7;
       return '<span class="dbadge ' + (ok ? 'ok' : 'over') + '">받은 지 ' + n + '일째' + (ok ? ' · 교환·반품 ' + (7 - n) + '일 남음' : ' · 7일 지남') + '</span>';
     }
-    if (it.shipped) { var m = today - kstDay(it.shipped); return isNaN(m) ? '' : '<span class="dbadge ship">출고 ' + (m <= 0 ? '오늘' : m + '일 전') + ' · 배송 중</span>'; }
+    if (it.shipped) { var m = today - kstDay(it.shipped); return isNaN(m) ? '' : '<span class="dbadge ship">' + (m <= 0 ? '오늘 출고' : m + '일 전 출고') + ' · 배송 중</span>'; }
     return '';
   }
   function money(v) { var n = Math.round(+v || 0); return n ? n.toLocaleString('ko-KR') + '원' : ''; }

@@ -363,9 +363,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224l"></script>
-<script src="config.js?v=20261224l"></script>
-<script src="store.js?v=20261224l"></script>
+<script src="firebase-config.js?v=20261224n"></script>
+<script src="config.js?v=20261224n"></script>
+<script src="store.js?v=20261224n"></script>
 <script>
 (function () {
   'use strict';
@@ -734,12 +734,14 @@
     return '<span class="ohead"><span class="ono">' + (o.date ? '<span>' + U.esc(o.date) + ' 주문</span>' : '') + '<span>' + (o.date ? '' : '주문번호 ') + U.esc(o.no) + '</span></span>' + (o.status ? '<em>' + U.esc(o.status) + '</em>' : '') + '</span>';
   }
   function othumb(it) { return it.img ? '<img class="thumb" src="' + U.esc(it.img) + '" alt="" style="object-fit:cover">' : '<span class="thumb"></span>'; }
+  // 회원은 회원 주문, 비회원은 주문번호+연락처로 찾은 주문
+  function myOrders() { return me().member ? (me().orders || []) : (flow && flow.gfound ? [flow.gfound] : []); }
   function orderStep(cat) {
     var h = '', q = orderAskOf(cat);
-    if (me().member && cat.pickItems && me().orders && me().orders.length) {
+    if ((me().member || (flow && flow.gfound)) && cat.pickItems && myOrders().length) {
       // 교환·반품: 주문별 묶음 안에서 상품을 체크박스로 골라요 (한 번에 한 주문만)
       h += '<div class="pick"><div class="q">' + U.esc(itemAskOf(cat)) + '</div><div class="note">같은 주문 안에서는 여러 상품을 함께 고를 수 있어요</div>' +
-        me().orders.map(function (o, i) {
+        myOrders().map(function (o, i) {
           var its = o.items && o.items.length ? o.items : [{ name: o.name, option: o.option, img: o.img }];
           return '<div class="order ogroup">' + ohead(o) + its.map(function (it, j) {
             return '<label class="oitem ocheck"><input type="checkbox" data-oi="' + i + '" data-ii="' + j + '"><span class="ckbox"></span>' + othumb(it) + '<span><b>' + U.esc(it.name) + '</b>' + (it.option ? '<span>' + U.esc(it.option) + '</span>' : '') + '</span></label>';
@@ -789,6 +791,7 @@
         else if ((!ct.needOrder || ct.typeFirst) && flow.order) delete flow.order;
         else if (flow.type) delete flow.type;
         else delete flow.order;
+        if (flow && !flow.order) delete flow.gfound;
         render();
       };
     });
@@ -845,14 +848,33 @@
         var w = $('oNoWarn'); if (w) w.style.display = 'block';
         $('oNo').focus(); return;
       }
-      flow.order = { no: no, name: '주문번호 ' + no, option: '', date: '' };
-      if (shipShortcut()) return;
-      render();
+      var plain = { no: no, name: '주문번호 ' + no, option: '', date: '' };
+      var ct = CFG.categories.filter(function (x) { return x.id === flow.cat; })[0] || {};
+      var btn = of.querySelector('button.small'), f0 = flow, done = false;
+      var go = function (found) {
+        if (done || flow !== f0) return; done = true;
+        if (found && ct.pickItems) { flow.gfound = found; render(); return; }   // 상품을 체크해서 고르게
+        flow.order = found || plain;
+        if (shipShortcut()) return;
+        render();
+      };
+      // 주문번호와 연락처가 카페24 주문과 둘 다 맞을 때만 상품을 보여줘요 (다른 사람 주문은 안 보여요)
+      if (!/^\d{8}-\d{7}$/.test(no) || !window.JSOO_CAFE24_BRIDGE) return go(null);
+      if (btn) { btn.disabled = true; btn.textContent = '주문을 찾고 있어요…'; }
+      setTimeout(function () { go(null); }, 9000);
+      fetch(window.JSOO_CAFE24_BRIDGE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'guestOrder', orderNo: no, phone: String(me().phone || '').replace(/\D/g, '') }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var o = j && j.ok && j.found && j.order;
+          if (!o || !o.items || !o.items.length) return go(null);
+          go({ no: String(o.no), date: String(o.date || ''), name: String(o.items[0].name || '') + (o.items.length > 1 ? ' 외 ' + (o.items.length - 1) + '건' : ''), option: '',
+            items: o.items.slice(0, 8).map(function (it) { return { name: String(it.name || '').slice(0, 80), option: String(it.option || '').slice(0, 80), img: /^https:\/\//.test(it.img || '') ? it.img : '' }; }) });
+        }).catch(function () { go(null); });
     };
     document.querySelectorAll('[data-order]').forEach(function (b) {
       b.onclick = function () {
         var v = b.getAttribute('data-order');
-        flow.order = v === 'none' ? 'none' : (me().orders || [])[+v];
+        flow.order = v === 'none' ? 'none' : myOrders()[+v];
         if (shipShortcut()) return;
         render();
       };
@@ -873,7 +895,7 @@
     if (pb) pb.onclick = function () {
       var sel = Array.prototype.slice.call(document.querySelectorAll('input[data-oi]:checked'));
       if (!sel.length) return;
-      var o = (me().orders || [])[+sel[0].getAttribute('data-oi')];
+      var o = myOrders()[+sel[0].getAttribute('data-oi')];
       var its = o.items && o.items.length ? o.items : [{ name: o.name, option: o.option, img: o.img }];
       var picked = sel.map(function (x) { return its[+x.getAttribute('data-ii')]; }).filter(Boolean);
       // 주문 안 상품 전부를 체크 상태와 함께 남겨요 (부분/전체 확인용 기록)
@@ -917,6 +939,18 @@
   }
 
   /* 보내기 */
+  // 점심·운영시간 외에 이어서 글을 남기면 안내를 한 번 보내요 (같은 쉬는 시간에는 한 번만)
+  function offKey(st) { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '|' + (st.lunch ? 'lunch' : 'off') + '|' + st.next; }
+  function markOffNote(cid, st) { try { localStorage.setItem('jsooOffNote_' + cid, offKey(st)); } catch (e) {} }
+  function offNoteOnce(cid) {
+    var st = H.state();
+    if (st.open) return;
+    var k = offKey(st), had = '';
+    try { had = localStorage.getItem('jsooOffNote_' + cid) || ''; } catch (e) {}
+    if (had === k) return;
+    markOffNote(cid, st);
+    S.addMessage(cid, { from: 'bot', text: (st.lunch ? (CFG.lunchMessage || '지금은 점심시간이에요. {다음운영} 답변드릴게요.') : CFG.offHoursMessage).replace('{다음운영}', st.next) });
+  }
   function send(text, opts) {
     opts = opts || {};
     text = text.trim();
@@ -938,6 +972,7 @@
       var cidB = c.id;
       var botReply = function () {
         var st = H.state();
+        if (!st.open) markOffNote(cidB, st);
         if (opts.ship) {
           S.addMessage(cidB, { from: 'bot', text: '📦 배송 현황을 확인하고 있어요. 잠시만 기다려 주세요.' });
           try { askShipNow(cidB); } catch (er) {}
@@ -963,8 +998,10 @@
       flow = null;
     } else {
       S.addMessage(convId, { from: 'customer', text: text, page: pageForMessage(convId) });
+      offNoteOnce(convId);
     }
     $('input').value = '';
+    $('sendForm').classList.remove('nudge');   // 보낸 뒤에는 입력창 강조를 꺼요
     autosize();
     render();
   }
