@@ -363,9 +363,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224t"></script>
-<script src="config.js?v=20261224t"></script>
-<script src="store.js?v=20261224t"></script>
+<script src="firebase-config.js?v=20261224u"></script>
+<script src="config.js?v=20261224u"></script>
+<script src="store.js?v=20261224u"></script>
 <script>
 (function () {
   'use strict';
@@ -674,7 +674,8 @@
             '<b>사진 첨부하기</b><span>눌러서 사진을 골라 주세요 (최대 5장)</span></label>' +
           '<div class="pfthumbs" id="pfThumbs"></div>' +
           '<label class="field">' + U.esc(pf.textLabel || '남기실 말씀 (선택)') + '<input id="pfText" placeholder="' + U.esc(pf.placeholder || '') + '"></label>' +
-          '<button class="small" id="pfSend" disabled>사진을 올려 주세요</button></form>';
+          '<button class="small" id="pfSend" disabled>사진을 올려 주세요</button></form>' +
+        '<div class="sendhint">사진을 올리고 위 보내기 버튼을 눌러 주셔야 접수돼요 ↑</div>';
       setInput(false, '사진을 올려 주세요');
       return h;
     }
@@ -683,7 +684,8 @@
       hist.push({ q: tf.q });
       h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(tf.q) + '</div>' +
         '<form class="pick" id="typeForm"><label class="field">' + U.esc(tf.label) + '<textarea id="tfIn" rows="2" placeholder="' + U.esc(tf.placeholder || '') + '" required style="resize:none;font:inherit"></textarea></label>' +
-        '<button class="small">' + U.esc(tf.button || '보내기') + '</button></form>';
+        '<button class="small">' + U.esc(tf.button || '보내기') + '</button></form>' +
+        '<div class="sendhint">주소를 적고 위 버튼을 눌러 주셔야 접수돼요 ↑</div>';
       setInput(false, tf.inputHint || '위 칸에 적어 주세요');
       return h;
     }
