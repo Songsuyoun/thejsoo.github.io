@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>지연 안내 문자 · 더제이수</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#181516);--ink:light-dark(#231f20,#f3efee);--sub:light-dark(#686263,#b3abac);--line:light-dark(#dedad9,#3d3839);--soft:light-dark(#f5f3f2,#242021);--head:light-dark(#231f20,#0e0c0d);--btn:light-dark(#231f20,#f3efee);--onbtn:light-dark(#fff,#181516);--warn:light-dark(#a62b1f,#ff9d8f);--warnbg:light-dark(#fbeae7,#3c1f1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,p{margin:0}h2{font-size:21px;line-height:1.25}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:4px;background:var(--bg);cursor:pointer;font-weight:600}
+button.p{background:var(--btn);color:var(--onbtn);border-color:var(--btn)}button:disabled{opacity:.4;cursor:not-allowed}
+:focus-visible{outline:3px solid #7b8fd6;outline-offset:2px}
+.s{color:var(--sub);font-size:14px}.r{color:var(--warn);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+
+header{background:var(--head);color:#fff;padding-block:22px 24px}
+header .w{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:end;justify-content:space-between}
+h1{font-size:32px;line-height:1.1}header p{color:#d2cbcb;margin-top:8px}
+.n{display:flex;gap:28px}.n div{font-size:14px;color:#d2cbcb}.n b{display:block;font-size:32px;line-height:1.1;color:#fff;font-variant-numeric:tabular-nums}
+.demo{background:var(--soft);border-bottom:1px solid var(--line);font-size:14px}.demo .w{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;justify-content:space-between;padding-block:6px}
+.demo button{background:none;border:0;text-decoration:underline;padding:0 4px}
+
+
+#q{display:none;background:var(--soft);border-bottom:1px solid var(--line)}#q.on{display:block}
+#q .w{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding-block:14px}#q p{flex:1 1 300px}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:36px;padding-block:28px 36px}
+@media(min-width:1000px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:48px}}
+h2+p,.hd+p{margin:4px 0 12px}.hd{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}.note{background:var(--warnbg);border-radius:4px;padding:10px 14px;margin-bottom:12px;font-size:14px}.note b{color:var(--warn)}.note ul{margin:4px 0 0;padding-left:18px}.note a{color:inherit;font-weight:600}#pulled{background:var(--soft);border-radius:4px;padding:10px 14px;margin-bottom:12px;font-size:15px}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:14px 0;border-top:1px solid var(--line);align-items:center}
+.pr b,.cu b{font-weight:600}.pr .in{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+input[type=date]{height:44px;width:158px;padding:0 10px;border:1px solid var(--sub);border-radius:4px;background:var(--bg)}
+input[type=date].need{border:2px solid var(--warn)}
+label.un{display:flex;gap:8px;align-items:center;min-height:36px;font-size:14px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink);flex:none;margin:0}
+@media(max-width:460px){.pr{grid-template-columns:minmax(0,1fr)}.pr .in{flex-direction:row;align-items:center;gap:14px}}
+
+
+.top{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--line);min-height:48px}
+.top label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.cu{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.cu>input{margin-top:3px}.cu.off>div{opacity:.55}.cu ul{margin:4px 0 0;padding:0;list-style:none;font-size:15px}
+.tag{font-size:13px;font-weight:600;padding:2px 7px;border-radius:3px;background:var(--soft);margin-left:6px;white-space:nowrap}.tag.w2{background:var(--warnbg);color:var(--warn)}
+.empty{padding:28px 0;border-top:1px solid var(--line)}
+
+
+details{border-top:1px solid var(--line)}summary{min-height:56px;display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:18px}summary::before{content:"+";width:16px;font-weight:400}details[open] summary::before{content:"–"}
+#tpl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px;padding:12px 0 24px}#tpl label{font-weight:600}
+textarea{width:100%;height:470px;margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:4px;background:var(--soft);font-size:16px;line-height:1.5;font-weight:400;resize:vertical}
+.rules{margin:0;padding:0 0 20px 20px}.rules li{margin:6px 0}#log{padding-bottom:20px}#log p{padding:10px 0;border-top:1px solid var(--line)}
+.end{padding-bottom:28px}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:2px solid var(--ink)}.bar .w{display:flex;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:12px}.bar .p{min-height:52px;font-size:17px;flex:none}
+@media(max-width:560px){.bar .w{display:grid}.bar .p{width:100%}}
+
+
+dialog{border:0;border-radius:6px;padding:22px;width:min(460px,calc(100vw - 32px));max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}
+.msg{white-space:pre-wrap;background:var(--soft);border-radius:14px 14px 14px 3px;padding:16px;margin:14px 0 10px}
+.act{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}dialog ul{padding-left:20px;margin:12px 0}
+
+#login{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center}
+[hidden]{display:none!important}
+.mode{background:var(--soft);border-bottom:1px solid var(--line);font-size:14px}.mode .w{padding-block:8px}.mode.live{display:none}
+#acct{background:none;color:#d2cbcb;border:0;padding:0;min-height:32px;font-size:14px;text-decoration:underline}
+#jobs{background:var(--soft);border-bottom:1px solid var(--line)}#jobs .w{padding-block:4px}
+.jb{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px 0}.jb+.jb{border-top:1px solid var(--line)}
+.by{font-size:13px;color:var(--sub)}.adm{display:grid;gap:14px;padding:4px 0 24px;max-width:640px}.adm label{font-weight:600}
+.adm input,.adm select{display:block;width:100%;height:44px;margin-top:4px;padding:0 10px;border:1px solid var(--sub);border-radius:4px;background:var(--bg);font-weight:400}
+.adm .row{display:flex;gap:8px;align-items:end}.adm .row label{flex:1}.adm ul{margin:0;padding:0;list-style:none}.adm li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:4px 0}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--btn);color:var(--onbtn);padding:12px 18px;border-radius:4px;max-width:calc(100vw - 32px);z-index:9}
+.tp{white-space:pre-wrap;background:var(--soft);border-radius:4px;padding:14px;margin:6px 0 0;font-weight:400;font-size:15px}
+</style></head><body>
+<div id="login"><h1>지연 안내 문자</h1><p id="lmsg" class="s">불러오는 중입니다.</p><button id="in" class="p" hidden>구글 계정으로 로그인</button><button id="out" hidden>다른 계정으로 로그인</button></div>
+<div id="app" hidden>
+<header><div class="w"><div><h1>지연 안내 문자</h1><p id="asof"></p><button id="acct"></button></div>
+<div class="n"><div><b id="nAll"></b>안내 대상</div><div><b id="nReady"></b>보낼 준비 됨</div><div><b id="nWait"></b>입고일 필요</div></div></div></header>
+<div class="mode" id="mode"><div class="w" id="modet"></div></div>
+<div id="jobs" hidden role="status"><div class="w" id="jobw"></div></div>
+<main class="w">
+<section><div class="hd"><h2>입고일 넣기</h2><button id="pull">일정 가져오기</button></div><p class="s">상품마다 한 번만 넣으면 기다리는 고객 모두에게 적용됩니다.</p>
+<div class="note"><b>날짜를 직접 고칠 때 주의하세요</b><ul><li>여기서 고친 날짜는 고객 문자에만 들어가고, 홈페이지에는 반영되지 않습니다.</li><li>제작 상품은 <a href="../%EC%9E%85%EA%B3%A0%20%EC%98%88%EC%A0%95%20%ED%98%84%ED%99%A9_%EC%A7%81%EC%9B%90%EC%9A%A9.html" target="_blank" rel="noopener">입고 예정 현황</a>에서도 같은 날짜로 고쳐주세요.</li><li>[일정 가져오기]를 다시 누르면 고친 날짜가 입고 예정 현황의 날짜로 바뀝니다.</li><li>님프, 룸잉은 거래처가 알려준 날짜에 1일 더해서 넣어주세요. (공휴일 제외)</li></ul></div>
+<p id="pulled" role="status" hidden></p><div id="prods"></div></section>
+<section><h2>받을 고객 확인</h2><p class="s">보내지 않을 고객은 체크를 풀어주세요. 여러 상품을 기다리는 고객은 한 통으로 묶었습니다.</p>
+<div class="top"><label><input type="checkbox" id="all"> 준비된 고객 모두 선택</label><span class="s" id="held"></span></div><div id="list"></div></section>
+</main>
+<div class="w end">
+<details><summary>보내는 조건</summary><ul class="rules"><li><b>첫 안내:</b> 주문 후 3일이 지났는데 출고할 수 없을 때, 영업일 매일 오전 11시</li><li><b>다시 안내:</b> 안내한 입고일보다 늦어졌을 때, 안내한 날짜가 지났을 때, 미정이던 입고일이 정해졌을 때, 날짜 미정으로 안내하고 7일이 지났을 때</li><li><b>보내지 않음:</b> <span id="ex"></span> 주문, 다음 영업일까지 입고되는 주문, 같은 날짜로 이미 안내한 고객, 입고일이 빨라진 고객, 품절된 상품</li><li>직원이 셀메이트에서 직접 보낸 지연 문자도 이미 안내한 것으로 봅니다.</li></ul></details>
+<details><summary>문자 문구 3가지</summary><div id="tpl"></div></details>
+<details><summary>보낸 기록 <span id="lc" class="s"></span></summary><div id="log"></div></details>
+<details id="adm" hidden><summary>관리 (대표님만 보임)</summary><div class="adm">
+<label>발송 상태<select id="aMode"><option value="off">연습: 승인해도 문자가 나가지 않음</option><option value="test">시험: 최대 3통을 아래 시험 번호로만 보냄</option><option value="live">실제 발송</option></select></label>
+<label>시험 번호<input id="aTel" inputmode="numeric" placeholder="01012345678"></label><button id="aSave">저장</button>
+<div><b>승인할 수 있는 직원</b><ul id="aList"></ul></div>
+<div class="row"><label>구글 로그인 이메일<input id="aMail" type="email"></label><label>이름<input id="aName"></label><button id="aAdd">추가</button></div></div></details>
+</div>
+<div class="bar"><div class="w"><p id="sum" aria-live="polite"></p><button class="p" id="go"></button></div></div>
+</div>
+<dialog id="dlg" aria-labelledby="dh"><h2 id="dh"></h2><div id="db"></div><div class="act"><button id="dx">닫기</button><button id="dy" class="p"></button></div></dialog>
+<div id="toast" role="alert" hidden></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="../talk/firebase-config.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body></html>

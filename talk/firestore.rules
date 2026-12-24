@@ -31,6 +31,33 @@ service cloud.firestore {
     match /macros/{id} { allow read, write: if isStaff(); }
     match /settings/{id} { allow read, write: if isStaff(); }
 
+    // ── 지연 안내 (delay 화면) ── 승인 직원만. 톡 상담 권한과는 따로 관리
+    function isDelay() { return isOwner() || (verified() && exists(/databases/$(database)/documents/delayStaff/$(email()))); }
+    match /delayStaff/{mail} {
+      allow read: if isOwner() || (verified() && email() == mail);
+      allow write: if isOwner();
+    }
+    match /delay/{id} {
+      allow read: if isDelay();
+      allow create, update: if (id == 'plan' && isDelay()) || (id == 'config' && isOwner());
+    }
+    // 보낸 기록은 다리(Apps Script)만 씀
+    match /delaySent/{id} { allow read: if isDelay(); }
+    // 승인: 새로 만들기와 발송 전 취소만 가능
+    match /delayJobs/{id} {
+      allow read: if isDelay();
+      allow create: if isDelay()
+        && request.resource.data.status in ['queued', 'practice']
+        && request.resource.data.by == email()
+        && request.resource.data.sendAfter is int
+        && request.resource.data.sendAfter > request.time.toMillis() + 180000
+        && request.resource.data.list.size() == request.resource.data.n
+        && request.resource.data.n <= 300;
+      allow update: if isDelay()
+        && resource.data.status == 'queued' && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelBy']);
+    }
+
     // 상담: 고객은 자기 상담만, 직원은 전부
     match /conversations/{cid} {
       allow read: if isStaff() || (signedIn() && resource.data.customerUid == request.auth.uid);
