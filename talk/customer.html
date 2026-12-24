@@ -360,9 +360,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224h"></script>
-<script src="config.js?v=20261224h"></script>
-<script src="store.js?v=20261224h"></script>
+<script src="firebase-config.js?v=20261224i"></script>
+<script src="config.js?v=20261224i"></script>
+<script src="store.js?v=20261224i"></script>
 <script>
 (function () {
   'use strict';
@@ -537,7 +537,7 @@
       var sub = [o.option, o.date ? o.date + ' 주문' : ''].filter(Boolean).join(' · ');
       card = '<div class="ordercard">' + U.esc(o.name) + (sub ? '<br>' + U.esc(sub) : '') + (m.card.type ? '<br><b>' + U.esc(m.card.type) + '</b>' : '') + '</div>';
     }
-    if (m.page && mine) card += '<div class="pageref">📎 ' + U.esc(m.page.title || '보던 페이지') + '</div>';
+    // 보던 페이지는 직원 화면에만 보여요 (고객 화면에는 안 띄움)
     var body = m.image ? (m.text && m.text !== '(사진)' ? U.esc(m.text) : '') + imgHtml(m) : (mine ? U.esc(m.text) : fmt(m.text));
     if (!mine) html += metaLine(m.from === 'staff' ? CFG.brandCs + (m.by ? ' · ' + m.by : '') : CFG.brandCs, m.at);
     if (m.ship && !mine) {
