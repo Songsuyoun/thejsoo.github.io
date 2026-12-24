@@ -363,9 +363,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224q"></script>
-<script src="config.js?v=20261224q"></script>
-<script src="store.js?v=20261224q"></script>
+<script src="firebase-config.js?v=20261224r"></script>
+<script src="config.js?v=20261224r"></script>
+<script src="store.js?v=20261224r"></script>
 <script>
 (function () {
   'use strict';
@@ -466,9 +466,14 @@
     $('chat').classList.toggle('hidden', view !== 'chat');
     if (view === 'chat') { openChat(target); setTimeout(touchSeen, 800); } else { lastView = view; refreshResume(); }
   }
-  $('startBtn').onclick = function () { show('chat', 'new'); };
-  $('newBtn2').onclick = function () { show('chat', 'new'); };
-  $('newBtn3').onclick = function () { show('chat', 'new'); };
+  // 새 문의를 시작하면 비회원 이름·연락처를 다시 받아요 (지난번 값은 미리 채워 둬요)
+  function freshGuest() {
+    if (isMember || shopMember) return;
+    try { var g = localStorage.getItem(GUEST_KEY); if (g) { localStorage.setItem(GUEST_KEY + '_last', g); localStorage.removeItem(GUEST_KEY); } } catch (e) {}
+  }
+  $('startBtn').onclick = function () { freshGuest(); show('chat', 'new'); };
+  $('newBtn2').onclick = function () { freshGuest(); show('chat', 'new'); };
+  $('newBtn3').onclick = function () { freshGuest(); show('chat', 'new'); };
   $('clAll').onclick = function () { show('list'); };
   $('tabChat').onclick = function () { show('list'); };
   $('tabHome2').onclick = function () { show('home'); };
@@ -796,6 +801,9 @@
       };
     });
     var gp = $('gPhone');
+    if (gp && $('gName') && !$('gName').value && !gp.value) {   // 지난번에 넣은 이름·연락처를 미리 채워요 (고칠 수 있어요)
+      try { var lg = JSON.parse(localStorage.getItem(GUEST_KEY + '_last') || 'null'); if (lg) { $('gName').value = lg.name || ''; gp.value = lg.phone || ''; } } catch (e) {}
+    }
     // 숫자만 쳐도 010-1234-5678 모양으로 '-'가 자동으로 들어가요
     if (gp) gp.oninput = function () {
       var d = gp.value.replace(/\D/g, '').slice(0, 11), a = /^02/.test(d) ? 2 : 3;   // 서울 02는 앞 두 자리
