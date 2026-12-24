@@ -301,8 +301,8 @@
   #guidePane .gresh em{font-style:normal;color:#B03A2E;margin-right:5px}
   #guidePane .gresi{padding:6px 10px;border-bottom:1px solid #F0EEEB;font-size:13px}
   #guidePane mark{background:#FFE58F;padding:0 1px}
-  .guidelink{display:block;width:100%;text-align:left;border:1px solid #E2DFDB;background:#FBFAF8;border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;color:#3A3633}
-  .guidelink:hover{background:#F4F2EF}
+  .guidelink{display:block;width:100%;text-align:left;border:1px solid #F3C9C3;background:#FDECEA;border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;color:#8E2B22;font-weight:600}
+  .guidelink:hover{background:#FADCD8}
 </style>
 </head>
 <body>
@@ -529,9 +529,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224p"></script>
-<script src="config.js?v=20261224p"></script>
-<script src="store.js?v=20261224p"></script>
+<script src="firebase-config.js?v=20261224q"></script>
+<script src="config.js?v=20261224q"></script>
+<script src="store.js?v=20261224q"></script>
 <script>
 (function () {
   'use strict';
@@ -1109,15 +1109,15 @@
     });
   }
   // ── CS 응대 가이드 (설정 > csGuide 에 저장, 직원만 볼 수 있어요) ──
-  var GUIDE_TITLES = { '01': '응대 기본 원칙', '02': '주문 · 결제 · 적립금', '03': '멤버십 등급', '04': '배송 안내', '05': '교환 · 반품 기준', '06': '휴대폰 결제', '07': '불량 · 하자 접수', '08': '리뷰 적립금', '09': '추가 정책', '10': '주의사항 · 실수' };
-  var guideData = null, guideSel = '01';
+  var GUIDE_TITLES = { '02': '주문 · 결제 · 적립금', '03': '멤버십 등급', '04': '배송 안내', '05': '교환 · 반품 기준', '06': '휴대폰 결제', '07': '불량 · 하자 접수', '08': '리뷰 적립금', '09': '추가 정책', '10': '주의사항 · 실수' };
+  var guideData = null, guideSel = '02';
   function guideSecFor(c) {
     var cat = c.category, d = String(c.detail || '');
     if (cat === 'exchange') return /불량|오배송|다른 상품|수량/.test(d) ? '07' : '05';
     if (cat === 'delivery' || cat === 'restock') return '04';
     if (cat === 'cancel') return '06';
     if (cat === 'product') return '09';
-    return '01';
+    return '09';
   }
   // 가이드 검색: 모든 항목에서 글자가 들어간 줄만 모아 보여줘요
   function guideSearch(q) {
@@ -1151,7 +1151,7 @@
     $('guideVer').textContent = guideData ? ' ' + (guideData.version || '') + ' · ' + (guideData.date || '') : '';
     $('guideTabs').innerHTML = secs.map(function (x) { return '<button type="button" class="' + (x.no === guideSel ? 'on' : '') + '" data-gt="' + U.esc(x.no) + '"><em>' + U.esc(x.no) + '</em>' + U.esc(x.title) + '</button>'; }).join('');
     $('guideTabs').querySelectorAll('[data-gt]').forEach(function (b) { b.onclick = function () { guideSel = b.getAttribute('data-gt'); $('guideQ').value = ''; paintGuide(); $('guideBody').scrollTop = 0; }; });
-    var cur = secs.filter(function (x) { return x.no === guideSel; })[0];
+    var cur = secs.filter(function (x) { return x.no === guideSel; })[0] || secs[0]; if (cur) guideSel = cur.no;
     $('guideBody').innerHTML = !guideData ? '<div class="k">가이드를 불러오지 못했어요. 대표님께 알려 주세요.</div>' :
       cur ? '<div class="gsec">SECTION ' + U.esc(cur.no) + '</div><h2>' + U.esc(cur.title) + '</h2><div class="gdesc">' + U.esc(cur.desc || '') + '</div>' + cur.html : '';
   }
