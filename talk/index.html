@@ -268,6 +268,34 @@
   .item.prodq{background:#EAF3FF}
   .item.prodq.on{background:#DCEBFF}
   .item.prodq .tag{background:#CFE2FF;color:#1D4E89}
+  /* CS 응대 가이드 (오른쪽에 열리는 칸) */
+  #guidePane{position:fixed;top:58px;right:0;bottom:0;width:min(480px,100vw);background:#fff;border-left:1px solid #E2DFDB;box-shadow:-8px 0 24px rgba(35,31,32,.12);z-index:60;display:flex;flex-direction:column}
+  #guidePane.hidden{display:none}
+  #guidePane .gh{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #F0EEEB}
+  #guidePane .gx{margin-left:auto;border:0;background:none;font-size:16px;cursor:pointer;color:#6B6762}
+  #guidePane .gtabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;border-bottom:1px solid #F0EEEB}
+  #guidePane .gtabs button{border:1px solid #E2DFDB;background:#fff;border-radius:14px;padding:5px 10px;font-size:12px;cursor:pointer;color:#3A3633}
+  #guidePane .gtabs button em{font-style:normal;color:#B03A2E;font-weight:700;margin-right:4px}
+  #guidePane .gtabs button.on{background:#231F20;color:#fff;border-color:#231F20}
+  #guidePane .gtabs button.on em{color:#F3B7AF}
+  #guidePane .gbody{flex:1;overflow-y:auto;padding:16px 18px 40px;font-size:13.5px;line-height:1.65;color:#2A2522}
+  #guidePane .gsec{color:#B03A2E;font-size:11px;font-weight:700;letter-spacing:2px}
+  #guidePane h2{margin:4px 0 2px;font-size:19px}
+  #guidePane .gdesc{color:#8A8580;font-size:12px;padding-bottom:10px;border-bottom:2px solid #231F20;margin-bottom:6px}
+  #guidePane h4{margin:18px 0 8px;padding-left:8px;border-left:3px solid #5A5651;font-size:14.5px}
+  #guidePane .gsub{color:#6B6762;margin:10px 0 4px}
+  #guidePane ul,#guidePane ol{margin:4px 0;padding-left:20px}
+  #guidePane .gwarn{background:#FDF3F1;border-left:3px solid #B03A2E;padding:9px 12px;margin:8px 0;border-radius:4px}
+  #guidePane .gnote{background:#F6F5F3;border-left:3px solid #8A8580;padding:9px 12px;margin:8px 0;border-radius:4px}
+  #guidePane .ggood{background:#EFF6F0;border-left:3px solid #5E8C66;padding:9px 12px;margin:8px 0;border-radius:4px}
+  #guidePane .gt{width:100%;border-collapse:collapse;margin:6px 0;font-size:12.5px}
+  #guidePane .gt th{background:#2A2522;color:#fff;text-align:left;padding:7px 8px;font-weight:600}
+  #guidePane .gt td{border-bottom:1px solid #EEEBE7;padding:7px 8px;vertical-align:top}
+  #guidePane .r{color:#B03A2E}
+  #guidePane .gpill{display:inline-block;background:#2A2522;color:#fff;border-radius:10px;padding:1px 8px;font-size:11.5px;white-space:nowrap}
+  #guidePane .gfoot{color:#8A8580;font-size:12px}
+  .guidelink{display:block;width:100%;text-align:left;border:1px solid #E2DFDB;background:#FBFAF8;border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;color:#3A3633}
+  .guidelink:hover{background:#F4F2EF}
 </style>
 </head>
 <body>
@@ -298,12 +326,18 @@
 </div>
 
 <div id="app" class="hidden">
+  <aside id="guidePane" class="hidden" aria-label="CS 응대 가이드">
+    <div class="gh"><b>CS 응대 가이드</b><span class="k" id="guideVer"></span><button class="gx" id="guideClose" aria-label="닫기">✕</button></div>
+    <div class="gtabs" id="guideTabs"></div>
+    <div class="gbody" id="guideBody"><div class="k">불러오는 중…</div></div>
+  </aside>
   <header class="top" style="position:relative">
     <div class="title">the J.Soo 톡</div>
     <div class="nav"><button id="navChat" class="on">상담</button><button id="navFlow">워크플로우</button><button id="navMacro">매크로 관리</button><button id="navStaff" class="hidden">직원 관리</button></div>
     <div class="sp"></div>
     <button class="mini hidden" id="installBtn" title="바탕화면·작업표시줄에 앱으로 설치">💻 PC 앱 설치</button>
     <button class="mini" id="notiBtn">PC 알림 켜기</button>
+    <button class="mini" id="guideBtn">📖 CS 응대 가이드</button>
     <button class="mini" id="setBtn">테스트 설정</button>
     <span class="me" id="staffLabel"></span>
     <div class="settings hidden" id="settings">
@@ -487,9 +521,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224n"></script>
-<script src="config.js?v=20261224n"></script>
-<script src="store.js?v=20261224n"></script>
+<script src="firebase-config.js?v=20261224o"></script>
+<script src="config.js?v=20261224o"></script>
+<script src="store.js?v=20261224o"></script>
 <script>
 (function () {
   'use strict';
@@ -575,6 +609,8 @@
       .then(function () { toast('저장했어요 · 고객 상담창에 바로 적용돼요'); }, function () { toast('저장하지 못했어요 (관리자만 가능)'); });
   };
   $('wfReset').onclick = function () { if (confirm('모든 문구와 자동 종료 설정을 기본값으로 되돌릴까요?')) S.resetWorkflow().then(function () { renderFlow(); toast('기본값으로 되돌렸어요'); }, function () { toast('되돌리지 못했어요 (관리자만 가능)'); }); };
+  $('guideBtn').onclick = function () { if ($('guidePane').classList.contains('hidden')) openGuide(); else $('guidePane').classList.add('hidden'); };
+  $('guideClose').onclick = function () { $('guidePane').classList.add('hidden'); };
   $('navChat').onclick = function () { nav('navChat'); };
   $('navMacro').onclick = function () { nav('navMacro'); };
   $('navStaff').onclick = function () { nav('navStaff'); };
@@ -953,10 +989,13 @@
       '<span style="line-height:1.5">' + U.esc(pg.title || pg.url) + (pg.productNo ? '<br><span class="k">상품번호 ' + U.esc(pg.productNo) + ' · 새 창에서 보기 ↗</span>' : '<br><span class="k">새 창에서 보기 ↗</span>') + '</span></a></div>';
     h += '<div class="box" id="c24"></div>';
     h += '<div id="smSlot"></div>';
+    var gsec = guideSecFor(c);
+    h += '<button type="button" class="guidelink" data-guide="' + gsec + '">📖 CS 응대 가이드 보기 · ' + U.esc(GUIDE_TITLES[gsec] || '') + '</button>';
     if (g.length) h += '<div><h3 style="margin-bottom:6px">처리 방법</h3><ol>' + g.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ol></div>';
     // 셀메이트 칸은 연결 프로그램이 채우므로 다시 그릴 때 그대로 옮겨 둠
     var smOld = $('smBox'); if (smOld) smOld.parentNode.removeChild(smOld);
     $('side').innerHTML = h;
+    $('side').querySelectorAll('[data-guide]').forEach(function (b) { b.onclick = function () { openGuide(b.getAttribute('data-guide')); }; });
     var smBox = smOld;
     if (!smBox) {
       smBox = document.createElement('div'); smBox.className = 'box'; smBox.id = 'smBox';
@@ -1060,6 +1099,34 @@
       if (state.sel === id) { var cc = S.conversation(id); if (cc) renderC24(cc); }
     });
   }
+  // ── CS 응대 가이드 (설정 > csGuide 에 저장, 직원만 볼 수 있어요) ──
+  var GUIDE_TITLES = { '01': '응대 기본 원칙', '02': '주문 · 결제 · 적립금', '03': '멤버십 등급', '04': '배송 안내', '05': '교환 · 반품 기준', '06': '휴대폰 결제', '07': '불량 · 하자 접수', '08': '리뷰 적립금', '09': '추가 정책', '10': '주의사항 · 실수' };
+  var guideData = null, guideSel = '01';
+  function guideSecFor(c) {
+    var cat = c.category, d = String(c.detail || '');
+    if (cat === 'exchange') return /불량|오배송|다른 상품|수량/.test(d) ? '07' : '05';
+    if (cat === 'delivery' || cat === 'restock') return '04';
+    if (cat === 'cancel') return '06';
+    if (cat === 'product') return '09';
+    return '01';
+  }
+  function paintGuide() {
+    var secs = (guideData && guideData.sections) || [];
+    $('guideVer').textContent = guideData ? ' ' + (guideData.version || '') + ' · ' + (guideData.date || '') : '';
+    $('guideTabs').innerHTML = secs.map(function (x) { return '<button type="button" class="' + (x.no === guideSel ? 'on' : '') + '" data-gt="' + U.esc(x.no) + '"><em>' + U.esc(x.no) + '</em>' + U.esc(x.title) + '</button>'; }).join('');
+    $('guideTabs').querySelectorAll('[data-gt]').forEach(function (b) { b.onclick = function () { guideSel = b.getAttribute('data-gt'); paintGuide(); $('guideBody').scrollTop = 0; }; });
+    var cur = secs.filter(function (x) { return x.no === guideSel; })[0];
+    $('guideBody').innerHTML = !guideData ? '<div class="k">가이드를 불러오지 못했어요. 대표님께 알려 주세요.</div>' :
+      cur ? '<div class="gsec">SECTION ' + U.esc(cur.no) + '</div><h2>' + U.esc(cur.title) + '</h2><div class="gdesc">' + U.esc(cur.desc || '') + '</div>' + cur.html : '';
+  }
+  function openGuide(sec) {
+    if (sec) guideSel = sec;
+    $('guidePane').classList.remove('hidden');
+    if (guideData) return paintGuide();
+    paintGuide();
+    firebase.app().firestore().collection('settings').doc('csGuide').get().then(function (d) { guideData = d.exists ? d.data() : null; paintGuide(); }, function () { paintGuide(); });
+  }
+
   // 받은 날(배송완료일) 포함 며칠째인지 — 교환·반품 7일 기준으로 색 표시
   function kstDay(d) { var t = new Date(d + 'T00:00:00+09:00').getTime(); return isNaN(t) ? null : Math.floor((t + 9 * 3600e3) / 864e5); }
   // 카페24에 배송완료가 아직 안 찍혀도 우체국 추적에 '배달완료'가 있으면 그 날짜를 받은 날로 써요
