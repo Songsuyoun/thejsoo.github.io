@@ -85,18 +85,24 @@ function conf_() {
 }
 function state_() {
   var o = get_('/delay/orders') || {}, today = kst_('yyyy-MM-dd');
-  return { orders: o.orders || [], hist: o.hist || {}, day: o.day || '', plan: (get_('/delay/plan') || {}).dates || {}, sent: find_('delaySent', 'day', 'GREATER_THAN_OR_EQUAL', DelayCore.addDays(today, -100)), today: today, holidays: HOLIDAYS, cfg: conf_() };
+  return { orders: o.orders || [], hist: o.hist || {}, base: o.base || {}, day: o.day || '', plan: (get_('/delay/plan') || {}).dates || {}, sent: find_('delaySent', 'day', 'GREATER_THAN_OR_EQUAL', DelayCore.addDays(today, -100)), today: today, holidays: HOLIDAYS, cfg: conf_() };
 }
 function save_(q) {
   if (!Array.isArray(q.orders)) throw new Error('orders');
-  put_('/delay/orders', { orders: q.orders, hist: q.hist || {}, day: kst_('yyyy-MM-dd'), at: kst_('HH:mm'), bad: q.bad || [], holidays: HOLIDAYS });
+  var today = kst_('yyyy-MM-dd'), old = get_('/delay/orders') || {}, got = {}, schedOk = false;
+  try { got = DelayCore.schedule(JSON.parse(UrlFetchApp.fetch(ROUNDS_URL, { muteHttpExceptions: true }).getContentText()).rounds, q.orders); schedOk = true; } catch (e) {}
+  // W컨셉처럼 늦어질 때만 안내하는 판매처: 처음 확인한 입고일을 기록해 두고 비교
+  var shops = conf_().lateOnlyShops, base = DelayCore.baseline(old.base, q.orders.filter(function (o) { return shops.indexOf(o.shop) >= 0; }), got, today);
+  put_('/delay/orders', { orders: q.orders, hist: q.hist || {}, base: base, day: kst_('yyyy-MM-dd'), at: kst_('HH:mm'), bad: q.bad || [], holidays: HOLIDAYS });
   if (q.quiet) return { ok: true };
-  var s = state_(), L = DelayCore.targets(s), need = {}, got = {};
-  try { got = DelayCore.schedule(JSON.parse(UrlFetchApp.fetch(ROUNDS_URL, { muteHttpExceptions: true }).getContentText()).rounds, s.orders); } catch (e) {}
-  L.forEach(function (c) { c.items.forEach(function (i) { if (!i.v && !(got[i.k] && got[i.k] >= s.today)) need[i.k] = DelayCore.showName(i.name) + (i.opt ? ' (' + i.opt + ')' : ''); }); });
+  var s = state_(), need = {};
+  s.plan = DelayCore.overlay(s.plan, got, today);
+  var L = DelayCore.targets(s);
+  L.forEach(function (c) { c.items.forEach(function (i) { if (!i.v) need[i.k] = DelayCore.showName(i.name) + (i.opt ? ' (' + i.opt + ')' : ''); }); });
   var names = Object.keys(need).map(function (k) { return need[k]; });
   slack_('📋 *[지연 안내] 오늘 명단 ' + L.length + '명*' + (s.cfg.mode === 'live' ? '' : ' (연습 중, 문자는 나가지 않아요)') +
     (names.length ? '\n입고일 확인이 필요한 상품 ' + names.length + '개 (사입상품은 거래처에 확인해 주세요)\n• ' + names.slice(0, 25).join('\n• ') + (names.length > 25 ? '\n• 외 ' + (names.length - 25) + '개' : '') : '') +
+    (schedOk ? '' : '\n⚠ 입고 예정 현황을 읽지 못했어요. 화면에서 [일정 가져오기]를 눌러 주세요') +
     (q.bad && q.bad.length ? '\n⚠ 읽지 못한 주문 ' + q.bad.length + '건은 셀메이트에서 직접 확인해 주세요' : '') + '\n<' + PAGE + '|지연 안내 화면 열기>');
   return { ok: true, targets: L.length };
 }
@@ -167,6 +173,6 @@ function slack_(t) { var u = prop_('SLACK_WEBHOOK'); if (u) UrlFetchApp.fetch(u,
 function install() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sweep') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('sweep').timeBased().everyMinutes(5).create();
-  if (!get_('/delay/config')) put_('/delay/config', { mode: 'off', excludeShops: ['W컨셉'], testPhone: '' });
+  if (!get_('/delay/config')) put_('/delay/config', { mode: 'off', lateOnlyShops: ['W컨셉'], testPhone: '' });
   slack_('✅ *[지연 안내] 연결 완료* (연습 상태, 문자는 나가지 않아요)');
 }

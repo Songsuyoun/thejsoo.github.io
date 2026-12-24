@@ -3,7 +3,7 @@
  * 날짜는 모두 'YYYY-MM-DD' 글자, 입고일을 모르면 '미정'
  */
 var DelayCore = (function () {
-  var DEFAULT = { excludeShops: ['W컨셉'], firstDays: 3, unDays: 7, maxBytes: 1998 };
+  var DEFAULT = { lateOnlyShops: ['W컨셉'], firstDays: 3, unDays: 7, maxBytes: 1998 };
   var TAIL = '\n\n감사합니다.\n더제이수 드림 (1588-8413)';
   var CANCEL = '\n\n기다리기 어려우시면 구매하신 쇼핑몰에서 취소를 접수하시거나 고객센터로 연락 주세요. 빠르게 환불해 드리겠습니다.';
   var TEMPLATES = {
@@ -62,44 +62,75 @@ var DelayCore = (function () {
     return out;
   }
 
+  /* 처음 확인한 입고일 기록 (주문줄별, 100일 보관). 한 번 적은 날짜는 바꾸지 않음 */
+  function baseline(old, orders, sched, today) {
+    var out = {};
+    Object.keys(old || {}).forEach(function (id) { if (old[id].day >= addDays(today, -100)) out[id] = { day: old[id].day, m: Object.assign({}, old[id].m) }; });
+    (orders || []).forEach(function (o) {
+      (o.items || []).forEach(function (i) {
+        var k = pkey(i.name, i.opt), d = sched[k];
+        if (!d || d < today || (out[o.id] && out[o.id].m[k])) return;
+        (out[o.id] = out[o.id] || { day: today, m: {} }).m[k] = d;
+      });
+    });
+    return out;
+  }
+
+  /* 직원이 저장한 날짜에 입고 예정 현황의 날짜를 덮어쓴 것 = [일정 가져오기]를 눌렀을 때의 날짜 */
+  function overlay(plan, sched, today) {
+    var p = Object.assign({}, plan);
+    Object.keys(sched).forEach(function (k) { if (sched[k] && sched[k] >= today) p[k] = { d: sched[k], un: false }; });
+    return p;
+  }
+
   /* 상품 입고일: 직원이 저장한 값. 지난 날짜는 없는 것으로 봄 */
   function valueOf(plan, k, today) { var p = (plan || {})[k]; if (!p) return ''; if (p.un) return '미정'; return p.d && p.d >= today ? p.d : ''; }
 
   /* 고객별 안내 대상.
-   * x = {orders, hist:{전화:{d,at}}, sent:[{ids:{주문줄:{상품키:날짜}}, day}], plan, today, holidays, cfg} */
+   * lateOnlyShops(W컨셉): 상품 페이지에서 입고일을 보고 주문하므로 첫 안내는 안 하고, base(처음 확인한 입고일)나 안내한 날짜보다 늦어질 때만 안내
+   * x = {orders, base:{주문줄:{m:{상품키:날짜}}}, hist:{전화:{d,at}}, sent:[{ids:{주문줄:{상품키:날짜}}, day}], plan, today, holidays, cfg} */
   function targets(x) {
     var cfg = Object.assign({}, DEFAULT, x.cfg || {}), today = x.today, tmr = nextWork(today, x.holidays), by = {}, told = {};
     (x.sent || []).slice().sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; }).forEach(function (s) {
       Object.keys(s.ids || {}).forEach(function (id) { Object.keys(s.ids[id]).forEach(function (k) { told[id + '#' + k] = { d: s.ids[id][k], day: s.day }; }); });
     });
+    function cause(i, late) {
+      var v = i.v, t = i.told;
+      if (t && t !== '미정' && t < today) return ['날짜 지남', 5];
+      if (t && t !== '미정' && v && (v === '미정' || v > t)) return ['날짜 늦어짐', 4];
+      if (late) return null;
+      if (!t) return i.days >= cfg.firstDays ? ['첫 안내', 2] : null;
+      if (t === '미정' && v && v !== '미정') return ['날짜 정해짐', 3];
+      if (t === '미정' && i.ago >= cfg.unDays) return ['미정 ' + cfg.unDays + '일 지남', 1];
+      return null;
+    }
     (x.orders || []).forEach(function (o) {
-      if (cfg.excludeShops.indexOf(o.shop) >= 0) return;
+      var late = cfg.lateOnlyShops.indexOf(o.shop) >= 0;
       var items = (o.items || []).filter(function (i) { return !i.sold; });
       if (!items.length || !/^0\d{9,11}$/.test(o.phone || '')) return;
-      var h = (x.hist || {})[o.phone];
+      var h = (x.hist || {})[o.phone], b = (((x.base || {})[o.id] || {}).m) || {};
+      items = items.map(function (i) {
+        var k = pkey(i.name, i.opt), t = told[o.id + '#' + k];
+        if (h && h.at.slice(0, 10) >= o.date && (!t || h.at.slice(0, 10) > t.day)) t = { d: h.d, day: h.at.slice(0, 10) };
+        if (late && b[k] && (!t || t.d === '미정')) t = { d: b[k], day: o.date, page: true };
+        var it = { k: k, name: i.name, opt: i.opt, v: valueOf(x.plan, k, today), told: t ? t.d : '', page: !!(t && t.page), ago: t ? diff(t.day, today) : 0, days: diff(o.date, today) };
+        it.cause = cause(it, late);
+        return it;
+      }).filter(function (i) { return !late || i.cause; });
+      if (!items.length) return;
       var c = by[o.phone] = by[o.phone] || { phone: o.phone, name: o.name, shop: o.shop, days: 0, items: [], ids: {}, cs: '', ex: true };
       c.days = Math.max(c.days, diff(o.date, today));
       if (o.cs) c.cs = o.cs;
       if (!o.ex) c.ex = false;
       c.ids[o.id] = {};
       items.forEach(function (i) {
-        var k = pkey(i.name, i.opt), t = told[o.id + '#' + k];
-        if (h && h.at.slice(0, 10) >= o.date && (!t || h.at.slice(0, 10) > t.day)) t = { d: h.d, day: h.at.slice(0, 10) };
-        c.ids[o.id][k] = 1;
-        c.items.push({ k: k, name: i.name, opt: i.opt, v: valueOf(x.plan, k, today), told: t ? t.d : '', ago: t ? diff(t.day, today) : 0, days: diff(o.date, today) });
+        c.ids[o.id][i.k] = 1;
+        c.items.push(i);
       });
     });
     return Object.keys(by).map(function (ph) {
       var c = by[ph], why = '', rank = 0;
-      function set(w, r) { if (r > rank) { why = w; rank = r; } }
-      c.items.forEach(function (i) {
-        var v = i.v, t = i.told;
-        if (!t) { if (i.days >= cfg.firstDays) set('첫 안내', 2); }
-        else if (t !== '미정' && t < today) set('날짜 지남', 5);
-        else if (t !== '미정' && v && (v === '미정' || v > t)) set('날짜 늦어짐', 4);
-        else if (t === '미정' && v && v !== '미정') set('날짜 정해짐', 3);
-        else if (t === '미정' && i.ago >= cfg.unDays) set('미정 ' + cfg.unDays + '일 지남', 1);
-      });
+      c.items.forEach(function (i) { if (i.cause && i.cause[1] > rank) { why = i.cause[0]; rank = i.cause[1]; } });
       if (why && c.items.every(function (i) { return i.v && i.v !== '미정' && i.v <= tmr; })) why = '';
       c.why = why;
       c.noTel = !/^(01\d|050\d)/.test(c.phone);   // 문자를 받을 수 없는 번호 → 직원이 따로 연락
@@ -130,6 +161,6 @@ var DelayCore = (function () {
     return { phone: c.phone, name: c.name, shop: c.shop, kind: c.kind, why: c.why, text: message(c, tpl), ids: ids };
   }
 
-  return { DEFAULT: DEFAULT, TEMPLATES: TEMPLATES, NAMES: NAMES, pkey: pkey, optNorm: optNorm, showName: showName, addDays: addDays, diff: diff, isWork: isWork, nextWork: nextWork, md: md, mdw: mdw, dow: dow, bytes: bytes, parseNotice: parseNotice, schedule: schedule, valueOf: valueOf, targets: targets, message: message, jobItem: jobItem };
+  return { DEFAULT: DEFAULT, TEMPLATES: TEMPLATES, NAMES: NAMES, pkey: pkey, optNorm: optNorm, showName: showName, addDays: addDays, diff: diff, isWork: isWork, nextWork: nextWork, md: md, mdw: mdw, dow: dow, bytes: bytes, parseNotice: parseNotice, schedule: schedule, baseline: baseline, overlay: overlay, valueOf: valueOf, targets: targets, message: message, jobItem: jobItem };
 })();
 if (typeof module !== 'undefined') module.exports = DelayCore;

@@ -58,7 +58,7 @@
   }
 
   /* ── 계산 ── */
-  function data() { return { orders: S.orders.orders || [], hist: S.orders.hist || {}, sent: S.sent, plan: S.plan, today: today(), holidays: S.orders.holidays || [], cfg: S.cfg }; }
+  function data() { return { orders: S.orders.orders || [], hist: S.orders.hist || {}, base: S.orders.base || {}, sent: S.sent, plan: S.plan, today: today(), holidays: S.orders.holidays || [], cfg: S.cfg }; }
   // 오늘 승인해서 기다리는 중이거나 보내는 중인 고객은 목록에서 뺌
   function busy() { var b = {}; S.jobs.forEach(function (j) { if (/^(queued|sending|check)$/.test(j.status) || (j.status === 'practice' && j.day === today())) j.list.forEach(function (x) { b[x.phone] = 1; }); }); return b; }
   function targets() { var b = busy(); return C.targets(data()).filter(function (c) { return !b[c.phone]; }); }
@@ -70,6 +70,8 @@
     L.forEach(function (c) { c.items.forEach(function (i) { var p = m[i.k] = m[i.k] || { k: i.k, name: i.name, opt: i.opt, n: {}, v: i.v }; p.n[c.phone] = 1; }); });
     return Object.keys(m).map(function (k) { m[k].cnt = Object.keys(m[k].n).length; return m[k]; }).sort(function (a, b) { return !!a.v - !!b.v || b.cnt - a.cnt || (a.name < b.name ? -1 : 1); });
   }
+  // 대기 주문 전체에서 입고 예정 현황의 날짜가 저장된 날짜와 다른 상품
+  function changed(sc) { var t = today(), m = {}; (S.orders.orders || []).forEach(function (o) { o.items.forEach(function (i) { var k = C.pkey(i.name, i.opt), d = sc[k]; if (!i.sold && d && d >= t && d !== C.valueOf(S.plan, k, t)) m[k] = d; }); }); return m; }
   // 순서가 입력 중에 바뀌지 않도록 처음 순서를 유지
   var order = [];
   function stable(P) { P.forEach(function (p) { if (order.indexOf(p.k) < 0) order.push(p.k); }); return P.sort(function (a, b) { return order.indexOf(a.k) - order.indexOf(b.k); }); }
@@ -81,7 +83,7 @@
     var all = C.targets(data()), L = targets(), t = today(), sc = S.rounds ? C.schedule(S.rounds, S.orders.orders) : {}, P = stable(products(all)), K = L.filter(isOn), R = L.filter(function (c) { return c.ready; });
     $('asof').textContent = S.orders.day ? C.mdw(S.orders.day) + ' ' + S.orders.at + ' 기준, 주문 후 3일이 지난 미출고 주문' : '아직 주문을 불러온 적이 없습니다.';
     $('acct').textContent = me.name + ' 로그아웃';
-    $('ex').textContent = (S.cfg.excludeShops || C.DEFAULT.excludeShops).join(', ');
+    $('ex').textContent = (S.cfg.lateOnlyShops || C.DEFAULT.lateOnlyShops).join(', ');
     $('nAll').textContent = L.length + '명'; $('nReady').textContent = R.length + '명';
     $('nWait').textContent = P.filter(function (p) { return !p.v; }).length + '개';
     $('mode').className = 'mode ' + (stale() ? '' : S.cfg.mode);
@@ -105,13 +107,14 @@
         '<div class="in"><input type="date" id="d-' + id + '" data-k="' + esc(p.k) + '" class="' + (v ? '' : 'need') + '" min="' + t + '" max="' + C.addDays(t, 365) + '" value="' + (raw.d || '') + '"' + (raw.un ? ' disabled' : '') + ' aria-label="' + esc(C.showName(p.name) + ' ' + p.opt) + ' 입고일"><label class="un"><input type="checkbox" id="u-' + id + '" data-k="' + esc(p.k) + '"' + (raw.un ? ' checked' : '') + '> 날짜 미정</label></div></div>';
     }).join('') : '<p class="empty">입고일이 필요한 상품이 없습니다.</p>';
     if (focus && $(focus) && focus !== 'toast') $(focus).focus();
+    var ch = Object.keys(changed(sc)).length;
     $('pull').disabled = !S.rounds && !S.schedErr;
-    $('pulled').hidden = !S.pull && !S.schedErr; $('pulled').innerHTML = S.schedErr ? '입고 예정 현황을 읽지 못했습니다. [일정 가져오기]를 다시 눌러주세요.' : S.pull;
+    $('pulled').hidden = !S.pull && !S.schedErr && !ch; $('pulled').innerHTML = S.schedErr ? '입고 예정 현황을 읽지 못했습니다. [일정 가져오기]를 다시 눌러주세요.' : ch ? '<b>입고 예정 현황과 날짜가 다른 상품이 ' + ch + '개 있습니다.</b> [일정 가져오기]를 누르면 그 날짜로 맞춥니다.' : S.pull;
     // 고객
     $('list').innerHTML = L.length ? L.map(function (c) {
       var on = isOn(c);
       return '<div class="cu ' + (on ? '' : 'off') + '"><input type="checkbox" data-c="' + c.phone + '"' + (on ? ' checked' : '') + (c.ready ? '' : ' disabled') + ' aria-label="' + esc(c.name) + ' 고객에게 보내기"><div><b>' + esc(c.name) + '</b><span class="tag ' + (/지남$|늦어짐/.test(c.why) && !/^미정/.test(c.why) ? 'w2' : '') + '">' + c.why + '</span>' + (c.ex ? '<span class="tag">교환</span>' : '') + (c.hold ? '<span class="tag w2">취소·반품 처리 중</span>' : '') + (c.noTel ? '<span class="tag w2">휴대폰 번호 아님, 따로 연락</span>' : '') +
-        ' <span class="s">' + esc(c.shop) + ', 주문 후 ' + c.days + '일, ' + c.phone.slice(-4) + '</span><ul>' + c.items.map(function (i) { return '<li>' + esc(C.showName(i.name)) + ' <span class="s">' + esc(i.opt) + '</span> ' + dateCell(i) + (i.told ? ' <span class="by">지난 안내: ' + (i.told === '미정' ? '날짜 미정' : C.md(i.told)) + '</span>' : '') + '</li>'; }).join('') + '</ul></div><button data-m="' + c.phone + '"' + (c.ready ? '' : ' disabled') + '>문구 보기</button></div>';
+        ' <span class="s">' + esc(c.shop) + ', 주문 후 ' + c.days + '일, ' + c.phone.slice(-4) + '</span><ul>' + c.items.map(function (i) { return '<li>' + esc(C.showName(i.name)) + ' <span class="s">' + esc(i.opt) + '</span> ' + dateCell(i) + (i.told ? ' <span class="by">' + (i.page ? '주문 때 입고일: ' : '지난 안내: ') + (i.told === '미정' ? '날짜 미정' : C.md(i.told)) + '</span>' : '') + '</li>'; }).join('') + '</ul></div><button data-m="' + c.phone + '"' + (c.ready ? '' : ' disabled') + '>문구 보기</button></div>';
     }).join('') : '<p class="empty">' + (stale() ? '오늘 명단을 기다리고 있습니다.' : '지금 안내할 고객이 없습니다.') + '</p>';
     $('all').checked = R.length > 0 && K.length === R.length; $('all').indeterminate = K.length > 0 && K.length < R.length; $('all').disabled = !R.length;
     var w = L.length - R.length; $('held').textContent = w ? '보낼 수 없어 보류 ' + w + '명' : '';
@@ -140,13 +143,13 @@
     $('pull').disabled = true;
     getSched().then(function () {
       if (S.schedErr) return;
-      var sc = C.schedule(S.rounds, S.orders.orders), P = products(C.targets(data())), m = {}, none = [], buy = [], got = 0;
+      var sc = C.schedule(S.rounds, S.orders.orders), P = products(C.targets(data())), ch = changed(sc), m = {}, none = [], buy = [], got = 0;
+      Object.keys(ch).forEach(function (k) { got++; m[k] = { d: ch[k], un: false, by: me.name, src: 'got', at: now() }; });
       P.forEach(function (p) {
         var d = sc[p.k];
-        if (d && d >= today()) { got++; m[p.k] = { d: d, un: false, by: me.name, src: 'got', at: now() }; }
-        else if (!p.v) (p.k in sc ? none : buy).push(C.showName(p.name) + ' ' + p.opt);
+        if (!(d && d >= today()) && !p.v) (p.k in sc ? none : buy).push(C.showName(p.name) + ' ' + p.opt);
       });
-      S.pull = '<b>' + got + '개 상품의 입고일을 가져왔습니다.</b>' + (none.length ? '<br>입고 예정 현황에 날짜가 없거나 지난 상품: ' + esc(none.join(', ')) : '') + (buy.length ? '<br>입고 예정 현황에 없는 상품(사입 등), 거래처 확인 후 직접 입력: ' + esc(buy.join(', ')) : '');
+      S.pull = '<b>' + got + '개 상품의 입고일을 가져왔습니다.</b>' + (got ? '' : ' 이미 모두 같은 날짜입니다.') + (none.length ? '<br>입고 예정 현황에 날짜가 없거나 지난 상품: ' + esc(none.join(', ')) : '') + (buy.length ? '<br>입고 예정 현황에 없는 상품(사입 등), 거래처 확인 후 직접 입력: ' + esc(buy.join(', ')) : '');
       if (got) savePlan(m); draw();
     });
   };
