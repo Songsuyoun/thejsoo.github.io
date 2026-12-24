@@ -44,6 +44,8 @@
   .t td { padding:4px 8px; border-top:1px solid #f0ece7; vertical-align:middle; }
   .t .prod tr:first-child td { border-top:1px solid #ddd7d0; }
   .t .sup td { background:var(--beige); font-weight:600; font-size:12px; padding:4px 8px; border-top:1px solid var(--line); }
+  .t .sup td.plus1, .plus1 { color:var(--red); font-size:12px; font-weight:700; }
+  .cards h2 .plus1 { margin-left:8px; }
   .t .n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .t td.pn { width:270px; vertical-align:top; padding-top:6px; }
   .pname { font-weight:500; }
@@ -307,6 +309,9 @@ function openRow(e, tr) {
 }
 function openAll() { var on = !Object.keys(opened).length; opened = {}; if (on) options().forEach(function (o) { opened[optKey(o.r)] = 1; }); render(); }
 
+// 하루 더해서 넣어야 하는 거래처: 날짜 칸 위에 빨간 안내
+function plusNote(s) { return /님프|아워슬로우|룸잉/.test(s || '') ? '거래처가 알려준 날짜에 1일 더해서 입력하세요 (공휴일 제외)' : ''; }
+
 function render() {
   var all = options(), f = { all: all, hot: all.filter(function (o) { return o.hot; }), nodate: all.filter(function (o) { return o.nodate; }), past: all.filter(function (o) { return o.past; }) };
   $('tabs').innerHTML = [['all', '전체'], ['hot', '먼저 넣어야 할 상품'], ['nodate', '입고일 미입력'], ['past', '입고일 지남']].map(function (t) {
@@ -332,7 +337,7 @@ function render() {
     var sup0 = '', c = '';
     order.forEach(function (k) {
       var p = prods[k], n = p.opts.reduce(function (a, o) { return a + o.open.length; }, 0);
-      if (p.s !== sup0) { c += (sup0 ? '</div>' : '') + '<h2>' + esc(p.s) + '</h2><div class="grid">'; sup0 = p.s; }
+      if (p.s !== sup0) { c += (sup0 ? '</div>' : '') + '<h2>' + esc(p.s) + (plusNote(p.s) ? '<span class="plus1">' + plusNote(p.s) + '</span>' : '') + '</h2><div class="grid">'; sup0 = p.s; }
       p.opts.forEach(function (o, x) { c += card(o, !x && p.opts.length > 1 && n > 1); });
     });
     $('list').innerHTML = c + '</div>';
@@ -342,7 +347,7 @@ function render() {
   var last = '', h = '<table class="t"><thead><tr><th>상품</th><th>옵션</th><th class="n">발주</th><th class="n">입고</th><th class="n">남음</th><th class="n">재고</th><th>고객 화면</th><th>진행</th><th>회차별 입고일</th></tr></thead>';
   order.forEach(function (k) {
     var p = prods[k];
-    if (p.s !== last) { h += '<tbody><tr class="sup"><td colspan="9">' + esc(p.s) + '</td></tr></tbody>'; last = p.s; }
+    if (p.s !== last) { var note = plusNote(p.s); h += '<tbody><tr class="sup"><td colspan="' + (note ? 8 : 9) + '">' + esc(p.s) + '</td>' + (note ? '<td class="plus1">' + note + '</td>' : '') + '</tr></tbody>'; last = p.s; }
     var n = p.opts.reduce(function (a, o) { return a + o.open.length; }, 0);
     h += '<tbody class="prod" data-p="' + esc(p.r.internal_name) + '">';
     p.opts.forEach(function (o, x) {
