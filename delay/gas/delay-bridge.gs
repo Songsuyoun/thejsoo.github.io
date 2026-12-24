@@ -7,7 +7,7 @@
  *  3) 영업일 10:45에 주문 읽기 시작, 문제가 있으면 슬랙으로 알림
  *
  * 스크립트 속성 (프로젝트 설정 > 스크립트 속성)
- *  DELAY_KEY      : CCTV PC 프로그램과 맞추는 열쇠 (GitHub Secrets의 DELAY_KEY와 같은 값)
+ *  DELAY_KEY      : install이 자동으로 만듦. GitHub Secrets의 DELAY_KEY에 같은 값을 넣기
  *  GITHUB_TOKEN   : jsoo-rpa 저장소 Actions 실행용 토큰
  *  SLACK_WEBHOOK  : 알림 받을 슬랙 채널 웹훅
  *
@@ -143,7 +143,7 @@ function report_(q) {
 /* ── 5분마다 ── */
 function sweep() {
   var day = kst_('yyyy-MM-dd'), hm = kst_('HH:mm');
-  if (!DelayCore.isWork(day, HOLIDAYS) || hm < '10:40' || hm > '18:30') return;
+  if (!prop_('GITHUB_TOKEN') || !DelayCore.isWork(day, HOLIDAYS) || hm < '10:40' || hm > '18:30') return;
   if (hm >= '10:45' && hm < '15:00' && prop_('COLLECT_DAY') !== day) { setProp_('COLLECT_DAY', day); dispatch_('collect'); return; }
   if (hm >= '11:15' && prop_('LATE_DAY') !== day && (get_('/delay/orders') || {}).day !== day) { setProp_('LATE_DAY', day); slack_('⚠️ *[지연 안내] 오늘 명단이 아직 없어요*\nCCTV PC가 켜져 있고 인터넷이 되는지 확인해 주세요.'); }
   var mode = conf_().mode;
@@ -164,6 +164,7 @@ function purge_(day) {
   [['delayJobs', 60], ['delaySent', 120]].forEach(function (x) { find_(x[0], 'day', 'LESS_THAN', DelayCore.addDays(day, -x[1])).slice(0, 200).forEach(function (d) { fs_('delete', '/' + x[0] + '/' + d._id); }); });
 }
 function dispatch_(mode) {
+  if (!prop_('GITHUB_TOKEN')) return;
   var r = UrlFetchApp.fetch('https://api.github.com/repos/' + REPO + '/actions/workflows/' + WORKFLOW + '/dispatches', { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + prop_('GITHUB_TOKEN'), Accept: 'application/vnd.github+json' }, payload: JSON.stringify({ ref: 'main', inputs: { mode: mode } }) });
   if (r.getResponseCode() >= 300) slack_('🚨 *[지연 안내] CCTV PC 실행 요청 실패* (' + r.getResponseCode() + ')\nGitHub 토큰이 만료됐는지 확인해 주세요.');
 }
@@ -173,6 +174,7 @@ function slack_(t) { var u = prop_('SLACK_WEBHOOK'); if (u) UrlFetchApp.fetch(u,
 function install() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sweep') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('sweep').timeBased().everyMinutes(5).create();
+  if (!prop_('DELAY_KEY')) setProp_('DELAY_KEY', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));   // 값은 로그에 남기지 않음
   if (!get_('/delay/config')) put_('/delay/config', { mode: 'off', lateOnlyShops: ['W컨셉'], testPhone: '' });
   slack_('✅ *[지연 안내] 연결 완료* (연습 상태, 문자는 나가지 않아요)');
 }
