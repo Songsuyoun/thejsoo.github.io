@@ -279,6 +279,9 @@
   .b.them.askb{background:#fff;border-radius:4px 18px 18px 18px;padding:11px 16px;margin:2px 29px 0 29px;max-width:calc(100% - 58px);align-self:flex-start;box-sizing:border-box}
   .logintip{font-size:12.5px;line-height:1.5;color:#8C847C;margin-top:10px;text-align:center}
   .logintip a{color:#5A5651;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+  .sendhint{margin:6px 29px 0;font-size:12.5px;color:#8A6A4A;font-weight:600}
+  #sendForm.nudge .fbox{box-shadow:0 0 0 2px #C9A27E;animation:jsooNudge 1.6s ease-in-out 3}
+  @keyframes jsooNudge{0%,100%{box-shadow:0 0 0 2px #C9A27E}50%{box-shadow:0 0 0 5px rgba(201,162,126,.35)}}
 </style>
 </head>
 <body>
@@ -360,9 +363,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224k"></script>
-<script src="config.js?v=20261224k"></script>
-<script src="store.js?v=20261224k"></script>
+<script src="firebase-config.js?v=20261224l"></script>
+<script src="config.js?v=20261224l"></script>
+<script src="store.js?v=20261224l"></script>
 <script>
 (function () {
   'use strict';
@@ -651,12 +654,12 @@
     // 주문번호 없이(목록에 없어요) 넘어오면: '주문을 찾아 확인한 뒤 ~' 를 먼저 말하고 원래 질문을 해요 (상품명은 묻지 않아요)
     if (needOrd && flow.order === 'none') {
       var noa = cat.noOrderAsk && (cat.noOrderAsk[flow.sub] || cat.noOrderAsk[flow.type]);
-      var lead = (cat.noOrderLead && cat.noOrderLead[flow.type]) || '{연락처} 주문을 찾아 확인해 드릴게요.';
-      ask = (noa || (lead + '\n' + ask)).replace(/\{연락처\}/g, me().member ? '회원 정보로' : '입력하신 연락처로');
+      var lead = (cat.noOrderLead && cat.noOrderLead[flow.type]) || '보내 주시면 담당자가 {연락처} 주문을 찾아 확인하고 연락드릴게요.';
+      ask = (noa || (ask + '\n' + lead)).replace(/\{연락처\}/g, me().member ? '회원 정보로' : '입력하신 연락처로');
     }
     var pf = sub && flow.sub && sub.photo && sub.photo[flow.sub];
     if (pf) {
-      var pq = (needOrd && flow.order === 'none' ? ((cat.noOrderLead && cat.noOrderLead[flow.type]) || '{연락처} 주문을 찾아 확인해 드릴게요.').replace(/\{연락처\}/g, me().member ? '회원 정보로' : '입력하신 연락처로') + '\n' : '') + pf.q;
+      var pq = pf.q + (needOrd && flow.order === 'none' ? '\n' + ((cat.noOrderLead && cat.noOrderLead[flow.type]) || '보내 주시면 담당자가 {연락처} 주문을 찾아 확인하고 연락드릴게요.').replace(/\{연락처\}/g, me().member ? '회원 정보로' : '입력하신 연락처로') : '');
       hist.push({ q: pq });
       h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(pq) + '</div>' +
         '<form class="pick" id="photoForm">' +
@@ -679,8 +682,10 @@
       return h;
     }
     hist.push({ q: ask });
-    h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(ask) + '</div>';
-    setInput(true, '내용을 입력하고 보내 주세요');
+    h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(ask) + '</div>' +
+      '<div class="sendhint">아래 입력창에 적어 보내 주셔야 접수돼요 ↓</div>';
+    setInput(true, '여기에 적고 → 버튼을 눌러 주세요');
+    $('sendForm').classList.add('nudge');
     return h;
   }
 
@@ -766,7 +771,7 @@
   }
 
   // 마지막 입력 단계에서는 카메라 버튼도 바로 열려요 (첫 메시지로 사진을 보낼 수 있게)
-  function setInput(on, ph) { $('input').disabled = !on; $('input').placeholder = ph; $('sendBtn').disabled = !on; $('attachBtn').disabled = !on; }
+  function setInput(on, ph) { $('sendForm').classList.remove('nudge'); $('input').disabled = !on; $('input').placeholder = ph; $('sendBtn').disabled = !on; $('attachBtn').disabled = !on; }
 
   function bindFlow() {
     document.querySelectorAll('[data-cat]').forEach(function (b) {
