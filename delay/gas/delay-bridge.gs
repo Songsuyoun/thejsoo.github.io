@@ -178,3 +178,6 @@ function install() {
   if (!get_('/delay/config')) put_('/delay/config', { mode: 'off', lateOnlyShops: ['W컨셉'], testPhone: '' });
   slack_('✅ *[지연 안내] 연결 완료* (연습 상태, 문자는 나가지 않아요)');
 }
+
+/** 깃허브 토큰과 열쇠 확인: 실행하면 GitHub Actions에 '지연 안내' ping이 하나 돌고 끝남 (CCTV PC·셀메이트는 쓰지 않음) */
+function testConnection() { dispatch_('ping'); }
