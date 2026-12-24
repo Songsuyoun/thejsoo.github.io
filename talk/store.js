@@ -11,6 +11,7 @@
   var app = isCustomerPage ? firebase.initializeApp(window.JSOO_FIREBASE_CONFIG, 'jsoo-customer') : firebase.initializeApp(window.JSOO_FIREBASE_CONFIG);
   var auth = app.auth();
   var db = app.firestore();
+  try { db.settings({ ignoreUndefinedProperties: true, merge: true }); } catch (e) {}   // 빈 값(undefined)이 섞여도 저장이 막히지 않게
   var FV = firebase.firestore.FieldValue;
 
   var listeners = [];
