@@ -363,9 +363,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224s"></script>
-<script src="config.js?v=20261224s"></script>
-<script src="store.js?v=20261224s"></script>
+<script src="firebase-config.js?v=20261224t"></script>
+<script src="config.js?v=20261224t"></script>
+<script src="store.js?v=20261224t"></script>
 <script>
 (function () {
   'use strict';
@@ -654,7 +654,7 @@
     }
     if (viewProd) step(flow.prod === 'yes' ? { q: cat.viewQ, product: { title: viewProd.title || '', img: viewProd.img || '', url: viewProd.url || '' } } : { q: cat.viewQ, a: '다른 상품이에요' });
     // 마지막: 자세한 내용 입력
-    var ask = sub && flow.sub && (sub.ask && sub.ask[flow.sub] || sub.askAll) ? ((sub.ask && sub.ask[flow.sub]) || sub.askAll) : (cat.typeAsk && !cat.needOrder && flow.type && cat.typeAsk[flow.type]) ? cat.typeAsk[flow.type] : cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : (cat.typeAsk && cat.typeAsk[flow.type]) || (flow.type === '배송 조회' ? '궁금하신 점을 남겨 주세요. 배송 현황은 바로 확인해서 알려드릴게요.' : '자세한 내용을 남겨 주시면 확인 후 안내드릴게요.')) : cat.ask;
+    var ask = sub && flow.sub && (sub.ask && sub.ask[flow.sub] || sub.askAll) ? ((sub.ask && sub.ask[flow.sub]) || sub.askAll) : (cat.typeAsk && !cat.needOrder && flow.type && cat.typeAsk[flow.type]) ? cat.typeAsk[flow.type] : cat.needOrder ? (flow.type === '불량·오배송' ? '어떤 부분이 문제인지 알려 주세요. 내용을 보내신 뒤 왼쪽 카메라 버튼으로 사진도 보내 주시면 빠르게 확인돼요.' : (cat.typeAsk && cat.typeAsk[flow.type]) || (flow.type === '배송 조회' ? '궁금하신 점을 남겨 주세요. 배송 현황은 바로 확인해서 알려드릴게요.' : '궁금하신 내용을 아래에 적어 보내 주세요.')) : cat.ask;
     if (viewProd && flow.prod === 'yes' && cat.viewAsk) ask = cat.viewAsk;
     // 주문번호 없이(목록에 없어요) 넘어오면: '주문을 찾아 확인한 뒤 ~' 를 먼저 말하고 원래 질문을 해요 (상품명은 묻지 않아요)
     if (needOrd && flow.order === 'none') {
@@ -665,6 +665,7 @@
     var pf = sub && flow.sub && sub.photo && sub.photo[flow.sub];
     if (pf) {
       var pq = pf.q + (needOrd && flow.order === 'none' ? '\n' + ((cat.noOrderLead && cat.noOrderLead[flow.type]) || '보내 주시면 담당자가 {연락처} 주문을 찾아 확인하고 연락드릴게요.').replace(/\{연락처\}/g, me().member ? '회원 정보로' : '입력하신 연락처로') : '');
+      if (!/연락드릴게요/.test(pq)) pq += '\n' + ASK_TAIL;
       hist.push({ q: pq });
       h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(pq) + '</div>' +
         '<form class="pick" id="photoForm">' +
@@ -686,6 +687,7 @@
       setInput(false, tf.inputHint || '위 칸에 적어 주세요');
       return h;
     }
+    if (!/연락드릴게요/.test(ask)) ask += '\n' + ASK_TAIL;   // 모든 경우 마지막 줄: 담당자가 확인하고 연락드려요
     hist.push({ q: ask });
     h += metaLine(CFG.brandCs, 0) + '<div class="b them askb">' + fmt(ask) + '</div>' +
       '<div class="sendhint">아래 입력창에 적어 보내 주셔야 접수돼요 ↓</div>';
@@ -694,6 +696,7 @@
     return h;
   }
 
+  var ASK_TAIL = '보내 주시면 담당자가 확인하고 연락드릴게요.';
   var pfFiles = [], curHist = null, GUEST_ORDER_Q = '주문번호를 아시면 적어 주세요.';
   function orderAskOf(cat) { return (cat.orderAskByType && flow && flow.type && cat.orderAskByType[flow.type]) || cat.orderAsk || cat.ask; }
   // 로그인 회원에게는 '로그인하고 문의하시면…' 줄을 빼고 보여줘요
