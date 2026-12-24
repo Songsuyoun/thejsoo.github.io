@@ -360,9 +360,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224i"></script>
-<script src="config.js?v=20261224i"></script>
-<script src="store.js?v=20261224i"></script>
+<script src="firebase-config.js?v=20261224k"></script>
+<script src="config.js?v=20261224k"></script>
+<script src="store.js?v=20261224k"></script>
 <script>
 (function () {
   'use strict';
@@ -758,6 +758,7 @@
       h += '<form class="pick" id="orderNoForm"><div class="q">' + GUEST_ORDER_Q + '</div>' +
         '<div class="note">몰라도 괜찮아요. 입력하신 연락처로 담당자가 주문을 찾아 확인해 드릴게요.</div>' +
         '<label class="field">주문번호 (선택)<input id="oNo" inputmode="numeric" placeholder="예) 20261214-0001842"></label>' +
+        '<div id="oNoWarn" class="note" style="display:none;color:#C2410C">주문번호를 적어 주세요. 모르시면 아래 \'주문번호 없이 넘어가기\'를 눌러 주세요.</div>' +
         '<button class="small">다음</button><button type="button" class="small ghost" data-order="none">주문번호 없이 넘어가기</button>' + loginTip() + '</form>';
       setInput(false, '주문번호를 입력하거나 넘어가 주세요');
     }
@@ -835,7 +836,11 @@
     if (of) of.onsubmit = function (e) {
       e.preventDefault();
       var no = $('oNo').value.trim();
-      flow.order = no ? { no: no, name: '주문번호 ' + no, option: '', date: '' } : 'none';
+      if (!no) {   // 빈칸이면 넘어가지 않아요 — 모르면 '주문번호 없이 넘어가기'를 누르게
+        var w = $('oNoWarn'); if (w) w.style.display = 'block';
+        $('oNo').focus(); return;
+      }
+      flow.order = { no: no, name: '주문번호 ' + no, option: '', date: '' };
       if (shipShortcut()) return;
       render();
     };
