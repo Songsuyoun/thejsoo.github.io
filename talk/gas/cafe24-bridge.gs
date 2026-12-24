@@ -119,6 +119,7 @@ function doPost(e) {
       if (!prop_('CAFE24_REFRESH_TOKEN')) throw new Error('카페24가 아직 연결되지 않았어요');
       if (req.action === 'orders') out = { ok: true, orders: findOrders_(req) };
       else if (req.action === 'status') out = { ok: true, connected: true };
+      else if (req.action === 'phoneCheck') out = phoneCheck_(req);
       else throw new Error('알 수 없는 요청');
     }
   } catch (err) {
@@ -166,18 +167,34 @@ function findOrders_(req) {
 // 비회원 고객 상담창: 주문번호 + 연락처가 둘 다 맞는 주문만 상품명·옵션을 돌려줘요 (주소·금액은 안 보내요)
 function guestOrder_(req) {
   var no = String(req.orderNo || '').trim(), ph = String(req.phone || '').replace(/\D/g, '');
-  if (!/^\d{8}-\d{7}$/.test(no) || !/^01\d{8,9}$/.test(ph) || !prop_('CAFE24_REFRESH_TOKEN')) return { ok: true, found: false };
+  if (!/^\d{8}-\d{7}$/.test(no) || !/^01\d{8,9}$/.test(ph) || !prop_('CAFE24_REFRESH_TOKEN')) return { ok: true, found: false, why: 'input' };
   var cache = CacheService.getScriptCache(), ck = 'GUEST_' + ph, n = Number(cache.get(ck) || 0);
-  if (n >= 8) return { ok: true, found: false, limited: true };          // 같은 번호로 10분에 8번까지
+  if (n >= 8) return { ok: true, found: false, why: 'limit' };          // 같은 번호로 10분에 8번까지
   cache.put(ck, String(n + 1), 600);
   try {
-    var end = new Date(), start = new Date(Date.now() - 90 * 24 * 3600 * 1000);
-    var j = api_('/admin/orders?start_date=' + ymd_(start) + '&end_date=' + ymd_(end) + '&buyer_cellphone=' + encodeURIComponent(ph) + '&embed=items&limit=50');
-    var o = (j.orders || []).filter(function (x) { return x.order_id === no; })[0];
-    if (!o) return { ok: true, found: false };
+    var o = api_('/admin/orders/' + encodeURIComponent(no) + '?embed=items,buyer,receivers').order;
+    if (!o) return { ok: true, found: false, why: 'noorder' };
+    if (orderPhones_(o).indexOf(ph) < 0) return { ok: true, found: false, why: 'nomatch' };
     return { ok: true, found: true, order: { no: o.order_id, date: String(o.order_date || '').slice(0, 10),
       items: (o.items || []).slice(0, 8).map(function (it) { return { name: it.product_name, option: it.option_value || '' }; }) } };
-  } catch (e) { return { ok: true, found: false }; }
+  } catch (e) { return { ok: true, found: false, why: 'error' }; }
+}
+// 주문자·받는 분 휴대폰 번호 (숫자만)
+function orderPhones_(o) {
+  var list = [];
+  if (o.buyer) list.push(o.buyer.cellphone, o.buyer.phone);
+  (o.receivers || []).forEach(function (r) { list.push(r.cellphone, r.phone); });
+  list.push(o.buyer_cellphone, o.buyer_phone);
+  return list.map(function (x) { return String(x || '').replace(/\D/g, ''); }).filter(function (x) { return x.length >= 10; });
+}
+// (직원 전용) 연락처 검색 점검: 주문의 번호 뒷4자리와 목록 검색 결과 수
+function phoneCheck_(req) {
+  var o = api_('/admin/orders/' + encodeURIComponent(req.orderNo) + '?embed=items,buyer,receivers').order || {};
+  var ps = orderPhones_(o), p = ps[0] || '', end = new Date(), start = new Date(Date.now() - 90 * 864e5), base = '/admin/orders?start_date=' + ymd_(start) + '&end_date=' + ymd_(end) + '&limit=50&buyer_cellphone=';
+  var hy = p.replace(/^(01\d)(\d{3,4})(\d{4})$/, '$1-$2-$3'), a = 0, b = 0;
+  try { a = (api_(base + encodeURIComponent(p)).orders || []).length; } catch (e) { a = 'err'; }
+  try { b = (api_(base + encodeURIComponent(hy)).orders || []).length; } catch (e) { b = 'err'; }
+  return { ok: true, phones: ps.map(function (x) { return '***' + x.slice(-4); }), byDigits: a, byHyphen: b, buyerKeys: Object.keys(o.buyer || {}).join(',') };
 }
 
 // 배송 조회 카드용 데이터 (송장별로 묶어요) — store.js 의 U.shipData 와 같은 모양
