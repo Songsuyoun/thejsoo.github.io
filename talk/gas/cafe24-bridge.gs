@@ -120,6 +120,7 @@ function doPost(e) {
       if (req.action === 'orders') out = { ok: true, orders: findOrders_(req) };
       else if (req.action === 'status') out = { ok: true, connected: true };
       else if (req.action === 'phoneCheck') out = phoneCheck_(req);
+      else if (req.action === 'guestLog') out = { ok: true, log: JSON.parse(CacheService.getScriptCache().get('GUEST_LOG') || '[]') };
       else throw new Error('알 수 없는 요청');
     }
   } catch (err) {
@@ -166,6 +167,15 @@ function findOrders_(req) {
 
 // 비회원 고객 상담창: 주문번호 + 연락처가 둘 다 맞는 주문만 상품명·옵션을 돌려줘요 (주소·금액은 안 보내요)
 function guestOrder_(req) {
+  var r = guestOrderRun_(req);
+  try {   // 최근 시도 기록 (직원 점검용, 번호는 뒷4자리만)
+    var c = CacheService.getScriptCache(), log = JSON.parse(c.get('GUEST_LOG') || '[]');
+    log.unshift({ t: Utilities.formatDate(new Date(), 'Asia/Seoul', 'MM-dd HH:mm:ss'), no: String(req.orderNo || '').slice(0, 20), ph: '***' + String(req.phone || '').replace(/\D/g, '').slice(-4), found: !!r.found, why: r.why || '' });
+    c.put('GUEST_LOG', JSON.stringify(log.slice(0, 30)), 21600);
+  } catch (e) {}
+  return r;
+}
+function guestOrderRun_(req) {
   var no = String(req.orderNo || '').trim(), ph = String(req.phone || '').replace(/\D/g, '');
   if (!/^\d{8}-\d{7}$/.test(no) || !/^01\d{8,9}$/.test(ph) || !prop_('CAFE24_REFRESH_TOKEN')) return { ok: true, found: false, why: 'input' };
   var cache = CacheService.getScriptCache(), ck = 'GUEST_' + ph, n = Number(cache.get(ck) || 0);
@@ -177,7 +187,7 @@ function guestOrder_(req) {
     if (orderPhones_(o).indexOf(ph) < 0) return { ok: true, found: false, why: 'nomatch' };
     return { ok: true, found: true, order: { no: o.order_id, date: String(o.order_date || '').slice(0, 10),
       items: (o.items || []).slice(0, 8).map(function (it) { return { name: it.product_name, option: it.option_value || '' }; }) } };
-  } catch (e) { return { ok: true, found: false, why: 'error' }; }
+  } catch (e) { return { ok: true, found: false, why: 'error: ' + String(e.message || e).slice(0, 80) }; }
 }
 // 주문자·받는 분 휴대폰 번호 (숫자만)
 function orderPhones_(o) {
