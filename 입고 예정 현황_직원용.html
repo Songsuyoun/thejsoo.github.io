@@ -45,7 +45,7 @@
   .t .prod tr:first-child td { border-top:1px solid #ddd7d0; }
   .t .sup td { background:var(--beige); font-weight:600; font-size:12px; padding:4px 8px; border-top:1px solid var(--line); }
   .t .n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
-  .pn { width:270px; }
+  .t td.pn { width:270px; vertical-align:top; padding-top:6px; }
   .pname { font-weight:500; }
   .psub { font-size:11px; color:var(--sub); }
   .bulk { font-size:11px; color:var(--sub); white-space:nowrap; display:inline-flex; align-items:center; gap:4px; margin-top:2px; }
@@ -63,6 +63,23 @@
   .date:focus { outline:2px solid var(--text); outline-offset:-1px; }
   .date.edit { background:var(--amberbg); border-color:#d9b25a; }
   .date.err { border-color:var(--red); background:var(--redbg); }
+  /* 회차 타임라인: 초록 = 입고완료, 노랑 = 진행중(다음에 들어올 회차), 회색 = 대기 */
+  .tl { display:flex; gap:2px; width:92px; height:10px; border:0; background:none; padding:0; cursor:pointer; }
+  .tl i { display:block; min-width:8px; height:100%; border-radius:2px; background:#d3cec7; overflow:hidden; }
+  .tl i.d { background:#5f9e66; } .tl i.p { background:#edc04c; }
+  .tl i.p u { display:block; height:100%; background:#5f9e66; }
+  .t tr.o { cursor:pointer; } .t tr.o:hover td:not(.pn) { background:#fcfaf7; } .t tr.o.open td:not(.pn) { background:#faf6f0; }
+  .t tr.det td { background:#faf6f0; border-top:0; padding:4px 12px 12px; }
+  .guide { padding:7px 11px; border-radius:5px; background:#eef5ee; color:#24552a; font-size:13px; margin-bottom:9px; }
+  .guide.red { background:var(--redbg); color:var(--red); }
+  .big { display:flex; gap:3px; margin-bottom:9px; }
+  .big div { min-width:74px; font-size:11px; line-height:1.4; color:#555; } .big div b { color:var(--text); font-size:12px; }
+  .big .tl { width:100%; height:12px; margin-bottom:3px; cursor:default; } .big .tl i { width:100%; }
+  table.d { border-collapse:collapse; background:var(--card); border:1px solid var(--line); font-size:12px; min-width:60%; }
+  .t table.d th { position:static; } .t table.d td { background:var(--card); padding:4px 10px; border-top:1px solid #f0ece7; }
+  .st { padding:1px 8px; border-radius:9px; font-size:11px; background:#e9e5df; color:#55504a; white-space:nowrap; }
+  .st.d { background:#dfeee0; color:#24552a; } .st.p { background:#fbeec5; color:#6b4e00; }
+  .legend { display:inline-flex; gap:10px; margin-left:10px; } .legend span::before { content:''; display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; background:#d3cec7; } .legend .d::before { background:#5f9e66; } .legend .p::before { background:#edc04c; }
   .tag { font-size:11px; padding:1px 6px; border-radius:3px; background:var(--amberbg); color:var(--amber); white-space:nowrap; }
   .tag.red { background:var(--redbg); color:var(--red); }
   .empty { text-align:center; padding:40px; color:var(--sub); }
@@ -77,6 +94,7 @@
     .t .prod tr:first-child { border-top:1px solid #ddd7d0; }
     .t td, .t .prod tr:first-child td { border:0; padding:0; } .pn, .rc { width:100%; }
     .t .n::before { content:attr(data-l) ' '; color:var(--sub); font-size:11px; font-weight:400; }
+    .t tr.det td { width:100%; padding:4px 0 10px; } .t tr.det { background:#faf6f0; } .big { flex-wrap:wrap; } .t .d tr { display:table-row; } .t table.d td { display:table-cell; padding:4px 6px !important; width:auto; } .t .d thead { display:table-header-group; } .t .d tbody { display:table-row-group; } table.d { display:table; width:100%; }
     .t .sup { padding:0; } .t .sup td { width:100%; padding:4px 10px; border:0; }
   }
 </style>
@@ -107,10 +125,11 @@
 
   <div class="bar1">
     <div class="tabs" id="tabs"></div>
+    <button class="btn" id="allBtn" onclick="openAll()">모두 펼치기</button>
     <select id="supplier" onchange="render()" aria-label="거래처"><option value="">전체 거래처</option></select>
     <input id="search" placeholder="상품명 검색" oninput="render()" aria-label="상품명 검색">
   </div>
-  <div class="desc">물건을 받는 날짜를 넣고 저장하세요. 숫자만 써도 됩니다 (1228 → 12/28). 저장하면 5분 안에 고객 상품 페이지에 반영됩니다.</div>
+  <div class="desc">물건을 받는 날짜를 넣고 저장하세요. 숫자만 써도 됩니다 (1228 → 12/28). 저장하면 5분 안에 고객 상품 페이지에 반영됩니다. 줄을 누르면 회차별 상세가 열립니다.<span class="legend"><span class="d">입고완료</span><span class="p">진행중</span><span>대기</span></span></div>
   <div id="list"><div class="empty">불러오는 중…</div></div>
 </div>
 
@@ -121,7 +140,7 @@
 <script src="sbs810l-parser.js?v=20261223"></script>
 <script>
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbz1kR_wFxI3Hd3o9KwLvvti9IQcstZjaLzNgSkIJ9l3BA4S7VFGqfaKdr1Z1natPj0wZA/exec';
-var rounds = [], info = {}, today = '', edits = {}, tab = 'all', pendingUpload = null;
+var rounds = [], info = {}, today = '', edits = {}, opened = {}, tab = 'all', pendingUpload = null;
 function $(id) { return document.getElementById(id); }
 function toggle(id, btn) { $(id).hidden = !$(id).hidden; btn.classList.toggle('on', !$(id).hidden); }
 function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -213,11 +232,43 @@ function say(o) {
   return ['확인중 · ' + i.no + '회차 ' + (i.reason === 'past' ? '날짜 지남' : '날짜 필요'), 1, '고객에게 "입고 확인중"으로 보입니다. ' + i.no + '회차 입고일을 넣어 주세요.'];
 }
 
+// ---------- 회차 타임라인·상세 ----------
+function stateOf(o, r) { return !r.remaining ? 'd' : r === o.open[0] ? 'p' : ''; }
+var ST = { d: '입고완료', p: '진행중', '': '대기' };
+function strip(o) {
+  return o.all.map(function (r) { var c = stateOf(o, r); return '<i class="' + c + '" style="flex:' + r.qty + '">' + (c === 'p' && r.received ? '<u style="width:' + r.received / r.qty * 100 + '%"></u>' : '') + '</i>'; }).join('');
+}
+function guide(o) {
+  var i = o.info, w = i.stock < 0 ? ' <small>먼저 주문한 ' + -i.stock + '장이 기다리는 중</small>' : '', a = '지금 주문 고객 → ';
+  if (i.stock === null) return [1, '셀메이트에서 상품을 찾지 못해 계산할 수 없습니다.'];
+  if (i.reason === 'instock') return [0, a + '<b>당일배송</b> <small>재고 ' + i.stock + '장</small>'];
+  if (i.reason === 'soldout') return [1, a + '<b>품절</b>'];
+  if (i.reason === 'ok') return [0, a + '<b>' + i.no + '회차 (' + mmdd(i.date) + ' 순차배송)</b>' + w];
+  if (i.reason === 'over') return [1, a + '<b>받을 수 있는 회차 없음</b> <small>대기 ' + -i.stock + '장, 남은 발주 ' + o.left + '장. 추가 발주를 확인하세요</small>'];
+  var cur = o.open.filter(function (r) { return r.no === i.no; })[0], nd = cur && edits[rKey(cur)];
+  if (nd && nd >= today) return [0, a + '<b>' + i.no + '회차 (' + mmdd(nd) + ' 순차배송)</b> <small>저장하면 반영됩니다</small>' + w];
+  return [1, a + '<b>' + i.no + '회차 (' + (i.reason === 'past' ? '입고일이 지남' : '입고일 미정') + ')</b> <small>고객에게는 "입고 확인중"</small>' + w];
+}
+function detail(o) {
+  var g = guide(o);
+  return '<tr class="det"><td colspan="8"><div class="guide' + (g[0] ? ' red' : '') + '">' + g[1] + '</div><div class="big">' +
+    o.all.map(function (r) { var c = stateOf(o, r); return '<div style="flex:' + r.qty + '"><span class="tl"><i class="' + c + '">' + (c === 'p' && r.received ? '<u style="width:' + r.received / r.qty * 100 + '%"></u>' : '') + '</i></span><b>' + r.no + '회차</b> ' + r.received + '/' + r.qty + '장</div>'; }).join('') +
+    '</div><table class="d"><thead><tr><th>회차</th><th>발주일</th><th>입고일</th><th class="n">발주수량</th><th class="n">입고수량</th><th>상태</th></tr></thead><tbody>' +
+    o.all.map(function (r) { var c = stateOf(o, r), v = dateOf(r); return '<tr><td>' + r.no + '회차</td><td>' + mmdd(r.order_date) + '</td><td data-d="' + esc(rKey(r)) + '">' + (c === 'd' ? '완료' : mmdd(v) || '미정') + '</td><td class="n">' + r.qty + '</td><td class="n">' + r.received + '</td><td><span class="st ' + c + '">' + ST[c] + '</span></td></tr>'; }).join('') + '</tbody></table></td></tr>';
+}
+function openRow(e, tr) {
+  if (e.target.closest('input,label,.pn')) return;
+  var k = tr.dataset.o; if (opened[k]) delete opened[k]; else opened[k] = 1;
+  render();
+}
+function openAll() { var on = !Object.keys(opened).length; opened = {}; if (on) options().forEach(function (o) { opened[optKey(o.r)] = 1; }); render(); }
+
 function render() {
   var all = options(), f = { all: all, hot: all.filter(function (o) { return o.hot; }), nodate: all.filter(function (o) { return o.nodate; }), past: all.filter(function (o) { return o.past; }) };
   $('tabs').innerHTML = [['all', '전체'], ['hot', '먼저 넣어야 할 상품'], ['nodate', '입고일 미입력'], ['past', '입고일 지남']].map(function (t) {
     return '<button class="tab ' + (t[0] !== 'all' && f[t[0]].length ? 'hot ' : '') + (tab === t[0] ? 'on' : '') + '" onclick="tab=\'' + t[0] + '\';render()">' + t[1] + ' <b>' + f[t[0]].length + '</b></button>';
   }).join('');
+  $('allBtn').textContent = Object.keys(opened).length ? '모두 접기' : '모두 펼치기';
   var sup = $('supplier').value, q = $('search').value.trim().toLowerCase();
   var list = f[tab].filter(function (o) { return (!sup || o.r.supplier === sup) && (!q || (o.r.product_name + ' ' + o.r.internal_name).toLowerCase().indexOf(q) >= 0); });
   if (!list.length) { $('list').innerHTML = '<div class="empty">' + (rounds.length ? '해당하는 상품이 없습니다.' : '선주문 데이터가 없습니다. 선주문 엑셀을 올려 주세요.') + '</div>'; return; }
@@ -230,18 +281,19 @@ function render() {
   });
   order.sort(function (a, b) { a = prods[a]; b = prods[b]; return a.s.localeCompare(b.s) || (b.hot - a.hot); });
 
-  var last = '', h = '<table class="t"><thead><tr><th>상품</th><th>옵션</th><th class="n">발주</th><th class="n">입고</th><th class="n">남음</th><th class="n">재고</th><th>고객 화면</th><th>회차별 입고일</th></tr></thead>';
+  var last = '', h = '<table class="t"><thead><tr><th>상품</th><th>옵션</th><th class="n">발주</th><th class="n">입고</th><th class="n">남음</th><th class="n">재고</th><th>고객 화면</th><th>진행</th><th>회차별 입고일</th></tr></thead>';
   order.forEach(function (k) {
     var p = prods[k];
-    if (p.s !== last) { h += '<tbody><tr class="sup"><td colspan="8">' + esc(p.s) + '</td></tr></tbody>'; last = p.s; }
+    if (p.s !== last) { h += '<tbody><tr class="sup"><td colspan="9">' + esc(p.s) + '</td></tr></tbody>'; last = p.s; }
     var n = p.opts.reduce(function (a, o) { return a + o.open.length; }, 0);
     h += '<tbody class="prod" data-p="' + esc(p.r.internal_name) + '">';
     p.opts.forEach(function (o, x) {
       var s = say(o), done = o.all.filter(function (r) { return !r.remaining; }), st = o.info.stock;
-      h += '<tr>' + (x ? '' : '<td class="pn" rowspan="' + p.opts.length + '"><div class="pname">' + esc(p.r.product_name.replace(/^\[the J\.Soo( Premium)?\]\s*/, '')) + '</div><div class="psub">' + esc(p.r.internal_name) + '</div>' +
+      var ok = optKey(o.r), rows = p.opts.length + p.opts.filter(function (z) { return opened[optKey(z.r)]; }).length;
+      h += '<tr class="o' + (opened[ok] ? ' open' : '') + '" data-o="' + esc(ok) + '" onclick="openRow(event,this)">' + (x ? '' : '<td class="pn" rowspan="' + rows + '"><div class="pname">' + esc(p.r.product_name.replace(/^\[the J\.Soo( Premium)?\]\s*/, '')) + '</div><div class="psub">' + esc(p.r.internal_name) + '</div>' +
         (n > 1 ? '<label class="bulk">전부 같은 날 <input class="date" placeholder="월/일" onchange="bulk(this)"></label>' : '') + '</td>') +
         '<td class="oname">' + esc(o.r.color + (o.r.size ? ', ' + o.r.size : '')) + '</td><td class="n" data-l="발주">' + o.ordered + '</td><td class="n" data-l="입고">' + (o.ordered - o.left) + '</td><td class="n left" data-l="남음">' + o.left + '</td>' +
-        '<td class="n" data-l="재고">' + (st === null ? '-' : st < 0 ? '<span class="wait">대기 ' + -st + '</span>' : st) + '</td><td class="say' + (s[1] ? ' red' : '') + '" title="' + esc(s[2]) + '">' + esc(s[0]) + '</td><td class="rc"><div class="rds">';
+        '<td class="n" data-l="재고">' + (st === null ? '-' : st < 0 ? '<span class="wait">대기 ' + -st + '</span>' : st) + '</td><td class="say' + (s[1] ? ' red' : '') + '" title="' + esc(s[2]) + '">' + esc(s[0]) + '</td><td><button class="tl" aria-expanded="' + !!opened[ok] + '" aria-label="회차 상세" title="' + o.all.length + '개 회차 중 ' + done.length + '개 입고완료">' + strip(o) + '</button></td><td class="rc"><div class="rds">';
       if (done.length) h += '<span class="done" title="' + done.map(function (r) { return r.no + '회차 ' + mmdd(r.order_date) + ' 발주 ' + r.qty + '장'; }).join('&#10;') + '">✓ ' + (done.length > 1 ? done[0].no + '~' + done[done.length - 1].no : done[0].no) + '회차</span>';
       o.open.forEach(function (r) {
         var key = rKey(r), ed = edits[key] !== undefined, v = dateOf(r);
@@ -250,6 +302,7 @@ function render() {
           (v && v < today ? '<span class="tag red">지남</span>' : '') + (r.prev_date && !ed && r.prev_date !== r.expected_date ? '<span class="tag" title="이전에 넣은 날짜">전 ' + mmdd(r.prev_date) + '</span>' : '') + '</span>';
       });
       h += '</div></td></tr>';
+      if (opened[ok]) h += detail(o);
     });
     h += '</tbody>';
   });
@@ -269,6 +322,9 @@ function edit(el) {
   if (full === null) { delete edits[el.dataset.k]; bar(); toast('날짜를 확인해 주세요. 예: 12/28', true); return false; }
   el.value = mmdd(full); setEdit(el.dataset.k, full);
   el.classList.toggle('edit', edits[el.dataset.k] !== undefined);
+  document.querySelectorAll('td[data-d]').forEach(function (t) { if (t.dataset.d === el.dataset.k) t.textContent = el.value || '미정'; });
+  var row = el.closest('tr'), box = row && row.nextElementSibling && row.nextElementSibling.querySelector('.guide');
+  if (box) { var o = options().filter(function (z) { return optKey(z.r) === row.dataset.o; })[0], g = guide(o); box.className = 'guide' + (g[0] ? ' red' : ''); box.innerHTML = g[1]; }
   bar(); return true;
 }
 function bulk(el) {
