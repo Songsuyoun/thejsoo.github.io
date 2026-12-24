@@ -63,6 +63,29 @@
   .date:focus { outline:2px solid var(--text); outline-offset:-1px; }
   .date.edit { background:var(--amberbg); border-color:#d9b25a; }
   .date.err { border-color:var(--red); background:var(--redbg); }
+  [hidden] { display:none !important; }
+  /* 카드 보기 */
+  .cven { font-size:11px; color:var(--sub); white-space:nowrap; }
+  .wrap.cards { max-width:1400px; }
+  .cards h2 { font-size:13px; font-weight:600; margin:16px 0 8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(370px,1fr)); gap:12px; align-items:start; }
+  .card { background:var(--card); border:1px solid #e3dfd9; border-radius:10px; padding:12px 14px; min-width:0; }
+  .chead { display:flex; justify-content:space-between; gap:10px; align-items:baseline; margin-bottom:8px; }
+  .ctitle { font-size:14px; font-weight:600; line-height:1.35; } .csub { font-size:11px; color:var(--sub); }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:6px; }
+  .stats div { border-radius:7px; padding:5px 4px; text-align:center; background:#f2f2f2; font-size:11px; line-height:1.35; color:#6a6a6a; }
+  .stats b { display:block; font-size:16px; font-weight:600; color:#222; }
+  .stats .g { background:#dcf1de; } .stats .g, .stats .g b { color:#1e6b2a; } .stats .r { background:#fbe7e7; } .stats .r, .stats .r b { color:#a52a24; }
+  table.c { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  .c th { font-size:11px; font-weight:500; color:var(--sub); text-align:left; padding:4px 5px; border-bottom:1px solid #ccc7c0; }
+  .c td { padding:0 5px; height:31px; border-bottom:1px solid #ece8e3; white-space:nowrap; } .c tr:last-child td { border-bottom:0; }
+  .c .n { text-align:right; } .c .m { text-align:center; } .c small { color:var(--sub); font-size:11px; }
+  .c tr.now td { background:#fff5dd; }
+  .card .st { font-size:11px; } .card .st.p { background:#fbb117; color:#3d2a00; }
+  .card .guide { margin:8px 0 0; background:#e4eefb; color:#1c57a5; font-size:12.5px; line-height:1.45; } .card .guide.red { background:var(--redbg); color:var(--red); }
+  .card .bulk { margin-top:8px; }
+  .seg { display:inline-flex; } .seg button { border:1px solid var(--line); background:var(--card); padding:4px 10px; font-size:12px; cursor:pointer; } .seg button:first-child { border-radius:5px 0 0 5px; } .seg button:last-child { border-radius:0 5px 5px 0; border-left:0; } .seg .on { background:var(--text); color:#fff; border-color:var(--text); }
+  @media (max-width:430px) { .grid { grid-template-columns:1fr; } }
   /* 회차 타임라인: 초록 = 입고완료, 노랑 = 진행중(다음에 들어올 회차), 회색 = 대기 */
   .tl { display:flex; gap:2px; width:92px; height:10px; border:0; background:none; padding:0; cursor:pointer; }
   .tl i { display:block; min-width:8px; height:100%; border-radius:2px; background:#d3cec7; overflow:hidden; }
@@ -100,7 +123,7 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="wrap">
   <div class="top">
     <h1>입고 예정 현황</h1><span class="times" id="times">불러오는 중…</span>
     <button class="btn" id="checkBtn" onclick="toggle('checkBox',this)" hidden></button>
@@ -125,11 +148,12 @@
 
   <div class="bar1">
     <div class="tabs" id="tabs"></div>
+    <span class="seg" id="seg"><button onclick="setView('card')">카드</button><button onclick="setView('list')">한 줄</button></span>
     <button class="btn" id="allBtn" onclick="openAll()">모두 펼치기</button>
     <select id="supplier" onchange="render()" aria-label="거래처"><option value="">전체 거래처</option></select>
     <input id="search" placeholder="상품명 검색" oninput="render()" aria-label="상품명 검색">
   </div>
-  <div class="desc">물건을 받는 날짜를 넣고 저장하세요. 숫자만 써도 됩니다 (1228 → 12/28). 저장하면 5분 안에 고객 상품 페이지에 반영됩니다. 줄을 누르면 회차별 상세가 열립니다.<span class="legend"><span class="d">입고완료</span><span class="p">진행중</span><span>대기</span></span></div>
+  <div class="desc">물건을 받는 날짜를 넣고 저장하세요. 숫자만 써도 됩니다 (1228 → 12/28). 저장하면 5분 안에 고객 상품 페이지에 반영됩니다. <span id="tip">줄을 누르면 회차별 상세가 열립니다.</span><span class="legend" id="legend"><span class="d">입고완료</span><span class="p">진행중</span><span>대기</span></span></div>
   <div id="list"><div class="empty">불러오는 중…</div></div>
 </div>
 
@@ -140,7 +164,7 @@
 <script src="sbs810l-parser.js?v=20261223"></script>
 <script>
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbz1kR_wFxI3Hd3o9KwLvvti9IQcstZjaLzNgSkIJ9l3BA4S7VFGqfaKdr1Z1natPj0wZA/exec';
-var rounds = [], info = {}, today = '', edits = {}, opened = {}, tab = 'all', pendingUpload = null;
+var rounds = [], info = {}, today = '', edits = {}, opened = {}, tab = 'all', view = 'card', pendingUpload = null;
 function $(id) { return document.getElementById(id); }
 function toggle(id, btn) { $(id).hidden = !$(id).hidden; btn.classList.toggle('on', !$(id).hidden); }
 function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -238,17 +262,37 @@ var ST = { d: '입고완료', p: '진행중', '': '대기' };
 function strip(o) {
   return o.all.map(function (r) { var c = stateOf(o, r); return '<i class="' + c + '" style="flex:' + r.qty + '">' + (c === 'p' && r.received ? '<u style="width:' + r.received / r.qty * 100 + '%"></u>' : '') + '</i>'; }).join('');
 }
+// 지금 주문하는 고객이 받을 회차. 남은 자리 = 그 회차까지 들어올 수량 - 먼저 주문한 대기
 function guide(o) {
-  var i = o.info, w = i.stock < 0 ? ' <small>먼저 주문한 ' + -i.stock + '장이 기다리는 중</small>' : '', a = '지금 주문 고객 → ';
+  var i = o.info, a = '🛒 지금 주문 고객 → ', wait = i.stock < 0 ? -i.stock : 0, room = 0;
+  o.open.forEach(function (r) { if (r.no <= i.no) room += r.remaining; });
+  var tail = ' · 남은 자리 ' + (room - wait) + '장' + (wait ? ' (대기 ' + wait + '장 빼고)' : '');
   if (i.stock === null) return [1, '셀메이트에서 상품을 찾지 못해 계산할 수 없습니다.'];
-  if (i.reason === 'instock') return [0, a + '<b>당일배송</b> <small>재고 ' + i.stock + '장</small>'];
+  if (i.reason === 'instock') return [0, a + '<b>당일배송</b> · 재고 ' + i.stock + '장'];
   if (i.reason === 'soldout') return [1, a + '<b>품절</b>'];
-  if (i.reason === 'ok') return [0, a + '<b>' + i.no + '회차 (' + mmdd(i.date) + ' 순차배송)</b>' + w];
-  if (i.reason === 'over') return [1, a + '<b>받을 수 있는 회차 없음</b> <small>대기 ' + -i.stock + '장, 남은 발주 ' + o.left + '장. 추가 발주를 확인하세요</small>'];
-  var cur = o.open.filter(function (r) { return r.no === i.no; })[0], nd = cur && edits[rKey(cur)];
-  if (nd && nd >= today) return [0, a + '<b>' + i.no + '회차 (' + mmdd(nd) + ' 순차배송)</b> <small>저장하면 반영됩니다</small>' + w];
-  return [1, a + '<b>' + i.no + '회차 (' + (i.reason === 'past' ? '입고일이 지남' : '입고일 미정') + ')</b> <small>고객에게는 "입고 확인중"</small>' + w];
+  if (i.reason === 'over') return [1, a + '<b>받을 회차 없음</b> · 대기 ' + wait + '장, 남은 발주 ' + o.left + '장. 추가 발주를 확인하세요'];
+  var cur = o.open.filter(function (r) { return r.no === i.no; })[0], v = cur ? dateOf(cur) : '';
+  if (v && v >= today) return [0, a + '<b>' + i.no + '회차 (' + mmdd(v) + ' 순차배송)</b>' + tail + (edits[rKey(cur)] ? ' · 저장하면 반영' : '')];
+  return [1, a + '<b>' + i.no + '회차 (' + (v ? '입고일이 지남' : '입고일 미정') + ')</b>' + tail + '<br>고객에게는 "입고 확인중"으로 보입니다'];
 }
+function card(o, bulkRow) {
+  var g = guide(o), now = o.info.no || o.open[0].no;
+  return '<div class="card" data-p="' + esc(o.r.internal_name) + '" data-o="' + esc(optKey(o.r)) + '"><div class="chead"><div><div class="ctitle">' + esc(shortName(o.r) + ' · ' + o.r.color + (o.r.size ? ', ' + o.r.size : '')) + '</div><div class="csub">' + esc(o.r.internal_name) + '</div></div><div class="cven">' + esc(o.r.supplier) + '</div></div>' +
+    '<div class="stats"><div>총 발주<b>' + o.ordered + '</b></div><div class="g">입고<b>' + (o.ordered - o.left) + '</b></div><div class="r">잔여<b>' + o.left + '</b></div></div>' +
+    '<table class="c"><thead><tr><th>회차</th><th>입고일</th><th class="n">발주</th><th class="n">입고</th><th class="m">상태</th></tr></thead><tbody>' +
+    o.all.map(function (r) {
+      var c = stateOf(o, r);
+      return '<tr class="' + (r.no === now ? 'now' : '') + '"><td>' + r.no + '회차' + (r.no === o.info.no ? ' →' : '') + ' <small>' + mmdd(r.order_date) + ' 발주</small></td><td>' + (c === 'd' ? '<small>입고됨</small>' : dateInput(r)) + '</td><td class="n">' + r.qty + '</td><td class="n">' + r.received + '</td><td class="m"><span class="st ' + c + '">' + (c === 'd' ? '완료' : ST[c]) + '</span></td></tr>';
+    }).join('') + '</tbody></table><div class="guide' + (g[0] ? ' red' : '') + '">' + g[1] + '</div>' +
+    (bulkRow ? '<label class="bulk">이 상품의 모든 색상·사이즈 같은 날 <input class="date" placeholder="월/일" onchange="bulk(this)"></label>' : '') + '</div>';
+}
+function shortName(r) { return r.product_name.replace(/^\[the J\.Soo( Premium)?\]\s*/, ''); }
+function dateInput(r) {
+  var key = rKey(r), ed = edits[key] !== undefined, v = dateOf(r);
+  return '<input class="date r' + (ed ? ' edit' : '') + '" placeholder="월/일" inputmode="numeric" aria-label="' + r.no + '회차 입고예정일" value="' + mmdd(v) + '" data-k="' + esc(key) + '" onchange="edit(this)" onfocus="this.select()">' +
+    (v && v < today ? ' <span class="tag red">지남</span>' : '') + (r.prev_date && !ed && r.prev_date !== r.expected_date ? ' <span class="tag" title="이전에 넣은 날짜">전 ' + mmdd(r.prev_date) + '</span>' : '');
+}
+function setView(v) { view = v; try { localStorage.setItem('jsoo_inbound_view', v); } catch (e) {} render(); }
 function detail(o) {
   var g = guide(o);
   return '<tr class="det"><td colspan="8"><div class="guide' + (g[0] ? ' red' : '') + '">' + g[1] + '</div><div class="big">' +
@@ -268,6 +312,9 @@ function render() {
   $('tabs').innerHTML = [['all', '전체'], ['hot', '먼저 넣어야 할 상품'], ['nodate', '입고일 미입력'], ['past', '입고일 지남']].map(function (t) {
     return '<button class="tab ' + (t[0] !== 'all' && f[t[0]].length ? 'hot ' : '') + (tab === t[0] ? 'on' : '') + '" onclick="tab=\'' + t[0] + '\';render()">' + t[1] + ' <b>' + f[t[0]].length + '</b></button>';
   }).join('');
+  $('wrap').classList.toggle('cards', view === 'card');
+  $('allBtn').hidden = $('tip').hidden = $('legend').hidden = view === 'card';
+  [].forEach.call($('seg').children, function (b, n) { b.className = (n === 0) === (view === 'card') ? 'on' : ''; });
   $('allBtn').textContent = Object.keys(opened).length ? '모두 접기' : '모두 펼치기';
   var sup = $('supplier').value, q = $('search').value.trim().toLowerCase();
   var list = f[tab].filter(function (o) { return (!sup || o.r.supplier === sup) && (!q || (o.r.product_name + ' ' + o.r.internal_name).toLowerCase().indexOf(q) >= 0); });
@@ -280,6 +327,17 @@ function render() {
     prods[k].opts.push(o); if (o.hot) prods[k].hot = true;
   });
   order.sort(function (a, b) { a = prods[a]; b = prods[b]; return a.s.localeCompare(b.s) || (b.hot - a.hot); });
+
+  if (view === 'card') {
+    var sup0 = '', c = '';
+    order.forEach(function (k) {
+      var p = prods[k], n = p.opts.reduce(function (a, o) { return a + o.open.length; }, 0);
+      if (p.s !== sup0) { c += (sup0 ? '</div>' : '') + '<h2>' + esc(p.s) + '</h2><div class="grid">'; sup0 = p.s; }
+      p.opts.forEach(function (o, x) { c += card(o, !x && p.opts.length > 1 && n > 1); });
+    });
+    $('list').innerHTML = c + '</div>';
+    return;
+  }
 
   var last = '', h = '<table class="t"><thead><tr><th>상품</th><th>옵션</th><th class="n">발주</th><th class="n">입고</th><th class="n">남음</th><th class="n">재고</th><th>고객 화면</th><th>진행</th><th>회차별 입고일</th></tr></thead>';
   order.forEach(function (k) {
@@ -296,10 +354,7 @@ function render() {
         '<td class="n" data-l="재고">' + (st === null ? '-' : st < 0 ? '<span class="wait">대기 ' + -st + '</span>' : st) + '</td><td class="say' + (s[1] ? ' red' : '') + '" title="' + esc(s[2]) + '">' + esc(s[0]) + '</td><td><button class="tl" aria-expanded="' + !!opened[ok] + '" aria-label="회차 상세" title="' + o.all.length + '개 회차 중 ' + done.length + '개 입고완료">' + strip(o) + '</button></td><td class="rc"><div class="rds">';
       if (done.length) h += '<span class="done" title="' + done.map(function (r) { return r.no + '회차 ' + mmdd(r.order_date) + ' 발주 ' + r.qty + '장'; }).join('&#10;') + '">✓ ' + (done.length > 1 ? done[0].no + '~' + done[done.length - 1].no : done[0].no) + '회차</span>';
       o.open.forEach(function (r) {
-        var key = rKey(r), ed = edits[key] !== undefined, v = dateOf(r);
-        h += '<span class="rd" title="' + mmdd(r.order_date) + ' 발주 ' + r.qty + '장 중 ' + r.received + '장 입고"><span class="no">' + r.no + '회차 ' + mmdd(r.order_date) + ' 발주</span>' + (o.open.length > 1 || r.received ? '<b>' + r.remaining + '장</b>' : '') +
-          '<input class="date r' + (ed ? ' edit' : '') + '" placeholder="월/일" inputmode="numeric" aria-label="' + r.no + '회차 입고예정일" value="' + mmdd(v) + '" data-k="' + esc(key) + '" onchange="edit(this)" onfocus="this.select()">' +
-          (v && v < today ? '<span class="tag red">지남</span>' : '') + (r.prev_date && !ed && r.prev_date !== r.expected_date ? '<span class="tag" title="이전에 넣은 날짜">전 ' + mmdd(r.prev_date) + '</span>' : '') + '</span>';
+        h += '<span class="rd" title="' + mmdd(r.order_date) + ' 발주 ' + r.qty + '장 중 ' + r.received + '장 입고"><span class="no">' + r.no + '회차 ' + mmdd(r.order_date) + ' 발주</span>' + (o.open.length > 1 || r.received ? '<b>' + r.remaining + '장</b>' : '') + dateInput(r) + '</span>';
       });
       h += '</div></td></tr>';
       if (opened[ok]) h += detail(o);
@@ -323,7 +378,7 @@ function edit(el) {
   el.value = mmdd(full); setEdit(el.dataset.k, full);
   el.classList.toggle('edit', edits[el.dataset.k] !== undefined);
   document.querySelectorAll('td[data-d]').forEach(function (t) { if (t.dataset.d === el.dataset.k) t.textContent = el.value || '미정'; });
-  var row = el.closest('tr'), box = row && row.nextElementSibling && row.nextElementSibling.querySelector('.guide');
+  var row = el.closest('[data-o]'), box = row.querySelector('.guide') || (opened[row.dataset.o] && row.nextElementSibling.querySelector('.guide'));
   if (box) { var o = options().filter(function (z) { return optKey(z.r) === row.dataset.o; })[0], g = guide(o); box.className = 'guide' + (g[0] ? ' red' : ''); box.innerHTML = g[1]; }
   bar(); return true;
 }
@@ -333,7 +388,8 @@ function bulk(el) {
   if (full === null) return toast('날짜를 확인해 주세요. 예: 12/28', true);
   if (!full) return;
   el.value = mmdd(full);
-  el.closest('.prod').querySelectorAll('input.r').forEach(function (i) { i.value = el.value; edit(i); });
+  var name = el.closest('[data-p]').dataset.p;
+  [].filter.call(document.querySelectorAll('input.r'), function (i) { return i.closest('[data-p]').dataset.p === name; }).forEach(function (i) { i.value = el.value; edit(i); });
 }
 function bar() { var n = Object.keys(edits).length; $('savebar').className = 'savebar' + (n ? ' on' : ''); $('saveCount').textContent = n + '개 변경'; }
 function cancelEdits() { edits = {}; bar(); render(); }
@@ -474,6 +530,7 @@ function applyKakao() {
 }
 
 window.addEventListener('beforeunload', function (e) { if (Object.keys(edits).length) { e.preventDefault(); e.returnValue = ''; } });
+try { view = localStorage.getItem('jsoo_inbound_view') === 'list' ? 'list' : 'card'; } catch (e) {}
 drawDict();
 loadData();
 </script>
