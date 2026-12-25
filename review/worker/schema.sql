@@ -1,0 +1,44 @@
+-- 더제이수 자체 리뷰 DB (Cloudflare D1)
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY,            -- 스냅리뷰 번호 그대로 사용, 새 리뷰는 900000번부터
+  source TEXT NOT NULL DEFAULT 'new',-- snap(옮겨온 리뷰) / new(새 리뷰)
+  member_id TEXT,                    -- 카페24 회원 아이디 (화면에 절대 노출 안 함)
+  member_grade TEXT,
+  name TEXT,                         -- 실명 (화면에는 가려서 보여줌)
+  is_naver INTEGER NOT NULL DEFAULT 0,
+  product_no INTEGER,                -- 카페24 상품번호
+  product_name TEXT,
+  option_text TEXT,                  -- 예: 사이즈 : M / 색상 : 네이비
+  order_id TEXT,
+  content TEXT NOT NULL,
+  rating INTEGER NOT NULL DEFAULT 5,
+  created_at TEXT NOT NULL,          -- 'YYYY-MM-DD HH:MM:SS' (한국시간)
+  delivered_at TEXT,
+  likes INTEGER NOT NULL DEFAULT 0,
+  reward INTEGER NOT NULL DEFAULT 0, -- 지급한 적립금
+  reward_status TEXT NOT NULL DEFAULT 'none', -- none / pending / paid / skip
+  age TEXT, weight TEXT, height TEXT,-- 연령대·몸무게·키 (선택)
+  size_eval TEXT,                    -- small / fit / large (새 리뷰부터)
+  color_eval TEXT,                   -- dark / same / light (새 리뷰부터)
+  status TEXT NOT NULL DEFAULT 'show', -- show / hide / pending
+  queen_month TEXT,                  -- 리뷰퀸 선정 월 'YYYY-MM'
+  photo_count INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rv_product ON reviews(product_no, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_rv_status ON reviews(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_rv_queen ON reviews(queen_month);
+
+CREATE TABLE IF NOT EXISTS photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  review_id INTEGER NOT NULL,
+  seq INTEGER NOT NULL,
+  r2_key TEXT NOT NULL,              -- 사진 창고(R2) 안 파일 이름
+  kind TEXT NOT NULL DEFAULT 'img'   -- img / video
+);
+CREATE INDEX IF NOT EXISTS idx_ph_review ON photos(review_id);
+
+CREATE TABLE IF NOT EXISTS admin_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL, who TEXT, review_id INTEGER, action TEXT, detail TEXT
+);

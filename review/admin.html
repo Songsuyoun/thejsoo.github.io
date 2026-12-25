@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>리뷰 관리 | 더제이수</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans KR',sans-serif;background:#f5f4f0;color:#1a1a1a;font-size:13px}
+header{background:#fff;border-bottom:1px solid rgba(0,0,0,.08);padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;font-weight:700}
+header a{color:#6b6b6b;text-decoration:none;font-size:12px}
+main{max-width:1200px;margin:0 auto;padding:20px 24px 60px}
+.card{background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.06);padding:18px}
+.login{max-width:380px;margin:80px auto;display:flex;flex-direction:column;gap:12px}
+input,select,button{font-family:inherit;font-size:13px}
+input[type=text],input[type=password],input[type=month],input[type=date],select{height:38px;border:1px solid #ddd;border-radius:8px;padding:0 10px;background:#fff}
+button{height:38px;border-radius:8px;border:1px solid #ddd;background:#fff;padding:0 14px;cursor:pointer}
+button.primary{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+button.danger{color:#b3261e;border-color:#f0c8c5}
+button:disabled{opacity:.5;cursor:default}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+.stat{background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 2px 12px rgba(0,0,0,.06);cursor:pointer;border:2px solid transparent}
+.stat.on{border-color:#1a1a1a}
+.stat b{display:block;font-size:22px;margin-top:4px}
+.stat span{color:#6b6b6b;font-size:12px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.filters .grow{flex:1;min-width:180px}
+.list{display:flex;flex-direction:column;gap:10px}
+.rv{background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.06);padding:16px;display:grid;grid-template-columns:1fr 260px;gap:16px}
+.rv.hide{opacity:.55}
+.meta{display:flex;flex-wrap:wrap;gap:6px 12px;color:#6b6b6b;font-size:12px;margin-bottom:6px}
+.meta b{color:#1a1a1a}
+.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;background:#eee}
+.tag.pending{background:#fff3cd;color:#8a6d00}.tag.hide{background:#f8d7da;color:#842029}.tag.show{background:#e3f1e6;color:#1e6b34}
+.tag.queen{background:#f3e8e3;color:#7d4a3c}
+.text{white-space:pre-line;line-height:1.7;margin:6px 0 10px;word-break:break-word}
+.photos{display:flex;gap:6px;flex-wrap:wrap}
+.photos img,.photos video{width:84px;height:112px;object-fit:cover;border-radius:6px;background:#eee;cursor:zoom-in}
+.side{display:flex;flex-direction:column;gap:8px;border-left:1px solid #eee;padding-left:16px}
+.side .row{display:flex;gap:6px;align-items:center}
+.side .row > *{flex:1}
+.muted{color:#aaa;font-size:12px}
+.more{display:flex;justify-content:center;margin-top:16px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:20px;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:9}
+.zoom img,.zoom video{max-width:92vw;max-height:92vh}
+@media (max-width:800px){.stats{grid-template-columns:repeat(2,1fr)}.rv{grid-template-columns:1fr}.side{border:0;padding:0}}
+</style>
+</head>
+<body>
+<header><h1>⭐ 리뷰 관리</h1><a href="../index.html">← 자동화 프로그램</a></header>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+<script>
+// 서버 주소: Cloudflare 가입 후 정해지면 여기만 바꾸면 돼요
+const API = localStorage.getItem('jsoo-review-api') || 'https://jsoo-review.REPLACE.workers.dev';
+const app = document.getElementById('app');
+let token = sessionStorage.getItem('jsoo-review-token') || '';
+let who = localStorage.getItem('jsoo-review-who') || '';
+const st = { status: 'pending', reward: '', q: '', sort: 'recent', photo: '', queen: '', offset: 0, total: 0 };
+
+function el(tag, attrs = {}, kids = []) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'text') e.textContent = v; else if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v);
+  }
+  kids.forEach(c => c != null && c !== false && e.append(c));
+  return e;
+}
+function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1800); }
+async function api(path, opt = {}) {
+  const r = await fetch(API + path, { ...opt, headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { sessionStorage.removeItem('jsoo-review-token'); token = ''; loginView(d.error); throw new Error(d.error); }
+  if (!r.ok) throw new Error(d.error || '오류가 났어요');
+  return d;
+}
+const img = u => /^https?:/.test(u) ? u : API + u;
+
+function loginView(msg) {
+  app.innerHTML = '';
+  const pw = el('input', { type: 'password', placeholder: '관리자 비밀번호', autocomplete: 'current-password' });
+  const nm = el('input', { type: 'text', placeholder: '내 이름 (기록용)', value: who });
+  const go = async () => {
+    token = pw.value.trim(); who = nm.value.trim();
+    localStorage.setItem('jsoo-review-who', who);
+    try { await api('/api/admin/stats'); sessionStorage.setItem('jsoo-review-token', token); mainView(); } catch (e) {}
+  };
+  pw.addEventListener('keydown', e => e.key === 'Enter' && go());
+  app.append(el('div', { class: 'card login' }, [el('b', { text: '리뷰 관리 로그인' }), nm, pw,
+    el('button', { class: 'primary', text: '들어가기', onclick: go }), msg ? el('p', { class: 'muted', text: msg }) : null]));
+}
+
+async function mainView() {
+  app.innerHTML = '';
+  const stats = el('div', { class: 'stats' });
+  const list = el('div', { class: 'list' });
+  const more = el('div', { class: 'more' });
+  const q = el('input', { type: 'text', class: 'grow', placeholder: '내용·상품명·상품번호·고객명·아이디·리뷰번호 검색', value: st.q, onkeydown: e => { if (e.key === 'Enter') { st.q = q.value.trim(); load(true); } } });
+  const sort = el('select', { onchange: () => { st.sort = sort.value; load(true); } }, [['recent', '최신순'], ['low', '낮은 별점순'], ['best', '추천순']].map(([v, t]) => el('option', { value: v, text: t, selected: st.sort === v })));
+  const photo = el('select', { onchange: () => { st.photo = photo.value; load(true); } }, [['', '사진 전체'], ['1', '사진 있는 리뷰만']].map(([v, t]) => el('option', { value: v, text: t })));
+  const queenMonth = el('input', { type: 'month', value: lastMonth(), title: '리뷰퀸 선정 월' });
+  app.append(stats, el('div', { class: 'filters' }, [q, sort, photo,
+    el('button', { text: '검색', onclick: () => { st.q = q.value.trim(); load(true); } }),
+    el('span', { class: 'muted', text: '리뷰퀸 선정 월' }), queenMonth]), list, more);
+
+  const cards = [
+    ['pending', '확인 기다림', s => s.pending, { status: 'pending', reward: '', queen: '' }],
+    ['reward', '적립금 지급 대기', s => s.reward_pending, { status: 'show', reward: 'pending', queen: '' }],
+    ['show', '노출 중', s => s.total - s.pending - s.hidden, { status: 'show', reward: '', queen: '' }],
+    ['hide', '숨김', s => s.hidden, { status: 'hide', reward: '', queen: '' }],
+    ['queen', '리뷰퀸', s => '보기', { status: 'show', reward: '', queen: '1' }],
+  ];
+  async function drawStats() {
+    const s = await api('/api/admin/stats');
+    stats.innerHTML = '';
+    cards.forEach(([key, label, val, f]) => {
+      const on = st.status === f.status && st.reward === f.reward && st.queen === f.queen;
+      stats.append(el('div', { class: 'stat' + (on ? ' on' : ''), onclick: () => { Object.assign(st, f); drawStats(); load(true); } },
+        [el('span', { text: label }), el('b', { text: typeof val(s) === 'number' ? val(s).toLocaleString() : val(s) })]));
+    });
+  }
+
+  function row(r) {
+    const status = el('span', { class: 'tag ' + r.status, text: { show: '노출', hide: '숨김', pending: '확인 기다림' }[r.status] });
+    const reward = el('input', { type: 'text', inputmode: 'numeric', value: r.reward || '', placeholder: '적립금(원)' });
+    const save = async (body, msg) => {
+      try { const n = await api('/api/admin/reviews/' + r.id, { method: 'POST', body: JSON.stringify({ ...body, who }) }); box.replaceWith(row(n)); toast(msg); drawStats(); }
+      catch (e) { toast(e.message); }
+    };
+    const guess = r.photos.length ? (r.content.length >= 50 ? 3000 : 1000) : (r.content.length >= 10 ? 500 : 0);
+    const box = el('div', { class: 'rv' + (r.status === 'hide' ? ' hide' : '') }, [
+      el('div', {}, [
+        el('div', { class: 'meta' }, [status, r.queen ? el('span', { class: 'tag queen', text: '리뷰퀸 ' + r.queen }) : null,
+          el('span', { text: '#' + r.id }), el('b', { text: r.naver ? '네이버페이 구매자' : (r.real_name || '') + (r.member_id ? ' (' + r.member_id + ')' : '') }),
+          r.grade ? el('span', { text: r.grade }) : null, el('span', { text: r.created_at })]),
+        el('div', { class: 'meta' }, [el('b', { text: r.product_name || '(상품 정보 없음)' }), r.option ? el('span', { text: r.option }) : null,
+          r.order_id ? el('span', { text: '주문 ' + r.order_id }) : null, el('span', { text: '★'.repeat(r.rating) + ' ' + r.rating + '점' }),
+          [r.age, r.weight, r.height].some(Boolean) ? el('span', { text: [r.age, r.weight, r.height].filter(Boolean).join(' · ') }) : null]),
+        el('p', { class: 'text', text: r.content }),
+        el('div', { class: 'photos' }, r.photos.map(p => p.kind === 'video'
+          ? el('video', { src: img(p.url), muted: true, onclick: () => zoom(p) })
+          : el('img', { src: img(p.url), loading: 'lazy', alt: '', onclick: () => zoom(p) }))),
+      ]),
+      el('div', { class: 'side' }, [
+        el('div', { class: 'row' }, [
+          r.status !== 'show' ? el('button', { class: 'primary', text: '노출하기', onclick: () => save({ status: 'show', reward_status: r.reward_status === 'none' && !r.naver ? 'pending' : undefined }, '노출했어요') }) : null,
+          r.status !== 'hide' ? el('button', { class: 'danger', text: '숨기기', onclick: () => confirm('이 리뷰를 숨길까요? (반품 후 악성 리뷰 등)') && save({ status: 'hide' }, '숨겼어요') }) : null]),
+        el('span', { class: 'muted', text: '적립금 ' + ({ none: '없음', pending: '지급 대기', paid: '지급 완료', skip: '지급 안 함' }[r.reward_status] || '') + (r.reward ? ' · ' + r.reward.toLocaleString() + '원' : '') + (r.naver ? ' · 네이버페이 리뷰는 0원' : '') }),
+        r.naver ? null : el('div', { class: 'row' }, [reward, el('button', { text: '추천 ' + guess.toLocaleString(), title: '사진·글자 수 기준 추천 금액', onclick: () => { reward.value = guess; } })]),
+        r.naver ? null : el('div', { class: 'row' }, [
+          el('button', { text: '지급 완료', onclick: () => save({ reward: +reward.value || 0, reward_status: 'paid' }, '지급 완료로 표시했어요') }),
+          el('button', { text: '지급 안 함', onclick: () => save({ reward_status: 'skip' }, '지급 안 함으로 표시했어요') })]),
+        el('p', { class: 'muted', text: '※ 카페24 적립금은 아직 직접 지급해 주세요. (자동 지급은 나중에 연결)' }),
+        r.queen
+          ? el('button', { text: '리뷰퀸 취소', onclick: () => save({ queen_month: null }, '리뷰퀸을 취소했어요') })
+          : (r.photos.length && !r.naver ? el('button', { text: '👑 ' + queenMonth.value + ' 리뷰퀸 선정', onclick: () => save({ queen_month: queenMonth.value, reward: 50000, reward_status: 'pending' }, '리뷰퀸으로 선정했어요') }) : null),
+      ]),
+    ]);
+    return box;
+  }
+
+  let seq = 0;
+  async function load(reset) {
+    const my = ++seq;
+    if (reset) { st.offset = 0; list.innerHTML = ''; }
+    more.innerHTML = '';
+    const p = new URLSearchParams({ sort: st.sort, offset: st.offset, limit: 30 });
+    for (const k of ['status', 'reward', 'q', 'photo', 'queen']) if (st[k]) p.set(k, st[k]);
+    try {
+      const d = await api('/api/admin/reviews?' + p);
+      if (my !== seq) return;
+      if (!d.items.length && !st.offset) list.append(el('p', { class: 'muted', text: '해당하는 리뷰가 없어요.' }));
+      d.items.forEach(r => list.append(row(r)));
+      st.offset += d.items.length;
+      if (st.offset < d.total) more.append(el('button', { text: `더 보기 (${st.offset.toLocaleString()} / ${d.total.toLocaleString()})`, onclick: () => load(false) }));
+    } catch (e) { list.append(el('p', { class: 'muted', text: e.message })); }
+  }
+  await drawStats();
+  load(true);
+}
+
+function zoom(p) {
+  const z = el('div', { class: 'zoom', onclick: () => z.remove() }, [p.kind === 'video' ? el('video', { src: img(p.url), controls: true, autoplay: true }) : el('img', { src: img(p.url) })]);
+  document.body.append(z);
+}
+function lastMonth() { const d = new Date(); let y = d.getFullYear(), m = d.getMonth(); if (m === 0) { y--; m = 12; } return y + '-' + String(m).padStart(2, '0'); }
+
+token ? mainView().catch(() => loginView()) : loginView();
+</script>
+</body>
+</html>

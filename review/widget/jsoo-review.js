@@ -1,0 +1,484 @@
+/*!
+ * 더제이수 자체 리뷰 화면 (JSOO 톤 · 시안 A)
+ * 카페24 스킨에 넣는 방법:
+ *   <div id="jsoo-review" data-mode="product" data-product="{$product_no}"></div>   ← 상품 상세
+ *   <div id="jsoo-review" data-mode="total"></div>                                   ← 전체 리뷰 게시판
+ *   <div id="jsoo-review" data-mode="write" data-member="{$id}" data-name="{$name}"></div> ← 리뷰 작성
+ *   <script src="https://songsuyoun.github.io/thejsoo.github.io/review/widget/jsoo-review.js" data-api="https://jsoo-review.<계정>.workers.dev" defer></script>
+ */
+(function () {
+  'use strict';
+  var SCRIPT = document.currentScript;
+  var API = ((SCRIPT && SCRIPT.getAttribute('data-api')) || window.JSOO_REVIEW_API || '').replace(/\/+$/, '');
+  var AGES = ['~30세', '31~35세', '36~40세', '41~44세', '45~세'];
+  var WEIGHTS = ['~45kg', '46~50kg', '51~55kg', '56~60kg', '61~65kg', '66~kg'];
+  var HEIGHTS = ['~155cm', '156~160cm', '161~165cm', '166~170cm', '171~cm'];
+  var SIZE_TXT = { small: '작아요', fit: '정사이즈', large: '커요' };
+  var COLOR_TXT = { dark: '어두워요', same: '화면과 같아요', light: '밝아요' };
+  var REWARD_TXT = ['착용 사진 + 50자 이상 3,000원', '착용 사진 + 50자 미만 1,000원', '글 후기 10자 이상 500원'];
+
+  // ---------- 작은 도구들 ----------
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    (kids || []).forEach(function (c) { if (c != null && c !== false) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return el;
+  }
+  function get(path, params) {
+    var q = new URLSearchParams();
+    for (var k in params || {}) if (params[k] !== '' && params[k] != null) q.set(k, params[k]);
+    return fetch(API + path + (q.toString() ? '?' + q : '')).then(function (r) {
+      if (!r.ok) throw new Error('리뷰를 불러오지 못했어요');
+      return r.json();
+    });
+  }
+  function img(u) { return /^https?:/.test(u) ? u : API + u; }
+  function stars(n) {
+    return h('span', { class: 'jr-stars', 'aria-label': '별점 ' + n + '점' }, [
+      '★★★★★'.slice(0, n), h('span', { class: 'jr-stars-off', text: '★★★★★'.slice(0, 5 - n) })]);
+  }
+  function queenLabel(m) {
+    var now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
+    var prev = new Date(Date.now() + 9 * 3600e3); prev.setUTCDate(1); prev.setUTCMonth(prev.getUTCMonth() - 1);
+    return (m === now || m === prev.toISOString().slice(0, 7)) ? '이달의 리뷰퀸' : '리뷰퀸 ' + m.replace('-', '.');
+  }
+  function fmt(n) { return Number(n || 0).toLocaleString('ko-KR'); }
+  function moreBtn(onClick) {
+    var b = h('button', { type: 'button', class: 'jr-more', 'aria-label': '리뷰 더보기', onclick: onClick }, ['more']);
+    b.insertAdjacentHTML('beforeend', '<svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="#999" stroke-width="1" aria-hidden="true"><path d="M1 1L5 5L9 1"/></svg>');
+    return h('div', { class: 'jr-more-wrap' }, [b]);
+  }
+  function select(label, opts, onChange) {
+    var s = h('select', { class: 'jr-chip jr-select', 'aria-label': label, onchange: function () { onChange(s.value); } },
+      [h('option', { value: '', text: label + ' ⌄' })].concat(opts.map(function (o) { return h('option', { value: o, text: o }); })));
+    return s;
+  }
+
+  // ---------- 리뷰 한 줄 ----------
+  function reviewRow(r, opt) {
+    var info = [];
+    if (r.age) info.push(['연령대', r.age]);
+    if (r.weight) info.push(['몸무게', r.weight]);
+    if (r.height) info.push(['키', r.height]);
+    if (r.option) info.push(['구매', r.option]);
+    var evals = [];
+    if (r.size_eval) evals.push(h('span', { class: 'jr-eval' }, ['사이즈 ', h('b', { text: SIZE_TXT[r.size_eval] })]));
+    if (r.color_eval) evals.push(h('span', { class: 'jr-eval' }, ['색상 ', h('b', { text: COLOR_TXT[r.color_eval] })]));
+    var likeBtn = h('button', { type: 'button', class: 'jr-like', text: '도움돼요 ' + (r.likes || 0), onclick: function () {
+      if (likeBtn.disabled) return; likeBtn.disabled = true;
+      fetch(API + '/api/reviews/' + r.id + '/like', { method: 'POST' }).then(function (x) { return x.json(); })
+        .then(function (d) { likeBtn.textContent = '도움돼요 ' + d.likes; }).catch(function () {});
+    } });
+    var photos = (r.photos || []).map(function (p, i) {
+      return h('button', { type: 'button', class: 'jr-ph', 'aria-label': '리뷰 사진 ' + (i + 1) + ' 크게 보기', onclick: function () { lightbox(r, i); } },
+        [p.kind === 'video' ? h('video', { src: img(p.url), muted: true, playsinline: true, preload: 'metadata' }) : h('img', { src: img(p.url), alt: '', loading: 'lazy' })]);
+    });
+    var right = [
+      opt.showProduct && r.product_no ? h('a', { class: 'jr-prod', href: '/product/detail.html?product_no=' + r.product_no }, [h('span', { text: (r.product_name || '') + ' ›' })]) : null,
+      h('div', { class: 'jr-line' }, [stars(r.rating)].concat(evals)),
+      h('p', { class: 'jr-text', text: r.content }),
+      photos.length ? h('div', { class: 'jr-photos' }, photos) : null,
+      r.naver ? null : h('div', {}, [likeBtn]),
+    ];
+    return h('article', { class: 'jr-row' }, [
+      h('div', { class: 'jr-who' }, [
+        h('span', { class: 'jr-name', text: r.name }),
+        h('span', { class: 'jr-date', text: r.date }),
+        r.queen ? h('span', { class: 'jr-badge', text: queenLabel(r.queen) }) : null,
+        info.length ? h('dl', { class: 'jr-info' }, info.reduce(function (a, x) { return a.concat([h('dt', { text: x[0] }), h('dd', { text: x[1] })]); }, [])) : null,
+      ]),
+      h('div', { class: 'jr-body' }, right),
+    ]);
+  }
+
+  // ---------- 사진 크게 보기 ----------
+  function lightbox(r, idx) {
+    var ph = r.photos || [];
+    var i = idx || 0;
+    var media = h('div', { class: 'jr-lb-media' });
+    var count = h('span', { class: 'jr-lb-count' });
+    function show() {
+      media.innerHTML = '';
+      var p = ph[i];
+      media.appendChild(p.kind === 'video' ? h('video', { src: img(p.url), controls: true, autoplay: true, playsinline: true }) : h('img', { src: img(p.url), alt: '리뷰 사진' }));
+      count.textContent = (i + 1) + ' / ' + ph.length;
+    }
+    function close() { ov.remove(); document.removeEventListener('keydown', key); document.documentElement.style.overflow = ''; }
+    function key(e) { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') nav(1); if (e.key === 'ArrowLeft') nav(-1); }
+    function nav(d) { i = (i + d + ph.length) % ph.length; show(); }
+    var ov = h('div', { class: 'jr-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': '리뷰 사진', onclick: function (e) { if (e.target === ov) close(); } }, [
+      h('div', { class: 'jr-lb-box' }, [
+        h('div', { class: 'jr-lb-left' }, [media,
+          ph.length > 1 ? h('button', { type: 'button', class: 'jr-lb-nav jr-prev', 'aria-label': '이전 사진', text: '‹', onclick: function () { nav(-1); } }) : null,
+          ph.length > 1 ? h('button', { type: 'button', class: 'jr-lb-nav jr-next', 'aria-label': '다음 사진', text: '›', onclick: function () { nav(1); } }) : null,
+          count]),
+        h('div', { class: 'jr-lb-right' }, [
+          h('button', { type: 'button', class: 'jr-lb-close', 'aria-label': '닫기', text: '×', onclick: close }),
+          r.product_name ? h('p', { class: 'jr-lb-prod', text: r.product_name }) : null,
+          h('div', { class: 'jr-line' }, [stars(r.rating), h('span', { class: 'jr-name', text: r.name }), h('span', { class: 'jr-date', text: r.date })]),
+          r.queen ? h('span', { class: 'jr-badge', text: queenLabel(r.queen) }) : null,
+          h('p', { class: 'jr-info-inline', text: [r.age, r.weight, r.height].filter(Boolean).join(' · ') }),
+          r.option ? h('p', { class: 'jr-info-inline', text: '구매 ' + r.option }) : null,
+          h('p', { class: 'jr-text', text: r.content }),
+        ]),
+      ]),
+    ]);
+    document.body.appendChild(ov);
+    document.documentElement.style.overflow = 'hidden';
+    document.addEventListener('keydown', key);
+    show();
+  }
+
+  // ---------- 목록 (필터 + more) ----------
+  function reviewList(root, base, opt) {
+    var state = { sort: 'best', photo: '', age: '', height: '', weight: '', offset: 0 };
+    var list = h('div', { class: 'jr-list' });
+    var moreWrap = h('div');
+    var empty = h('p', { class: 'jr-empty', text: '아직 리뷰가 없어요.' });
+    var sortBtns = {};
+    var chips = {};
+    function chip(key, label, val) {
+      var b = h('button', { type: 'button', class: 'jr-chip', text: label, onclick: function () {
+        state.photo = val; for (var k in chips) chips[k].classList.toggle('on', k === key); load(true);
+      } });
+      chips[key] = b; return b;
+    }
+    var bar = h('div', { class: 'jr-bar' }, [
+      h('div', { class: 'jr-chips' }, [chip('all', '전체', ''), chip('photo', '포토 리뷰', '1'),
+        select('연령대', AGES, function (v) { state.age = v; load(true); }),
+        select('키', HEIGHTS, function (v) { state.height = v; load(true); }),
+        select('몸무게', WEIGHTS, function (v) { state.weight = v; load(true); })]),
+      h('div', { class: 'jr-sort' }, [['best', '추천순'], ['recent', '최신순'], ['rating', '평점순']].map(function (s) {
+        var b = h('button', { type: 'button', text: s[1], onclick: function () {
+          state.sort = s[0]; for (var k in sortBtns) sortBtns[k].classList.toggle('on', k === s[0]); load(true);
+        } });
+        sortBtns[s[0]] = b; return b;
+      })),
+    ]);
+    chips.all.classList.add('on'); sortBtns.best.classList.add('on');
+    root.appendChild(bar); root.appendChild(list); root.appendChild(moreWrap);
+    function load(reset) {
+      if (reset) { state.offset = 0; list.innerHTML = ''; }
+      moreWrap.innerHTML = '';
+      var p = Object.assign({}, base, { sort: state.sort, photo: state.photo, age: state.age, height: state.height, weight: state.weight, offset: state.offset, limit: 10 });
+      return get('/api/reviews', p).then(function (d) {
+        if (!d.items.length && !state.offset) list.appendChild(empty);
+        d.items.forEach(function (r) { list.appendChild(reviewRow(r, opt)); });
+        state.offset += d.items.length;
+        if (state.offset < d.total) moreWrap.appendChild(moreBtn(function () { load(false); }));
+        if (opt.onTotal) opt.onTotal(d.total);
+      }).catch(function (e) { list.appendChild(h('p', { class: 'jr-empty', text: e.message })); });
+    }
+    load(true);
+  }
+
+  // ---------- 상품 상세 ----------
+  function productMode(root) {
+    var pno = root.getAttribute('data-product') || (window.iProductNo) || new URLSearchParams(location.search).get('product_no');
+    var writeUrl = root.getAttribute('data-write-url') || '/board/review/write.html?product_no=' + pno;
+    var head = h('div', { class: 'jr-head' }, [h('h2', { class: 'jr-title' }, ['Review ', h('span', { class: 'jr-count' })]),
+      h('a', { class: 'jr-link', href: writeUrl, text: '리뷰 작성하기' })]);
+    var sum = h('div', { class: 'jr-sum' });
+    root.appendChild(head); root.appendChild(sum);
+    get('/api/summary', { product: pno }).then(function (s) {
+      head.querySelector('.jr-count').textContent = fmt(s.count);
+      var tab = document.querySelector('[data-jsoo-review-count]');
+      if (tab) tab.textContent = fmt(s.count);
+      if (!s.count) { sum.remove(); return; }
+      var bars = s.size ? [['작아요', s.size.small], ['정사이즈', s.size.fit], ['커요', s.size.large]].map(function (x) {
+        return h('div', { class: 'jr-barrow' + (x[1] === Math.max(s.size.small, s.size.fit, s.size.large) ? ' top' : '') }, [
+          h('span', { text: x[0] }), h('span', { class: 'jr-track' }, [h('span', { class: 'jr-fill', style: 'width:' + x[1] + '%' })]), h('span', { text: x[1] + '%' })]);
+      }) : null;
+      var grid = s.recent_photos.slice(0, 6).map(function (p, i) {
+        var last = i === 5 && s.photo_count > 6;
+        return h('button', { type: 'button', class: 'jr-gcell' + (last ? ' last' : ''), 'aria-label': last ? '사진 전체보기' : '리뷰 사진 보기', onclick: function () { photoWall(pno); } },
+          [last ? h('span', { text: '+' + fmt(s.photo_count - 5) }) : h('img', { src: img(p.url), alt: '', loading: 'lazy' })]);
+      });
+      sum.append(
+        h('div', { class: 'jr-avg' }, [h('strong', { text: s.avg.toFixed(1) }), stars(Math.round(s.avg)),
+          s.satisfied_pct != null ? h('p', { text: '구매 고객 ' + s.satisfied_pct + '%가 만족했어요' }) : null]),
+        h('div', { class: 'jr-dist' }, bars ? [h('p', { class: 'jr-sub', text: '사이즈 어때요?' })].concat(bars,
+          s.color_same_pct != null ? [h('p', { class: 'jr-sub', text: '색상은 화면과 같아요 ' + s.color_same_pct + '%' })] : []) :
+          [h('p', { class: 'jr-sub', text: '별점 분포' })].concat([['5점', s.ratings[5]], ['4점', s.ratings[4]], ['3점', s.ratings[3]], ['1~2점', s.ratings['1-2']]].map(function (x, i) {
+            return h('div', { class: 'jr-barrow' + (i === 0 ? ' top' : '') }, [h('span', { text: x[0] }), h('span', { class: 'jr-track' }, [h('span', { class: 'jr-fill', style: 'width:' + (x[1] || 0) + '%' })]), h('span', { text: (x[1] || 0) + '%' })]);
+          }))),
+        grid.length ? h('div', { class: 'jr-grid-wrap' }, [h('div', { class: 'jr-grid-head' }, [h('span', { text: '포토 리뷰 ' + fmt(s.photo_count) }),
+          h('button', { type: 'button', class: 'jr-link', text: '사진 전체보기', onclick: function () { photoWall(pno); } })]), h('div', { class: 'jr-grid' }, grid)]) : h('div'));
+    }).catch(function () { sum.remove(); });
+    reviewList(root, { product: pno }, {});
+    root.appendChild(h('p', { class: 'jr-foot', text: '리뷰 작성 시 적립금 지급 · 리뷰 운영 기준은 전체 리뷰 게시판에서 확인할 수 있어요.' }));
+  }
+
+  // 사진 모아보기 (상품 또는 전체)
+  function photoWall(pno) {
+    var offset = 0;
+    var grid = h('div', { class: 'jr-wall' });
+    var more = h('div');
+    function close() { ov.remove(); document.documentElement.style.overflow = ''; }
+    var ov = h('div', { class: 'jr-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': '포토 리뷰 모아보기', onclick: function (e) { if (e.target === ov) close(); } }, [
+      h('div', { class: 'jr-lb-box jr-wall-box' }, [
+        h('div', { class: 'jr-wall-head' }, [h('h3', { text: 'Photo Review' }), h('button', { type: 'button', class: 'jr-lb-close', 'aria-label': '닫기', text: '×', onclick: close })]),
+        grid, more]),
+    ]);
+    function load() {
+      more.innerHTML = '';
+      get('/api/photos', { product: pno, offset: offset, limit: 24 }).then(function (d) {
+        d.items.forEach(function (p) {
+          grid.appendChild(h('button', { type: 'button', class: 'jr-ph', 'aria-label': '이 사진의 리뷰 보기', onclick: function () { openReview(p.review_id, p.seq); } }, [p.kind === 'video' ? h('video', { src: img(p.url), muted: true, preload: 'metadata' }) : h('img', { src: img(p.url), alt: '', loading: 'lazy' })]));
+        });
+        offset += d.items.length;
+        if (d.items.length === 24) more.appendChild(moreBtn(load));
+      });
+    }
+    function openReview(id, seq) {
+      // 사진을 누르면 그 리뷰를 찾아 크게 보기
+      get('/api/reviews/' + id).then(function (r) { lightbox(r, (seq || 1) - 1); });
+    }
+    document.body.appendChild(ov);
+    document.documentElement.style.overflow = 'hidden';
+    load();
+  }
+
+  // ---------- 전체 리뷰 게시판 ----------
+  function totalMode(root) {
+    var queenBox = h('section', { class: 'jr-queens' });
+    var countEl = h('span', { class: 'jr-count' });
+    root.append(
+      h('section', { class: 'jr-hero' }, [
+        h('div', { class: 'jr-hero-img', 'data-slot': 'queen-hero' }),
+        h('div', { class: 'jr-hero-txt' }, [h('h1', { text: 'Review Queen' }),
+          h('p', { text: '매달 1일, 베스트 리뷰 세 분을 리뷰퀸으로 선정해 바로 사용하실 수 있는 적립금을 드려요.' }),
+          h('p', { class: 'jr-hero-amt' }, [h('strong', { text: '50,000' }), ' 원', h('span', { text: '매달 3분 선정' })])]),
+      ]),
+      queenBox,
+      h('section', { class: 'jr-event' }, [
+        h('div', {}, [h('h3', { text: 'Review Event' }), h('p', { class: 'jr-sub', text: '후기를 남겨주시면 적립금을 드려요.' }),
+          h('ul', { class: 'jr-amounts' }, REWARD_TXT.map(function (t) { var m = t.match(/^(.*) ([\d,]+원)$/); return h('li', {}, [h('span', { text: m[1] }), h('b', { text: m[2] })]); }))]),
+        h('details', { class: 'jr-rules' }, [h('summary', { text: '적립금 지급이 제외되는 경우' }), h('ul', {}, [
+          '상품 수령 후 20일 이상 지난 후기', '1만원 이하 상품의 후기', '착용 사진이 같은 포토 후기는 적립금 1회만 지급',
+          '반품·시즌오프·품절된 상품의 후기', '비방글이나 게시판 성격과 관계없는 글은 이동 또는 삭제됩니다'].map(function (t) { return h('li', { text: t }); }))]),
+      ]),
+      h('div', { class: 'jr-head' }, [h('h2', { class: 'jr-title' }, ['All Review ', countEl])]));
+    get('/api/queens').then(function (d) {
+      if (!d.items.length) { queenBox.remove(); return; }
+      var heroImg = d.items[0].photos[0];
+      if (heroImg) root.querySelector('.jr-hero-img').appendChild(h('img', { src: img(heroImg.url), alt: '' }));
+      queenBox.append(h('div', { class: 'jr-head' }, [h('h2', { class: 'jr-title', text: "This Month's Queen" }), h('span', { class: 'jr-sub', text: d.month.replace('-', '년 ') + '월 · 이달의 리뷰퀸' })]),
+        h('div', { class: 'jr-qgrid' }, d.items.map(function (r) {
+          return h('button', { type: 'button', class: 'jr-qcard', onclick: function () { lightbox(r, 0); } }, [
+            r.photos[0] ? h('img', { src: img(r.photos[0].url), alt: '', loading: 'lazy' }) : h('div', { class: 'jr-noimg' }),
+            stars(r.rating), h('p', { class: 'jr-text jr-clamp', text: r.content }),
+            h('span', { class: 'jr-qmeta', text: (r.product_name || '') }),
+            h('span', { class: 'jr-date', text: [r.name, r.height].filter(Boolean).join(' · ') })]);
+        })));
+    }).catch(function () { queenBox.remove(); });
+    reviewList(root, {}, { showProduct: true, onTotal: function (n) { if (!countEl.textContent) get('/api/summary', {}).then(function (s) { countEl.textContent = fmt(s.count); }); } });
+  }
+
+  // ---------- 리뷰 작성 ----------
+  function writeMode(root) {
+    var qs = new URLSearchParams(location.search);
+    var member = root.getAttribute('data-member') || '';
+    var name = root.getAttribute('data-name') || '';
+    var pno = root.getAttribute('data-product') || qs.get('product_no') || '';
+    var orderId = root.getAttribute('data-order') || qs.get('order_id') || '';
+    if (!member || /^\{\$/.test(member)) {
+      root.appendChild(h('div', { class: 'jr-empty' }, ['로그인 후 리뷰를 작성할 수 있어요. ', h('a', { class: 'jr-link', href: '/member/login.html?returnUrl=' + encodeURIComponent(location.pathname + location.search), text: '로그인하기' })]));
+      return;
+    }
+    var st = { rating: 5, size: '', color: '', files: [] };
+    function seg(label, opts, key) {
+      var btns = opts.map(function (o) {
+        var b = h('button', { type: 'button', class: 'jr-seg-btn', text: o[1], 'aria-pressed': 'false', onclick: function () {
+          st[key] = st[key] === o[0] ? '' : o[0];
+          btns.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b && st[key] === o[0])); });
+        } });
+        return b;
+      });
+      return h('fieldset', { class: 'jr-field' }, [h('legend', { text: label }), h('div', { class: 'jr-seg' }, btns)]);
+    }
+    var starBtns = [1, 2, 3, 4, 5].map(function (n) {
+      return h('button', { type: 'button', class: 'jr-star on', 'aria-label': n + '점', text: '★', onclick: function () {
+        st.rating = n; starBtns.forEach(function (b, i) { b.classList.toggle('on', i < n); }); starLabel.textContent = ['', '별로예요', '그저 그래요', '괜찮아요', '좋아요', '최고예요'][n];
+      } });
+    });
+    var starLabel = h('p', { class: 'jr-sub', text: '최고예요' });
+    var ta = h('textarea', { class: 'jr-ta', maxlength: '1000', rows: '7', placeholder: '착용감, 소재, 핏을 자세히 남겨주시면 다른 고객님께 큰 도움이 돼요. (10자 이상)' });
+    var cnt = h('span', { class: 'jr-sub', text: '0 / 1,000' });
+    ta.addEventListener('input', function () { cnt.textContent = fmt(ta.value.length) + ' / 1,000'; });
+    var sel = function (label, list) { return h('label', { class: 'jr-selbox' }, [h('span', { text: label }), h('select', { name: label }, [h('option', { value: '', text: '선택' })].concat(list.map(function (o) { return h('option', { value: o, text: o }); })))]); };
+    var age = sel('연령대', AGES), wt = sel('몸무게', WEIGHTS), ht = sel('키', HEIGHTS);
+    try { var saved = JSON.parse(localStorage.getItem('jsoo-review-body') || '{}'); age.querySelector('select').value = saved.age || ''; wt.querySelector('select').value = saved.weight || ''; ht.querySelector('select').value = saved.height || ''; } catch (e) {}
+    var thumbs = h('div', { class: 'jr-thumbs' });
+    var fileIn = h('input', { type: 'file', accept: 'image/*,video/mp4', multiple: true, class: 'jr-hidden', onchange: function () {
+      Array.prototype.slice.call(fileIn.files).forEach(function (f) { if (st.files.length < 5) st.files.push(f); });
+      fileIn.value = ''; drawThumbs();
+    } });
+    function drawThumbs() {
+      thumbs.innerHTML = '';
+      thumbs.appendChild(h('button', { type: 'button', class: 'jr-add', 'aria-label': '사진 추가', onclick: function () { fileIn.click(); } }, ['+', h('span', { text: st.files.length + ' / 5' })]));
+      st.files.forEach(function (f, i) {
+        var u = URL.createObjectURL(f);
+        thumbs.appendChild(h('div', { class: 'jr-thumb' }, [f.type.indexOf('video') === 0 ? h('video', { src: u, muted: true }) : h('img', { src: u, alt: '' }),
+          h('button', { type: 'button', 'aria-label': '사진 빼기', text: '×', onclick: function () { st.files.splice(i, 1); drawThumbs(); } })]));
+      });
+    }
+    drawThumbs();
+    var msg = h('p', { class: 'jr-msg', role: 'status' });
+    var submit = h('button', { type: 'button', class: 'jr-submit', text: '리뷰 등록하기', onclick: send });
+    root.append(h('div', { class: 'jr-write' }, [
+      h('h2', { class: 'jr-wtitle', text: '리뷰 작성' }),
+      h('div', { class: 'jr-field jr-center' }, [h('p', { text: '상품은 어떠셨나요?' }), h('div', { class: 'jr-starpick' }, starBtns), starLabel]),
+      seg('사이즈는 어땠나요?', [['small', '작아요'], ['fit', '정사이즈'], ['large', '커요']], 'size'),
+      seg('색상은 화면과 같았나요?', [['dark', '어두워요'], ['same', '같아요'], ['light', '밝아요']], 'color'),
+      h('fieldset', { class: 'jr-field' }, [h('legend', {}, ['내 체형 정보 ', h('span', { class: 'jr-sub', text: '(선택)' })]), h('div', { class: 'jr-body3' }, [age, wt, ht])]),
+      h('div', { class: 'jr-field' }, [h('p', { class: 'jr-label', text: '리뷰를 남겨주세요' }), ta, h('div', { class: 'jr-right' }, [cnt])]),
+      h('div', { class: 'jr-field' }, [h('p', { class: 'jr-label' }, ['사진 첨부 ', h('span', { class: 'jr-sub', text: '최대 5장 · 착용 사진이면 더 좋아요' })]), thumbs, fileIn]),
+      h('div', { class: 'jr-rewardbox' }, [h('b', { text: '리뷰 적립금 안내' }), h('p', { text: REWARD_TXT.slice(0, 2).join(' · ') }), h('p', { text: REWARD_TXT[2] }),
+        h('p', {}, ['얼굴이 나온 착용 사진은 매달 1일 ', h('span', { class: 'jr-accent', text: '이달의 리뷰퀸' }), ' 후보가 돼요. (3분께 50,000원)'])]),
+      msg, submit]));
+
+    function shrink(file) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return Promise.resolve(file);
+      return new Promise(function (ok) {
+        var im = new Image();
+        im.onload = function () {
+          var s = Math.min(1, 1600 / Math.max(im.width, im.height));
+          var c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          c.toBlob(function (b) { ok(b ? new File([b], 'photo.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.85);
+        };
+        im.onerror = function () { ok(file); };
+        im.src = URL.createObjectURL(file);
+      });
+    }
+    function send() {
+      var text = ta.value.trim();
+      if (text.length < 10) { msg.textContent = '리뷰는 10자 이상 써 주세요.'; ta.focus(); return; }
+      submit.disabled = true; msg.textContent = '등록하는 중이에요…';
+      var body = { age: age.querySelector('select').value, weight: wt.querySelector('select').value, height: ht.querySelector('select').value };
+      try { localStorage.setItem('jsoo-review-body', JSON.stringify(body)); } catch (e) {}
+      Promise.all(st.files.map(shrink)).then(function (files) {
+        var fd = new FormData();
+        fd.append('content', text); fd.append('rating', st.rating); fd.append('product_no', pno); fd.append('order_id', orderId);
+        fd.append('member_id', member); fd.append('name', name); fd.append('size_eval', st.size); fd.append('color_eval', st.color);
+        fd.append('product_name', root.getAttribute('data-product-name') || ''); fd.append('option_text', root.getAttribute('data-option') || qs.get('option') || '');
+        for (var k in body) fd.append(k, body[k]);
+        files.forEach(function (f) { fd.append('photos', f); });
+        return fetch(API + '/api/reviews', { method: 'POST', body: fd });
+      }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || '등록하지 못했어요'); return d; }); })
+        .then(function (d) {
+          root.innerHTML = '';
+          root.appendChild(h('div', { class: 'jr-done' }, [h('h2', { class: 'jr-wtitle', text: '리뷰가 등록됐어요' }),
+            h('p', { text: d.status === 'pending' ? '확인 후 1~2일 안에 리뷰가 보여요. 적립금도 확인 후 지급돼요.' : '소중한 리뷰 감사합니다.' }),
+            h('a', { class: 'jr-submit', href: pno ? '/product/detail.html?product_no=' + pno : '/', text: '상품으로 돌아가기' })]));
+        }).catch(function (e) { msg.textContent = e.message; submit.disabled = false; });
+    }
+  }
+
+  // ---------- 스타일 (JSOO 톤) ----------
+  var CSS = '\
+#jsoo-review{font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:12px;letter-spacing:.5px;color:#111;max-width:1040px;margin:0 auto;padding:56px 20px 80px;box-sizing:border-box}\
+#jsoo-review *{box-sizing:border-box}\
+#jsoo-review button{font-family:inherit;cursor:pointer;letter-spacing:inherit}\
+.jr-head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #111;padding-bottom:16px;margin-bottom:0}\
+.jr-title{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:25px;font-weight:400;letter-spacing:-.3px;margin:0}\
+.jr-count{font-size:13px;color:#555;font-family:inherit;margin-left:6px}\
+.jr-link{font-size:13px;color:#111;text-decoration:none;border:0;border-bottom:.5px solid #111;background:none;padding:0 0 2px}\
+.jr-sub{color:#888;font-size:12px;margin:0}\
+.jr-sum{display:grid;grid-template-columns:200px minmax(0,1fr) 300px;gap:48px;padding:32px 0;border-bottom:.5px solid #e5e5e5}\
+.jr-avg strong{display:block;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:40px;font-weight:300;letter-spacing:-1px;line-height:1}\
+.jr-avg p{color:#555;margin:10px 0 0}\
+.jr-stars{letter-spacing:2px;color:#111;font-size:12px}.jr-stars-off{color:#ccc}\
+.jr-dist{display:flex;flex-direction:column;gap:10px}\
+.jr-barrow{display:grid;grid-template-columns:56px 1fr 36px;align-items:center;gap:10px;color:#555}.jr-barrow.top{color:#111;font-weight:600}\
+.jr-track{height:3px;background:#eee;display:block}.jr-fill{height:3px;background:#111;display:block}\
+.jr-grid-head{display:flex;justify-content:space-between;margin-bottom:8px;color:#555}\
+.jr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}\
+.jr-gcell{aspect-ratio:3/4;border:0;padding:0;background:#efebe6;overflow:hidden}.jr-gcell img{width:100%;height:100%;object-fit:cover;display:block}\
+#jsoo-review .jr-gcell.last{background:#111;color:#fff;font-size:13px}\
+.jr-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 0;border-bottom:.5px solid #e5e5e5;flex-wrap:wrap}\
+.jr-chips{display:flex;gap:8px;flex-wrap:wrap}\
+#jsoo-review .jr-chip{height:36px;padding:0 14px;border:.5px solid #ccc;background:#fff;font-size:12px;border-radius:2px;color:#111}\
+#jsoo-review .jr-chip.on{background:#111;border-color:#111;color:#fff}.jr-select{appearance:none;-webkit-appearance:none}\
+.jr-sort{display:flex;gap:16px}.jr-sort button{border:0;background:none;color:#888;font-size:12px;padding:4px 0}.jr-sort button.on{color:#111;font-weight:600}\
+.jr-row{display:grid;grid-template-columns:180px minmax(0,1fr);gap:48px;padding:32px 0;border-bottom:.5px solid #e5e5e5}\
+.jr-who{display:flex;flex-direction:column;gap:6px}.jr-name{font-weight:600}.jr-date{color:#888}\
+.jr-badge{align-self:flex-start;margin-top:6px;padding:3px 8px;border:.5px solid #7d4a3c;color:#7d4a3c;font-size:11px}\
+.jr-info{display:grid;grid-template-columns:44px auto;row-gap:4px;color:#555;margin:14px 0 0}.jr-info dt{color:#888}.jr-info dd{margin:0}\
+.jr-body{display:flex;flex-direction:column;gap:14px;min-width:0}\
+.jr-prod{align-self:flex-start;color:#111;text-decoration:none;border-bottom:.5px solid #111;font-size:12px}\
+.jr-line{display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:#555}.jr-line b{color:#111;font-weight:600}\
+.jr-text{margin:0;font-size:13px;line-height:1.75;white-space:pre-line;word-break:break-word;max-width:640px}\
+.jr-photos{display:flex;gap:6px;flex-wrap:wrap}\
+.jr-ph{width:120px;aspect-ratio:3/4;border:0;padding:0;background:#efebe6;overflow:hidden}.jr-ph img,.jr-ph video{width:100%;height:100%;object-fit:cover;display:block}\
+.jr-like{background:none;border:.5px solid #ddd;height:32px;padding:0 12px;font-size:12px;color:#555;border-radius:2px}\
+.jr-more-wrap{display:flex;justify-content:center;padding-top:48px}\
+.jr-more{width:160px;height:48px;border:.5px solid #d9d9d9;background:#fff;color:#575757;font-size:13px;font-weight:300;display:flex;align-items:center;justify-content:center;gap:8px}\
+.jr-empty{padding:48px 0;text-align:center;color:#888}.jr-foot{text-align:center;color:#888;margin-top:24px}\
+.jr-lb{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px}\
+.jr-lb-box{background:#fff;width:min(1100px,100%);max-height:90vh;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);overflow:hidden;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:12px;letter-spacing:.5px;color:#111}\
+.jr-lb-left{position:relative;background:#f3f0ec;display:flex;align-items:center;justify-content:center;min-height:400px}\
+.jr-lb-media img,.jr-lb-media video{max-width:100%;max-height:90vh;display:block}\
+.jr-lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;background:#fff;font-size:20px;cursor:pointer}.jr-prev{left:12px}.jr-next{right:12px}\
+.jr-lb-count{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;padding:3px 8px;font-size:11px}\
+.jr-lb-right{position:relative;padding:40px 32px;overflow:auto;display:flex;flex-direction:column;gap:12px}\
+.jr-lb-close{position:absolute;top:12px;right:12px;width:36px;height:36px;border:0;background:none;font-size:24px;cursor:pointer;color:#111}\
+.jr-lb-prod{color:#888;margin:0}.jr-info-inline{color:#555;margin:0}\
+.jr-wall-box{display:block;padding:24px;overflow:auto}.jr-wall-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;position:relative}.jr-wall-head h3{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400;font-size:20px;margin:0}\
+.jr-wall{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.jr-wall .jr-ph{width:auto}\
+.jr-hero{display:grid;grid-template-columns:400px minmax(0,1fr);gap:64px;align-items:center;padding-bottom:72px}\
+.jr-hero-img{aspect-ratio:4/5;background:#e8e2db;overflow:hidden}.jr-hero-img img{width:100%;height:100%;object-fit:cover;display:block}\
+.jr-hero-txt h1{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:34px;font-weight:400;letter-spacing:-.8px;margin:0 0 14px}\
+.jr-hero-txt p{font-size:13px;line-height:1.75;color:#555;margin:0}.jr-hero-amt{margin-top:20px!important;color:#111!important}\
+.jr-hero-amt strong{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:34px;font-weight:300;letter-spacing:-.8px}.jr-hero-amt span{color:#888;margin-left:12px;font-size:12px}\
+.jr-queens{padding-bottom:72px}.jr-qgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding-top:20px}\
+.jr-qcard{display:flex;flex-direction:column;gap:10px;text-align:left;border:0;background:none;padding:0}.jr-qcard img,.jr-noimg{width:100%;aspect-ratio:3/4;object-fit:cover;background:#ece7e1;display:block}\
+.jr-clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.jr-qmeta{color:#555;border-top:.5px solid #e5e5e5;padding-top:10px}\
+.jr-event{display:grid;grid-template-columns:1fr 1fr;gap:64px;padding:40px 0;border-top:.5px solid #e5e5e5;border-bottom:.5px solid #e5e5e5;margin-bottom:72px}\
+.jr-event h3{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400;font-size:18px;margin:0 0 6px}\
+.jr-amounts{list-style:none;padding:0;margin:14px 0 0}.jr-amounts li{display:flex;justify-content:space-between;padding:14px 0;border-bottom:.5px solid #e5e5e5}.jr-amounts li:last-child{border:0}\
+.jr-rules summary{font-weight:600;font-size:13px;cursor:pointer;list-style:none}.jr-rules ul{padding-left:16px;color:#555;line-height:1.9;margin:12px 0 0}\
+.jr-write{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:28px}.jr-wtitle{text-align:center;font-size:16px;font-weight:600;margin:0}\
+.jr-field{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}.jr-field legend,.jr-label{font-weight:600;margin:0 0 10px;padding:0}\
+.jr-center{align-items:center;text-align:center}.jr-starpick{display:flex;gap:10px}.jr-star{border:0;background:none;font-size:30px;color:#ddd;padding:0}.jr-star.on{color:#111}\
+.jr-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.jr-seg-btn{height:44px;border:.5px solid #ccc;background:#fff;font-size:13px}#jsoo-review .jr-seg-btn[aria-pressed=true]{background:#111;color:#fff;border-color:#111}\
+.jr-body3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}\
+.jr-selbox{display:flex;align-items:center;height:44px;border:.5px solid #ccc;padding:0 10px;gap:4px}.jr-selbox span{color:#888;flex:none}.jr-selbox select{flex:1;min-width:0;border:0;outline:0;background:none;font-size:12px;text-align:right}\
+.jr-ta{width:100%;border:.5px solid #ccc;padding:14px;font-size:13px;line-height:1.7;font-family:inherit;resize:vertical;border-radius:0}.jr-right{text-align:right}\
+.jr-thumbs{display:flex;gap:6px;flex-wrap:wrap}.jr-add{width:72px;height:96px;border:.5px dashed #bbb;background:#fafafa;font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.jr-add span{font-size:11px;color:#888}\
+.jr-thumb{position:relative;width:72px;height:96px;background:#efebe6}.jr-thumb img,.jr-thumb video{width:100%;height:100%;object-fit:cover}.jr-thumb button{position:absolute;top:2px;right:2px;width:20px;height:20px;border:0;background:#111;color:#fff;font-size:12px;line-height:1}\
+.jr-hidden{display:none}.jr-rewardbox{background:#f7f6f4;padding:18px;display:flex;flex-direction:column;gap:6px;color:#555;line-height:1.6}.jr-rewardbox b{color:#111}.jr-rewardbox p{margin:0}.jr-accent{color:#7d4a3c}\
+.jr-submit{display:block;text-align:center;height:52px;line-height:52px;background:#111;color:#fff!important;border:0;font-size:14px;text-decoration:none;border-radius:2px;width:100%}.jr-submit:disabled{opacity:.5}\
+.jr-msg{color:#7d4a3c;text-align:center;margin:0;min-height:1em}.jr-done{text-align:center;display:flex;flex-direction:column;gap:16px;max-width:400px;margin:0 auto}\
+@media (max-width:768px){\
+#jsoo-review{padding:28px 20px 56px}.jr-title{font-size:22px}\
+.jr-sum{grid-template-columns:1fr;gap:20px;padding:20px 0}\
+.jr-row{grid-template-columns:1fr;gap:12px;padding:24px 0}.jr-info{grid-template-columns:auto auto auto auto auto auto;column-gap:8px;margin-top:6px}\
+.jr-chips{flex-wrap:nowrap;overflow-x:auto;width:100%}.jr-chip{flex:none;border-radius:17px;height:34px}.jr-sort{width:100%;justify-content:flex-end}\
+.jr-ph{width:108px}.jr-lb{padding:0}.jr-lb-box{grid-template-columns:1fr;max-height:100vh;height:100%;overflow:auto}.jr-lb-left{min-height:0}\
+.jr-wall{grid-template-columns:repeat(3,1fr)}\
+.jr-hero{grid-template-columns:1fr;gap:24px;padding-bottom:44px}.jr-hero-img{margin:0 -20px}\
+.jr-qgrid{display:flex;overflow-x:auto;gap:10px}.jr-qcard{flex:0 0 220px}\
+.jr-event{grid-template-columns:1fr;gap:20px;margin-bottom:44px}}';
+
+  function init() {
+    if (!API) { console.warn('[jsoo-review] data-api 주소가 없어요'); return; }
+    if (!document.getElementById('jsoo-review-css')) document.head.appendChild(h('style', { id: 'jsoo-review-css', text: CSS }));
+    var root = document.getElementById('jsoo-review');
+    if (!root || root.getAttribute('data-ready')) return;
+    root.setAttribute('data-ready', '1');
+    var mode = root.getAttribute('data-mode') || 'product';
+    if (mode === 'total') totalMode(root);
+    else if (mode === 'write') writeMode(root);
+    else productMode(root);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

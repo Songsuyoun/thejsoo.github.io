@@ -1,0 +1,10 @@
+# 고객 개인정보가 들어 있는 파일은 올리지 않기
+*.csv
+*.sql
+!worker/schema.sql
+*.xlsx
+*.zip
+upload_fail.txt
+.wrangler/
+.dev.vars
+node_modules/

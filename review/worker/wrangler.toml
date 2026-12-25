@@ -1,0 +1,19 @@
+# 더제이수 자체 리뷰 서버 설정
+# database_id 는 Cloudflare 가입 후 `wrangler d1 create jsoo-review` 결과로 채워요.
+name = "jsoo-review"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://thejsoo.com,https://www.thejsoo.com,https://m.thejsoo.com,https://suyoun6355.cafe24.com,https://m.suyoun6355.cafe24.com,https://songsuyoun.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jsoo-review"
+database_id = "REPLACE_AFTER_SIGNUP"
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "jsoo-review-photos"
+
+# ADMIN_TOKEN 은 코드에 넣지 않고 `wrangler secret put ADMIN_TOKEN` 으로 따로 저장해요.

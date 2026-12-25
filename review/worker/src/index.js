@@ -1,0 +1,298 @@
+// 더제이수 자체 리뷰 서버 (Cloudflare Worker)
+// 창고: D1(리뷰 글) = env.DB, R2(사진) = env.PHOTOS
+// 비밀값: ADMIN_TOKEN (직원 관리 화면 비밀번호), ALLOWED_ORIGINS (쉼표 구분)
+
+const PAGE = 10;
+const MAX_PHOTOS = 5;
+const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+const NEW_ID_START = 900000;
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const cors = corsHeaders(req, env);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    try {
+      const res = await route(req, env, url);
+      for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+      return res;
+    } catch (e) {
+      const status = e.status || 500;
+      return json({ error: e.status ? e.message : '서버 오류' }, status, cors);
+    }
+  },
+};
+
+async function route(req, env, url) {
+  const p = url.pathname.replace(/\/+$/, '');
+  const m = req.method;
+  if (m === 'GET' && p.startsWith('/img/')) return serveImage(env, p.slice(5), req);
+  if (m === 'GET' && p === '/api/reviews') return listReviews(env, url.searchParams, false);
+  if (m === 'GET' && p === '/api/summary') return summary(env, url.searchParams);
+  if (m === 'GET' && p === '/api/photos') return photoWall(env, url.searchParams);
+  if (m === 'GET' && p === '/api/queens') return queens(env, url.searchParams);
+  if (m === 'POST' && p === '/api/reviews') return createReview(req, env);
+  const oneR = p.match(/^\/api\/reviews\/(\d+)$/);
+  if (m === 'GET' && oneR) return getOne(env, +oneR[1]);
+  const like = p.match(/^\/api\/reviews\/(\d+)\/like$/);
+  if (m === 'POST' && like) return likeReview(env, +like[1]);
+  if (p.startsWith('/api/admin/')) {
+    checkAdmin(req, env);
+    if (m === 'GET' && p === '/api/admin/reviews') return listReviews(env, url.searchParams, true);
+    if (m === 'GET' && p === '/api/admin/stats') return adminStats(env);
+    const one = p.match(/^\/api\/admin\/reviews\/(\d+)$/);
+    if (one && m === 'POST') return adminUpdate(req, env, +one[1]);
+    if (one && m === 'DELETE') return adminDelete(req, env, +one[1]);
+  }
+  if (m === 'GET' && p === '') return json({ ok: true, name: 'jsoo-review' });
+  throw err(404, '없는 주소예요');
+}
+
+// ---------- 공개 API ----------
+async function listReviews(env, q, admin) {
+  const where = [];
+  const args = [];
+  if (!admin) where.push("r.status = 'show'");
+  else if (q.get('status')) { where.push('r.status = ?'); args.push(q.get('status')); }
+  if (q.get('product')) { where.push('r.product_no = ?'); args.push(+q.get('product')); }
+  if (q.get('photo') === '1') where.push('r.photo_count > 0');
+  for (const k of ['age', 'height', 'weight']) if (q.get(k)) { where.push(`r.${k} = ?`); args.push(q.get(k)); }
+  if (q.get('rating')) { where.push('r.rating = ?'); args.push(+q.get('rating')); }
+  if (admin) {
+    if (q.get('reward')) { where.push('r.reward_status = ?'); args.push(q.get('reward')); }
+    if (q.get('from')) { where.push('r.created_at >= ?'); args.push(q.get('from')); }
+    if (q.get('to')) { where.push('r.created_at < ?'); args.push(q.get('to')); }
+    if (q.get('q')) { where.push('(r.content LIKE ? OR r.product_name LIKE ? OR r.name LIKE ? OR r.member_id = ? OR CAST(r.id AS TEXT) = ? OR CAST(r.product_no AS TEXT) = ?)'); const s = `%${q.get('q')}%`; args.push(s, s, s, q.get('q'), q.get('q'), q.get('q')); }
+    if (q.get('queen') === '1') where.push('r.queen_month IS NOT NULL');
+  }
+  const order = {
+    recent: 'r.created_at DESC',
+    best: 'r.queen_month IS NULL, r.photo_count = 0, r.likes DESC, r.created_at DESC',
+    rating: 'r.rating DESC, r.created_at DESC',
+    low: 'r.rating ASC, r.created_at DESC',
+  }[q.get('sort') || (admin ? 'recent' : 'best')] || 'r.created_at DESC';
+  const limit = Math.min(+q.get('limit') || PAGE, admin ? 200 : 50);
+  const offset = Math.max(+q.get('offset') || 0, 0);
+  const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  const total = await env.DB.prepare(`SELECT COUNT(*) n FROM reviews r ${w}`).bind(...args).first('n');
+  const rows = (await env.DB.prepare(`SELECT r.* FROM reviews r ${w} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...args, limit, offset).all()).results;
+  const photos = await photosFor(env, rows.map(r => r.id));
+  return json({ total, offset, limit, items: rows.map(r => shape(r, photos[r.id] || [], admin)) });
+}
+
+async function summary(env, q) {
+  const prod = q.get('product');
+  const w = prod ? "WHERE status = 'show' AND product_no = ?" : "WHERE status = 'show'";
+  const a = prod ? [+prod] : [];
+  const s = await env.DB.prepare(`SELECT COUNT(*) n, ROUND(AVG(rating),1) avg, SUM(photo_count > 0) photo_n,
+      SUM(rating >= 4) good, SUM(rating=5) r5, SUM(rating=4) r4, SUM(rating=3) r3, SUM(rating<=2) r12,
+      SUM(size_eval='small') s_small, SUM(size_eval='fit') s_fit, SUM(size_eval='large') s_large,
+      SUM(color_eval IS NOT NULL) c_n, SUM(color_eval='same') c_same
+      FROM reviews ${w}`).bind(...a).first();
+  const sizeN = (s.s_small || 0) + (s.s_fit || 0) + (s.s_large || 0);
+  const pct = (x, n) => (n ? Math.round((x || 0) * 100 / n) : null);
+  const recent = await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id FROM photos p JOIN reviews r ON r.id = p.review_id
+      ${w.replace(/status/g, 'r.status').replace(/product_no/g, 'r.product_no')} AND p.seq = 1 ORDER BY r.created_at DESC LIMIT 6`).bind(...a).all();
+  return json({
+    count: s.n, avg: s.avg || 0, photo_count: s.photo_n || 0,
+    satisfied_pct: pct(s.good, s.n),
+    size: sizeN ? { small: pct(s.s_small, sizeN), fit: pct(s.s_fit, sizeN), large: pct(s.s_large, sizeN), n: sizeN } : null,
+    color_same_pct: s.c_n ? pct(s.c_same, s.c_n) : null,
+    ratings: { 5: pct(s.r5, s.n), 4: pct(s.r4, s.n), 3: pct(s.r3, s.n), '1-2': pct(s.r12, s.n) },
+    recent_photos: recent.results.map(x => ({ url: imgUrl(x.r2_key), kind: x.kind, review_id: x.review_id })),
+  });
+}
+
+async function photoWall(env, q) {
+  const prod = q.get('product');
+  const limit = Math.min(+q.get('limit') || 24, 60);
+  const offset = Math.max(+q.get('offset') || 0, 0);
+  const w = prod ? "r.status = 'show' AND r.product_no = ?" : "r.status = 'show'";
+  const a = prod ? [+prod] : [];
+  const rows = (await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id, p.seq FROM photos p JOIN reviews r ON r.id = p.review_id
+      WHERE ${w} ORDER BY r.created_at DESC, p.seq LIMIT ? OFFSET ?`).bind(...a, limit, offset).all()).results;
+  return json({ items: rows.map(x => ({ url: imgUrl(x.r2_key), kind: x.kind, review_id: x.review_id, seq: x.seq })) });
+}
+
+async function queens(env, q) {
+  let month = q.get('month');
+  if (!month) month = await env.DB.prepare('SELECT MAX(queen_month) m FROM reviews').first('m');
+  if (!month) return json({ month: null, items: [] });
+  const rows = (await env.DB.prepare("SELECT * FROM reviews WHERE queen_month = ? AND status = 'show' ORDER BY created_at DESC LIMIT 3").bind(month).all()).results;
+  const photos = await photosFor(env, rows.map(r => r.id));
+  return json({ month, items: rows.map(r => shape(r, photos[r.id] || [], false)) });
+}
+
+async function getOne(env, id) {
+  const r = await env.DB.prepare("SELECT * FROM reviews WHERE id = ? AND status = 'show'").bind(id).first();
+  if (!r) throw err(404, '리뷰가 없어요');
+  const ph = await photosFor(env, [id]);
+  return json(shape(r, ph[id] || [], false));
+}
+
+async function likeReview(env, id) {
+  await env.DB.prepare("UPDATE reviews SET likes = likes + 1 WHERE id = ? AND status = 'show'").bind(id).run();
+  const n = await env.DB.prepare('SELECT likes FROM reviews WHERE id = ?').bind(id).first('likes');
+  return json({ likes: n || 0 });
+}
+
+// 새 리뷰 작성 — 구매 확인 연결 전까지는 'pending'(직원 확인 후 노출)으로 저장
+async function createReview(req, env) {
+  const f = await req.formData();
+  const content = String(f.get('content') || '').trim();
+  const rating = Math.min(Math.max(+f.get('rating') || 0, 1), 5);
+  const product_no = +f.get('product_no') || null;
+  const member_id = String(f.get('member_id') || '').trim();
+  if (content.length < 10) throw err(400, '리뷰는 10자 이상 써 주세요');
+  if (content.length > 1000) throw err(400, '리뷰는 1,000자까지 쓸 수 있어요');
+  if (!product_no) throw err(400, '상품 정보가 없어요');
+  if (!member_id) throw err(401, '로그인 후 작성할 수 있어요');
+  const pick = (k, allowed) => { const v = String(f.get(k) || ''); return allowed.includes(v) ? v : null; };
+  const files = f.getAll('photos').filter(x => x && typeof x === 'object' && x.size > 0).slice(0, MAX_PHOTOS);
+  for (const file of files) {
+    if (file.size > MAX_PHOTO_BYTES) throw err(400, '사진 한 장은 10MB까지 올릴 수 있어요');
+    if (!/^image\/(jpeg|png|webp|heic|heif)$|^video\/mp4$/.test(file.type)) throw err(400, '사진(jpg·png) 또는 mp4만 올릴 수 있어요');
+  }
+  const verified = await verifyPurchase(env, member_id, String(f.get('order_id') || ''), product_no);
+  const maxId = await env.DB.prepare('SELECT MAX(id) m FROM reviews').first('m');
+  const id = Math.max((maxId || 0) + 1, NEW_ID_START);
+  const now = kstNow();
+  await env.DB.prepare(`INSERT INTO reviews (id, source, member_id, name, product_no, product_name, option_text, order_id, content, rating, created_at,
+      age, weight, height, size_eval, color_eval, status, photo_count, reward_status, updated_at)
+      VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`).bind(
+    id, member_id, String(f.get('name') || '').slice(0, 30), product_no, String(f.get('product_name') || '').slice(0, 200),
+    String(f.get('option_text') || '').slice(0, 200), String(f.get('order_id') || '').slice(0, 60), content, rating, now,
+    pick('age', AGES), pick('weight', WEIGHTS), pick('height', HEIGHTS), pick('size_eval', ['small', 'fit', 'large']),
+    pick('color_eval', ['dark', 'same', 'light']), verified ? 'show' : 'pending', files.length, now).run();
+  let seq = 0;
+  for (const file of files) {
+    seq++;
+    const ext = file.type === 'video/mp4' ? 'mp4' : file.type === 'image/png' ? 'png' : 'jpg';
+    const key = `new/${now.slice(0, 7)}/${id}_${seq}.${ext}`;
+    await env.PHOTOS.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
+    await env.DB.prepare('INSERT INTO photos (review_id, seq, r2_key, kind) VALUES (?, ?, ?, ?)').bind(id, seq, key, ext === 'mp4' ? 'video' : 'img').run();
+  }
+  return json({ ok: true, id, status: verified ? 'show' : 'pending' }, 201);
+}
+
+// TODO(카페24 API 연결 후): 주문번호·회원·상품이 맞는지 확인. 연결 전에는 항상 false → 직원 확인 후 노출
+async function verifyPurchase(env, memberId, orderId, productNo) {
+  return false;
+}
+
+// ---------- 직원용 ----------
+function checkAdmin(req, env) {
+  const t = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!env.ADMIN_TOKEN || !t || !safeEqual(t, env.ADMIN_TOKEN)) throw err(401, '관리자 비밀번호가 맞지 않아요');
+}
+
+async function adminStats(env) {
+  const s = await env.DB.prepare(`SELECT COUNT(*) total, SUM(status='pending') pending, SUM(status='hide') hidden,
+      SUM(reward_status='pending') reward_pending, SUM(created_at >= date('now','+9 hours','-7 days')) week FROM reviews`).first();
+  return json(s);
+}
+
+async function adminUpdate(req, env, id) {
+  const b = await req.json();
+  const sets = [], args = [], log = [];
+  if (b.status && ['show', 'hide', 'pending'].includes(b.status)) { sets.push('status = ?'); args.push(b.status); log.push('status=' + b.status); }
+  if (b.reward !== undefined) { sets.push('reward = ?'); args.push(Math.max(0, +b.reward || 0)); log.push('reward=' + b.reward); }
+  if (b.reward_status && ['none', 'pending', 'paid', 'skip'].includes(b.reward_status)) { sets.push('reward_status = ?'); args.push(b.reward_status); log.push('reward_status=' + b.reward_status); }
+  if (b.queen_month !== undefined) {
+    const qm = b.queen_month && /^\d{4}-\d{2}$/.test(b.queen_month) ? b.queen_month : null;
+    sets.push('queen_month = ?'); args.push(qm); log.push('queen=' + qm);
+  }
+  if (!sets.length) throw err(400, '바꿀 내용이 없어요');
+  sets.push('updated_at = ?'); args.push(kstNow());
+  await env.DB.prepare(`UPDATE reviews SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id).run();
+  await env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, ?, ?, ?)')
+    .bind(kstNow(), String(b.who || '').slice(0, 20), id, 'update', log.join(' ')).run();
+  const r = await env.DB.prepare('SELECT * FROM reviews WHERE id = ?').bind(id).first();
+  const ph = await photosFor(env, [id]);
+  return json(shape(r, ph[id] || [], true));
+}
+
+// 삭제는 실제로 지우지 않고 숨김 처리 (실수 복구용)
+async function adminDelete(req, env, id) {
+  await env.DB.prepare("UPDATE reviews SET status = 'hide', updated_at = ? WHERE id = ?").bind(kstNow(), id).run();
+  await env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, ?, ?, ?)')
+    .bind(kstNow(), new URL(req.url).searchParams.get('who') || '', id, 'delete', '숨김 처리').run();
+  return json({ ok: true });
+}
+
+// ---------- 공통 ----------
+const AGES = ['~30세', '31~35세', '36~40세', '41~44세', '45~세'];
+const WEIGHTS = ['~45kg', '46~50kg', '51~55kg', '56~60kg', '61~65kg', '66~kg'];
+const HEIGHTS = ['~155cm', '156~160cm', '161~165cm', '166~170cm', '171~cm'];
+
+async function photosFor(env, ids) {
+  const out = {};
+  if (!ids.length) return out;
+  const rows = (await env.DB.prepare(`SELECT review_id, seq, r2_key, kind FROM photos WHERE review_id IN (${ids.map(() => '?').join(',')}) ORDER BY review_id, seq`).bind(...ids).all()).results;
+  for (const x of rows) (out[x.review_id] ||= []).push({ url: imgUrl(x.r2_key), kind: x.kind });
+  return out;
+}
+
+function shape(r, photos, admin) {
+  const o = {
+    id: r.id, name: r.is_naver ? '네이버페이 구매자' : maskName(r.name || r.member_id || ''),
+    naver: !!r.is_naver, product_no: r.product_no, product_name: r.product_name, option: cleanOption(r.option_text),
+    content: r.content, rating: r.rating, date: (r.created_at || '').slice(0, 10).replace(/-/g, '.'),
+    likes: r.likes, age: r.age, weight: r.weight, height: r.height, size_eval: r.size_eval, color_eval: r.color_eval,
+    queen: r.queen_month, photos,
+  };
+  if (admin) Object.assign(o, {
+    real_name: r.name, member_id: r.member_id, grade: r.member_grade, order_id: r.order_id, status: r.status,
+    reward: r.reward, reward_status: r.reward_status, created_at: r.created_at, delivered_at: r.delivered_at, source: r.source,
+  });
+  return o;
+}
+
+function maskName(n) {
+  n = String(n).replace(/@[a-z]$/, '');
+  if (!n) return '고객';
+  return n[0] + '***';
+}
+
+function cleanOption(t) {
+  if (!t) return null;
+  return t.replace(/사이즈\s*:\s*/g, '').replace(/색상\s*:\s*/g, '').replace(/\s*\/\s*/g, ' / ').trim() || null;
+}
+
+function imgUrl(key) { return '/img/' + key; }
+
+async function serveImage(env, key, req) {
+  key = decodeURIComponent(key);
+  if (!/^[\w\-./]+$/.test(key) || key.includes('..')) throw err(400, '잘못된 주소예요');
+  const obj = await env.PHOTOS.get(key);
+  if (!obj) throw err(404, '사진이 없어요');
+  const h = new Headers();
+  obj.writeHttpMetadata(h);
+  h.set('Cache-Control', 'public, max-age=31536000, immutable');
+  h.set('ETag', obj.httpEtag);
+  return new Response(obj.body, { headers: h });
+}
+
+function corsHeaders(req, env) {
+  const origin = req.headers.get('Origin') || '';
+  const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const ok = !allowed.length || allowed.includes(origin);
+  return ok && origin ? {
+    'Access-Control-Allow-Origin': origin, 'Vary': 'Origin',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400',
+  } : {};
+}
+
+function kstNow() {
+  return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19).replace('T', ' ');
+}
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return x === 0;
+}
+function err(status, message) { const e = new Error(message); e.status = status; return e; }
+function json(o, status = 200, headers = {}) {
+  return new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers } });
+}
