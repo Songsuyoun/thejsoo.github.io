@@ -162,6 +162,8 @@
     btn.style.display = 'flex';
   }
   btn.addEventListener('click', open);
+  // 쇼핑몰 화면의 다른 버튼(예: '1:1 문의')에서도 상담창을 열 수 있게: window.JsooTalk.open()
+  window.JsooTalk = { open: open, close: close };
   window.addEventListener('message', function (e) {
     if (e.data && e.data.jsooTalk === 'ready' && frame && e.source === frame.contentWindow) sendPage();
     if (e.data && e.data.jsooTalk === 'close' && frame && e.source === frame.contentWindow) close();
