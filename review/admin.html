@@ -182,7 +182,25 @@ async function mainView() {
       if (st.offset < d.total) more.append(el('button', { text: `더 보기 (${st.offset.toLocaleString()} / ${d.total.toLocaleString()})`, onclick: () => load(false) }));
     } catch (e) { list.append(el('p', { class: 'muted', text: e.message })); }
   }
+  // 네이버페이 구매평 자동 가져오기 상태
+  const nv = el('p', { class: 'muted', style: 'margin:-6px 0 12px' });
+  app.insertBefore(nv, app.children[1]);
+  async function drawNaver() {
+    try {
+      const c = await api('/api/admin/cafe24');
+      nv.innerHTML = '';
+      nv.append(c.connected
+        ? `네이버페이 구매평 자동 가져오기: 켜짐 · 마지막 ${c.last_sync ? c.last_sync.at + ' (새로 ' + c.last_sync.added + '건)' : '아직 없음'} `
+        : '네이버페이 구매평 자동 가져오기: 카페24 연결 전 ',
+        c.connected ? el('button', { text: '지금 가져오기', style: 'height:28px;margin-left:6px', onclick: async e => {
+          e.target.disabled = true;
+          try { const r = await api('/api/admin/sync-naver', { method: 'POST' }); toast('새 구매평 ' + r.added + '건'); drawNaver(); drawStats(); load(true); } catch (x) { toast(x.message); }
+          e.target.disabled = false;
+        } }) : null);
+    } catch (e) {}
+  }
   await drawStats();
+  drawNaver();
   load(true);
 }
 

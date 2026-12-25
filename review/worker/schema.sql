@@ -23,8 +23,10 @@ CREATE TABLE IF NOT EXISTS reviews (
   status TEXT NOT NULL DEFAULT 'show', -- show / hide / pending
   queen_month TEXT,                  -- 리뷰퀸 선정 월 'YYYY-MM'
   photo_count INTEGER NOT NULL DEFAULT 0,
+  cafe24_article_no INTEGER,         -- 카페24 게시판에서 가져온 글 번호 (네이버페이 구매평)
   updated_at TEXT
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_rv_c24 ON reviews(cafe24_article_no);
 CREATE INDEX IF NOT EXISTS idx_rv_product ON reviews(product_no, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_rv_status ON reviews(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_rv_queen ON reviews(queen_month);
@@ -42,3 +44,6 @@ CREATE TABLE IF NOT EXISTS admin_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL, who TEXT, review_id INTEGER, action TEXT, detail TEXT
 );
+
+-- 카페24 연결 정보(토큰) 등 설정값
+CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);

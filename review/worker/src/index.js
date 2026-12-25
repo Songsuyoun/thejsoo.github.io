@@ -2,10 +2,11 @@
 // 창고: D1(리뷰 글) = env.DB, R2(사진) = env.PHOTOS
 // 비밀값: ADMIN_TOKEN (직원 관리 화면 비밀번호), ALLOWED_ORIGINS (쉼표 구분)
 
+import { connect, callback, syncNaver, status as cafe24Status, productName, NEW_ID_START } from './cafe24.js';
+
 const PAGE = 10;
 const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
-const NEW_ID_START = 900000;
 
 export default {
   async fetch(req, env) {
@@ -20,6 +21,13 @@ export default {
       const status = e.status || 500;
       return json({ error: e.status ? e.message : '서버 오류' }, status, cors);
     }
+  },
+  // 1시간마다 자동 실행 (wrangler.toml 의 crons)
+  async scheduled(event, env, ctx) {
+    if (!env.CAFE24_CLIENT_ID) return;
+    ctx.waitUntil(syncNaver(env).catch(async e => {
+      await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('naver_sync_error', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(kstNow() + ' ' + e.message).run();
+    }));
   },
 };
 
@@ -36,10 +44,14 @@ async function route(req, env, url) {
   if (m === 'GET' && oneR) return getOne(env, +oneR[1]);
   const like = p.match(/^\/api\/reviews\/(\d+)\/like$/);
   if (m === 'POST' && like) return likeReview(env, +like[1]);
+  if (m === 'GET' && p === '/cafe24/connect') { checkKey(url, env); return connect(env, url); }
+  if (m === 'GET' && p === '/cafe24/callback') return callback(env, url);
   if (p.startsWith('/api/admin/')) {
     checkAdmin(req, env);
     if (m === 'GET' && p === '/api/admin/reviews') return listReviews(env, url.searchParams, true);
     if (m === 'GET' && p === '/api/admin/stats') return adminStats(env);
+    if (m === 'GET' && p === '/api/admin/cafe24') return json(await cafe24Status(env));
+    if (m === 'POST' && p === '/api/admin/sync-naver') return json(await syncNaver(env));
     const one = p.match(/^\/api\/admin\/reviews\/(\d+)$/);
     if (one && m === 'POST') return adminUpdate(req, env, +one[1]);
     if (one && m === 'DELETE') return adminDelete(req, env, +one[1]);
@@ -154,13 +166,14 @@ async function createReview(req, env) {
     if (!/^image\/(jpeg|png|webp|heic|heif)$|^video\/mp4$/.test(file.type)) throw err(400, '사진(jpg·png) 또는 mp4만 올릴 수 있어요');
   }
   const verified = await verifyPurchase(env, member_id, String(f.get('order_id') || ''), product_no);
+  const pname = String(f.get('product_name') || '').slice(0, 200) || (await productName(env, product_no)) || '';
   const maxId = await env.DB.prepare('SELECT MAX(id) m FROM reviews').first('m');
   const id = Math.max((maxId || 0) + 1, NEW_ID_START);
   const now = kstNow();
   await env.DB.prepare(`INSERT INTO reviews (id, source, member_id, name, product_no, product_name, option_text, order_id, content, rating, created_at,
       age, weight, height, size_eval, color_eval, status, photo_count, reward_status, updated_at)
       VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`).bind(
-    id, member_id, String(f.get('name') || '').slice(0, 30), product_no, String(f.get('product_name') || '').slice(0, 200),
+    id, member_id, String(f.get('name') || '').slice(0, 30), product_no, pname,
     String(f.get('option_text') || '').slice(0, 200), String(f.get('order_id') || '').slice(0, 60), content, rating, now,
     pick('age', AGES), pick('weight', WEIGHTS), pick('height', HEIGHTS), pick('size_eval', ['small', 'fit', 'large']),
     pick('color_eval', ['dark', 'same', 'light']), verified ? 'show' : 'pending', files.length, now).run();
@@ -184,6 +197,11 @@ async function verifyPurchase(env, memberId, orderId, productNo) {
 function checkAdmin(req, env) {
   const t = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!env.ADMIN_TOKEN || !t || !safeEqual(t, env.ADMIN_TOKEN)) throw err(401, '관리자 비밀번호가 맞지 않아요');
+}
+
+function checkKey(url, env) {
+  const k = url.searchParams.get('key') || '';
+  if (!env.ADMIN_TOKEN || !safeEqual(k, env.ADMIN_TOKEN)) throw err(401, '관리자 비밀번호가 맞지 않아요');
 }
 
 async function adminStats(env) {

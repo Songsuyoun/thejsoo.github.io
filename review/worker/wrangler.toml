@@ -5,6 +5,10 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 
 [vars]
+CAFE24_MALL_ID = "suyoun6355"
+REVIEW_BOARD_NO = "4"
+# 스냅리뷰 마지막 엑셀 이후부터 네이버페이 구매평 가져오기
+NAVER_SYNC_START = "2026-12-26"
 ALLOWED_ORIGINS = "https://thejsoo.com,https://www.thejsoo.com,https://m.thejsoo.com,https://suyoun6355.cafe24.com,https://m.suyoun6355.cafe24.com,https://songsuyoun.github.io"
 
 [[d1_databases]]
@@ -16,4 +20,7 @@ database_id = "REPLACE_AFTER_SIGNUP"
 binding = "PHOTOS"
 bucket_name = "jsoo-review-photos"
 
-# ADMIN_TOKEN 은 코드에 넣지 않고 `wrangler secret put ADMIN_TOKEN` 으로 따로 저장해요.
+[triggers]
+crons = ["7 * * * *"]   # 매시 7분, 네이버페이 구매평 가져오기
+
+# CAFE24_CLIENT_ID, CAFE24_CLIENT_SECRET, ADMIN_TOKEN 은 코드에 넣지 않고 `wrangler secret put ADMIN_TOKEN` 으로 따로 저장해요.
