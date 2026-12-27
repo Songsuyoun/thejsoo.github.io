@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   color_eval TEXT,                   -- dark / same / light (새 리뷰부터)
   status TEXT NOT NULL DEFAULT 'show', -- show / hide / pending
   queen_month TEXT,                  -- 리뷰퀸 선정 월 'YYYY-MM'
+  sink INTEGER NOT NULL DEFAULT 0,   -- 1이면 목록 맨 아래로 (직원이 내림, 낮은 별점순 정렬은 그대로)
   photo_count INTEGER NOT NULL DEFAULT 0,
   cafe24_article_no INTEGER,         -- 카페24 게시판에서 가져온 글 번호 (네이버페이 구매평)
   updated_at TEXT

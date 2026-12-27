@@ -80,9 +80,9 @@ async function listReviews(env, q, admin) {
     if (q.get('queen') === '1') where.push('r.queen_month IS NOT NULL');
   }
   const order = {
-    recent: 'r.created_at DESC',
-    best: 'r.queen_month IS NULL, r.photo_count = 0, r.likes DESC, r.created_at DESC',
-    rating: 'r.rating DESC, r.created_at DESC',
+    recent: (admin ? '' : 'r.sink, ') + 'r.created_at DESC',
+    best: 'r.sink, r.queen_month IS NULL, r.photo_count = 0, r.likes DESC, r.created_at DESC',
+    rating: 'r.sink, r.rating DESC, r.created_at DESC',
     low: 'r.rating ASC, r.created_at DESC',
   }[q.get('sort') || (admin ? 'recent' : 'best')] || 'r.created_at DESC';
   const limit = Math.min(+q.get('limit') || PAGE, admin ? 200 : 50);
@@ -106,7 +106,7 @@ async function summary(env, q) {
   const sizeN = (s.s_small || 0) + (s.s_fit || 0) + (s.s_large || 0);
   const pct = (x, n) => (n ? Math.round((x || 0) * 100 / n) : null);
   const recent = await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id FROM photos p JOIN reviews r ON r.id = p.review_id
-      ${w.replace(/status/g, 'r.status').replace(/product_no/g, 'r.product_no')} AND p.seq = 1 ORDER BY r.created_at DESC LIMIT 6`).bind(...a).all();
+      ${w.replace(/status/g, 'r.status').replace(/product_no/g, 'r.product_no')} AND p.seq = 1 ORDER BY r.sink, r.created_at DESC LIMIT 6`).bind(...a).all();
   return json({
     count: s.n, avg: s.avg || 0, photo_count: s.photo_n || 0,
     satisfied_pct: pct(s.good, s.n),
@@ -124,7 +124,7 @@ async function photoWall(env, q) {
   const w = prod ? "r.status = 'show' AND r.product_no = ?" : "r.status = 'show'";
   const a = prod ? [+prod] : [];
   const rows = (await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id, p.seq FROM photos p JOIN reviews r ON r.id = p.review_id
-      WHERE ${w} ORDER BY r.created_at DESC, p.seq LIMIT ? OFFSET ?`).bind(...a, limit, offset).all()).results;
+      WHERE ${w} ORDER BY r.sink, r.created_at DESC, p.seq LIMIT ? OFFSET ?`).bind(...a, limit, offset).all()).results;
   return json({ items: rows.map(x => ({ url: imgUrl(x.r2_key), kind: x.kind, review_id: x.review_id, seq: x.seq })) });
 }
 
@@ -217,6 +217,7 @@ async function adminUpdate(req, env, id) {
     const qm = b.queen_month && /^\d{4}-\d{2}$/.test(b.queen_month) ? b.queen_month : null;
     sets.push('queen_month = ?'); args.push(qm); log.push('queen=' + qm);
   }
+  if (b.sink !== undefined) { const v = b.sink ? 1 : 0; sets.push('sink = ?'); args.push(v); log.push(v ? '아래로 내림' : '내림 취소'); }
   if (!sets.length) throw err(400, '바꿀 내용이 없어요');
   sets.push('updated_at = ?'); args.push(kstNow());
   await env.DB.prepare(`UPDATE reviews SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id).run();
@@ -258,7 +259,7 @@ function shape(r, photos, admin) {
   };
   if (admin) Object.assign(o, {
     real_name: r.name, member_id: r.member_id, grade: r.member_grade, order_id: r.order_id, status: r.status,
-    reward: r.reward, reward_status: r.reward_status, created_at: r.created_at, delivered_at: r.delivered_at, source: r.source,
+    reward: r.reward, reward_status: r.reward_status, created_at: r.created_at, delivered_at: r.delivered_at, source: r.source, sink: r.sink,
   });
   return o;
 }

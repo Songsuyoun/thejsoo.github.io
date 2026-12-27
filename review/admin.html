@@ -35,7 +35,7 @@ button:disabled{opacity:.5;cursor:default}
 .meta b{color:#1a1a1a}
 .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;background:#eee}
 .tag.pending{background:#fff3cd;color:#8a6d00}.tag.hide{background:#f8d7da;color:#842029}.tag.show{background:#e3f1e6;color:#1e6b34}
-.tag.queen{background:#f3e8e3;color:#7d4a3c}
+.tag.queen{background:#f3e8e3;color:#7d4a3c}.tag.sink{background:#e7e7e7;color:#555}
 .text{white-space:pre-line;line-height:1.7;margin:6px 0 10px;word-break:break-word}
 .photos{display:flex;gap:6px;flex-wrap:wrap}
 .photos img,.photos video{width:84px;height:112px;object-fit:cover;border-radius:6px;background:#eee;cursor:zoom-in}
@@ -137,7 +137,7 @@ async function mainView() {
     const guess = r.photos.length ? (r.content.length >= 50 ? 3000 : 1000) : (r.content.length >= 10 ? 500 : 0);
     const box = el('div', { class: 'rv' + (r.status === 'hide' ? ' hide' : '') }, [
       el('div', {}, [
-        el('div', { class: 'meta' }, [status, r.queen ? el('span', { class: 'tag queen', text: '리뷰퀸 ' + r.queen }) : null,
+        el('div', { class: 'meta' }, [status, r.queen ? el('span', { class: 'tag queen', text: '리뷰퀸 ' + r.queen }) : null, r.sink ? el('span', { class: 'tag sink', text: '맨 아래로 내림' }) : null,
           el('span', { text: '#' + r.id }), el('b', { text: r.naver ? '네이버페이 구매자' : (r.real_name || '') + (r.member_id ? ' (' + r.member_id + ')' : '') }),
           r.grade ? el('span', { text: r.grade }) : null, el('span', { text: r.created_at })]),
         el('div', { class: 'meta' }, [el('b', { text: r.product_name || '(상품 정보 없음)' }), r.option ? el('span', { text: r.option }) : null,
@@ -152,6 +152,9 @@ async function mainView() {
         el('div', { class: 'row' }, [
           r.status !== 'show' ? el('button', { class: 'primary', text: '노출하기', onclick: () => save({ status: 'show', reward_status: r.reward_status === 'none' && !r.naver ? 'pending' : undefined }, '노출했어요') }) : null,
           r.status !== 'hide' ? el('button', { class: 'danger', text: '숨기기', onclick: () => confirm('이 리뷰를 숨길까요? (반품 후 악성 리뷰 등)') && save({ status: 'hide' }, '숨겼어요') }) : null]),
+        el('div', { class: 'row' }, [r.sink
+          ? el('button', { text: '원래 자리로', title: '목록 순서를 원래대로 돌려요', onclick: () => save({ sink: false }, '원래 자리로 돌렸어요') })
+          : el('button', { text: '맨 아래로 내리기', title: '고객 화면 목록에서 맨 아래에 보여요 (숨기지는 않음)', onclick: () => save({ sink: true }, '맨 아래로 내렸어요') })]),
         el('span', { class: 'muted', text: '적립금 ' + ({ none: '없음', pending: '지급 대기', paid: '지급 완료', skip: '지급 안 함' }[r.reward_status] || '') + (r.reward ? ' · ' + r.reward.toLocaleString() + '원' : '') + (r.naver ? ' · 네이버페이 리뷰는 0원' : '') }),
         r.naver ? null : el('div', { class: 'row' }, [reward, el('button', { text: '추천 ' + guess.toLocaleString(), style: 'white-space:nowrap;flex:none', title: '사진·글자 수 기준 추천 금액', onclick: () => { reward.value = guess; } })]),
         r.naver ? null : el('div', { class: 'row' }, [
