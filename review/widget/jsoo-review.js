@@ -225,15 +225,23 @@
         h('div', { class: 'jr-wall-head' }, [h('h3', { text: 'Photo Review' }), h('button', { type: 'button', class: 'jr-lb-close', 'aria-label': '닫기', text: '×', onclick: close })]),
         grid, more]),
     ]);
+    var box = ov.querySelector('.jr-wall-box');
+    // 아래로 내리면 사진이 자동으로 계속 나옴 (더보기 안 눌러도 됨)
+    box.addEventListener('scroll', function () { if (box.scrollTop + box.clientHeight >= box.scrollHeight - 400) load(); });
+    var busy = false, done = false, N = 60;
     function load() {
+      if (busy || done) return;
+      busy = true;
       more.innerHTML = '';
-      get('/api/photos', { product: pno, offset: offset, limit: 24 }).then(function (d) {
+      get('/api/photos', { product: pno, offset: offset, limit: N }).then(function (d) {
+        busy = false;
         d.items.forEach(function (p) {
           grid.appendChild(h('button', { type: 'button', class: 'jr-ph', 'aria-label': '이 사진의 리뷰 보기', onclick: function () { openReview(p.review_id, p.seq); } }, [p.kind === 'video' ? h('video', { src: img(p.url), muted: true, preload: 'metadata' }) : h('img', { src: img(p.url), alt: '', loading: 'lazy' })]));
         });
         offset += d.items.length;
-        if (d.items.length === 24) more.appendChild(moreBtn(load));
-      });
+        if (d.items.length < N) done = true;
+        else if (box.scrollHeight <= box.clientHeight + 300) load();  // 화면이 덜 찼으면 바로 이어서
+      }).catch(function () { busy = false; });
     }
     function openReview(id, seq) {
       // 사진을 누르면 그 리뷰를 찾아 크게 보기
