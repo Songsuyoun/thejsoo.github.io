@@ -213,7 +213,6 @@
           h('button', { type: 'button', class: 'jr-link', text: '사진 전체보기', onclick: function () { photoWall(pno); } })]), h('div', { class: 'jr-grid' }, grid)]) : h('div'));
     }).catch(function () { sum.remove(); });
     reviewList(root, { product: pno }, {});
-    root.appendChild(h('p', { class: 'jr-foot', text: '리뷰 작성 시 적립금 지급 · 리뷰 운영 기준은 전체 리뷰 게시판에서 확인할 수 있어요.' }));
   }
 
   // 사진 모아보기 (상품 또는 전체)
