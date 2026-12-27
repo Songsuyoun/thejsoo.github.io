@@ -40,7 +40,7 @@
    - Redirect URI: `https://jsoo-review.so0474.workers.dev/cafe24/callback`
    - 권한: 게시판 읽기(mall.read_community), 상품 읽기(mall.read_product)
 2. `npx wrangler secret put CAFE24_CLIENT_ID` / `npx wrangler secret put CAFE24_CLIENT_SECRET`
-3. 브라우저에서 `https://jsoo-review.so0474.workers.dev/cafe24/connect?key=<관리자비밀번호>` 열고 카페24에서 '동의' (대표가 한 번만)
+3. 리뷰 관리 화면(admin.html) 로그인 → '카페24 연결하기' → 카페24에서 '동의' (대표가 한 번만, 비밀번호는 주소에 싣지 않음)
 4. 직원 관리 화면 위쪽에 '자동 가져오기: 켜짐'이 보이면 끝. '지금 가져오기' 버튼으로 바로 가져올 수도 있어요.
 
 ## 카페24에 넣는 코드

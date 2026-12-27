@@ -12,8 +12,8 @@ async function setSetting(env, k, v) { await env.DB.prepare('INSERT INTO setting
 const api = env => env.CAFE24_API_BASE || `https://${env.CAFE24_MALL_ID}.cafe24api.com/api/v2`; // CAFE24_API_BASE 는 테스트용
 const redirectUri = (env, url) => `${url.origin}/cafe24/callback`;
 
-// 1) 대표가 한 번만 누르는 연결 주소: /cafe24/connect?key=관리자비밀번호
-export async function connect(env, url) {
+// 1) 관리 화면 '카페24 연결하기' → 카페24 동의 화면 주소를 돌려줌 (비밀번호는 주소에 싣지 않음)
+export async function connectUrl(env, url) {
   const state = crypto.randomUUID();
   await setSetting(env, 'oauth_state', state);
   const u = new URL(`${api(env)}/oauth/authorize`);
@@ -22,7 +22,7 @@ export async function connect(env, url) {
   u.searchParams.set('state', state);
   u.searchParams.set('redirect_uri', redirectUri(env, url));
   u.searchParams.set('scope', SCOPES);
-  return Response.redirect(u.toString(), 302);
+  return u.toString();
 }
 
 // 2) 카페24가 돌려보내는 주소
@@ -39,10 +39,12 @@ export async function callback(env, url) {
 async function tokenRequest(env, body) {
   const r = await fetch(`${api(env)}/oauth/token`, {
     method: 'POST',
-    headers: { 'Authorization': 'Basic ' + btoa(`${env.CAFE24_CLIENT_ID}:${env.CAFE24_CLIENT_SECRET}`), 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: { 'Authorization': 'Basic ' + btoa(`${(env.CAFE24_CLIENT_ID || '').trim()}:${(env.CAFE24_CLIENT_SECRET || '').trim()}`), 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(body),
   });
-  const d = await r.json();
+  const txt = await r.text();
+  let d = {};
+  try { d = JSON.parse(txt); } catch (_) { d = { error: txt.slice(0, 200) }; }
   if (!r.ok || !d.access_token) throw new Error('카페24 토큰 발급 실패: ' + (d.error_description || d.error || r.status));
   await setSetting(env, 'cafe24_token', JSON.stringify({
     access_token: d.access_token, expires_at: d.expires_at, refresh_token: d.refresh_token, refresh_token_expires_at: d.refresh_token_expires_at,

@@ -2,7 +2,7 @@
 // 창고: D1(리뷰 글) = env.DB, R2(사진) = env.PHOTOS
 // 비밀값: ADMIN_TOKEN (직원 관리 화면 비밀번호), ALLOWED_ORIGINS (쉼표 구분)
 
-import { connect, callback, syncNaver, status as cafe24Status, productName, NEW_ID_START } from './cafe24.js';
+import { connectUrl, callback, syncNaver, status as cafe24Status, productName, NEW_ID_START } from './cafe24.js';
 
 const PAGE = 10;
 const MAX_PHOTOS = 5;
@@ -19,6 +19,8 @@ export default {
       return res;
     } catch (e) {
       const status = e.status || 500;
+      console.error('ERR', url.pathname, e && e.stack || e);
+      if (url.pathname.startsWith('/cafe24/')) return new Response('연결 중 문제가 생겼어요: ' + (e && e.message), { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       return json({ error: e.status ? e.message : '서버 오류' }, status, cors);
     }
   },
@@ -44,13 +46,13 @@ async function route(req, env, url) {
   if (m === 'GET' && oneR) return getOne(env, +oneR[1]);
   const like = p.match(/^\/api\/reviews\/(\d+)\/like$/);
   if (m === 'POST' && like) return likeReview(env, +like[1]);
-  if (m === 'GET' && p === '/cafe24/connect') { checkKey(url, env); return connect(env, url); }
   if (m === 'GET' && p === '/cafe24/callback') return callback(env, url);
   if (p.startsWith('/api/admin/')) {
     checkAdmin(req, env);
     if (m === 'GET' && p === '/api/admin/reviews') return listReviews(env, url.searchParams, true);
     if (m === 'GET' && p === '/api/admin/stats') return adminStats(env);
     if (m === 'GET' && p === '/api/admin/cafe24') return json(await cafe24Status(env));
+    if (m === 'POST' && p === '/api/admin/cafe24/connect') return json({ url: await connectUrl(env, url) });
     if (m === 'POST' && p === '/api/admin/sync-naver') return json(await syncNaver(env));
     const one = p.match(/^\/api\/admin\/reviews\/(\d+)$/);
     if (one && m === 'POST') return adminUpdate(req, env, +one[1]);
@@ -197,11 +199,6 @@ async function verifyPurchase(env, memberId, orderId, productNo) {
 function checkAdmin(req, env) {
   const t = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!env.ADMIN_TOKEN || !t || !safeEqual(t, env.ADMIN_TOKEN)) throw err(401, '관리자 비밀번호가 맞지 않아요');
-}
-
-function checkKey(url, env) {
-  const k = url.searchParams.get('key') || '';
-  if (!env.ADMIN_TOKEN || !safeEqual(k, env.ADMIN_TOKEN)) throw err(401, '관리자 비밀번호가 맞지 않아요');
 }
 
 async function adminStats(env) {

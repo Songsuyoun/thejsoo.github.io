@@ -196,7 +196,7 @@ async function mainView() {
           e.target.disabled = true;
           try { const r = await api('/api/admin/sync-naver', { method: 'POST' }); toast('새 구매평 ' + r.added + '건'); drawNaver(); drawStats(); load(true); } catch (x) { toast(x.message); }
           e.target.disabled = false;
-        } }) : el('button', { text: '카페24 연결하기', style: 'height:28px;margin-left:6px', onclick: () => { location.href = API + '/cafe24/connect?key=' + encodeURIComponent(token); } }));
+        } }) : el('button', { text: '카페24 연결하기', style: 'height:28px;margin-left:6px', onclick: async e => { e.target.disabled = true; try { const r = await api('/api/admin/cafe24/connect', { method: 'POST' }); location.href = r.url; } catch (x) { toast(x.message); e.target.disabled = false; } } }));
     } catch (e) {}
   }
   await drawStats();
