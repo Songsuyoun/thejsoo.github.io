@@ -56,7 +56,7 @@
   }
   function select(label, opts, onChange) {
     var s = h('select', { class: 'jr-chip jr-select', 'aria-label': label, onchange: function () { onChange(s.value); } },
-      [h('option', { value: '', text: label + ' ⌄' })].concat(opts.map(function (o) { return h('option', { value: o, text: o }); })));
+      [h('option', { value: '', text: label })].concat(opts.map(function (o) { return h('option', { value: o, text: o }); })));
     return s;
   }
 
@@ -414,7 +414,7 @@
 .jr-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 0;border-bottom:.5px solid #e5e5e5;flex-wrap:wrap}\
 .jr-chips{display:flex;gap:8px;flex-wrap:wrap}\
 #jsoo-review .jr-chip{height:36px;padding:0 14px;border:.5px solid #ccc;background:#fff;font-size:12px;border-radius:2px;color:#111}\
-#jsoo-review .jr-chip.on{background:#111;border-color:#111;color:#fff}.jr-select{appearance:none;-webkit-appearance:none}\
+#jsoo-review .jr-chip.on{background:#111;border-color:#111;color:#fff}#jsoo-review select.jr-select{appearance:none;-webkit-appearance:none;padding-right:32px;background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27 viewBox=%270 0 10 6%27 fill=%27none%27 stroke=%27%23111%27 stroke-width=%271%27%3E%3Cpath d=%27M1 1l4 4 4-4%27/%3E%3C/svg%3E") no-repeat right 13px center;background-size:10px 6px}#jsoo-review select.jr-select.on{background-color:#111;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27 viewBox=%270 0 10 6%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271%27%3E%3Cpath d=%27M1 1l4 4 4-4%27/%3E%3C/svg%3E")}\
 .jr-sort{display:flex;gap:16px}.jr-sort button{border:0;background:none;color:#888;font-size:12px;padding:4px 0}.jr-sort button.on{color:#111;font-weight:600}\
 .jr-row{display:grid;grid-template-columns:180px minmax(0,1fr);gap:48px;padding:32px 0;border-bottom:.5px solid #e5e5e5}\
 .jr-who{display:flex;flex-direction:column;gap:6px}.jr-name{font-weight:600}.jr-date{color:#888}\
