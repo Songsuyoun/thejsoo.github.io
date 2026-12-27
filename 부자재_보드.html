@@ -282,7 +282,8 @@ async function load(silent){
   try{
     const d = await apiList();
     if(!d.ok) throw new Error(d.error||'불러오기 실패');
-    S.items=d.items; S.requests=d.requests.map(normReq); render();
+    S.items=d.items; S.requests=d.requests.map(normReq);
+    if(silent && S.tab==='req' && document.activeElement && document.activeElement.id==='q'){ updateReqList(); updateBadge(); } else render();
   }catch(e){ if(!silent) document.getElementById('main').innerHTML='<div class="loading">불러오지 못했어요 😢<br><small>'+esc(e.message)+'</small><br><br><button class="btn" onclick="load()">다시 시도</button></div>'; }
 }
 async function act(body, okMsg, btn){
@@ -297,25 +298,36 @@ async function act(body, okMsg, btn){
 
 /* ================= 화면 ================= */
 function setTab(t){ S.tab=t; try{localStorage.setItem('buja_tab',t);}catch(e){} render(); window.scrollTo(0,0); }
+function updateBadge(){
+  const open = S.requests.filter(r=>OPEN.includes(r['상태'])).length;
+  document.getElementById('progBadge').innerHTML = open ? '<span class="badge">'+open+'</span>' : '';
+}
 function render(){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
   document.getElementById('meBtn').textContent = S.name ? '👤 '+S.name : '👤 이름 선택';
-  const open = S.requests.filter(r=>OPEN.includes(r['상태'])).length;
-  document.getElementById('progBadge').innerHTML = open ? '<span class="badge">'+open+'</span>' : '';
+  updateBadge();
   const demo = GAS_URL ? '' : '<div class="demo">👀 <b>미리보기 모드</b>예요. 눌러봐도 저장·알림이 되지 않아요. (코드 위쪽 GAS_URL을 넣으면 실제로 작동해요)</div>';
   const fn = {req:renderReq, prog:renderProg, hist:renderHist, admin:renderAdmin}[S.tab] || renderReq;
   document.getElementById('main').innerHTML = demo + fn();
-  if(S.tab==='req'){ const s=document.getElementById('q'); if(s && S._focus){ s.focus(); s.setSelectionRange(s.value.length,s.value.length); } }
 }
 
 /* ---------- 요청하기 ---------- */
 function renderReq(){
+  const cats = ['전체'].concat(CATS.filter(c=>S.items.some(i=>i['카테고리']===c&&i['사용']!=='N')));
+  let h = '<div class="req-wrap"><input class="search" id="q" placeholder="🔍 품목 검색 (예: 옷걸이)" value="'+esc(S.q)+'" oninput="S.q=this.value;updateReqList()">';
+  h += '<div class="chips">'+cats.map(c=>'<button class="chip'+(S.cat===c?' on':'')+'" onclick="S.cat=\''+c+'\';render()">'+c+'</button>').join('')+'</div>';
+  h += '<div id="reqList">'+reqListHtml()+'</div>';
+  h += '<button class="add-row" onclick="reqModal(null)">＋ 목록에 없는 품목 요청하기</button></div>';
+  return h;
+}
+/* 검색할 때는 표만 다시 그려요 (검색창을 다시 만들면 한글 입력이 ㅁㅜㄹ처럼 끊겨요) */
+function updateReqList(){ const el=document.getElementById('reqList'); if(el) el.innerHTML=reqListHtml(); }
+function reqListHtml(){
+  const q=S.q.trim().toLowerCase();
   const items = S.items.filter(i=>i['사용']!=='N')
     .filter(i=>S.cat==='전체'||i['카테고리']===S.cat)
-    .filter(i=>!S.q||i['품목'].toLowerCase().includes(S.q.toLowerCase()));
-  const cats = ['전체'].concat(CATS.filter(c=>S.items.some(i=>i['카테고리']===c&&i['사용']!=='N')));
-  let h = '<div class="req-wrap"><input class="search" id="q" placeholder="🔍 품목 검색 (예: 옷걸이)" value="'+esc(S.q)+'" oninput="S.q=this.value;S._focus=true;render();S._focus=false">';
-  h += '<div class="chips">'+cats.map(c=>'<button class="chip'+(S.cat===c?' on':'')+'" onclick="S.cat=\''+c+'\';render()">'+c+'</button>').join('')+'</div>';
+    .filter(i=>!q||i['품목'].toLowerCase().includes(q));
+  let h='';
   if(!items.length){
     h += '<div class="empty" style="margin-top:12px">'+(S.q?'"'+esc(S.q)+'" 품목이 없어요.':'품목이 없어요.')+'</div>';
   } else {
@@ -338,7 +350,6 @@ function renderReq(){
     });
     h += '</tbody></table>';
   }
-  h += '<button class="add-row" onclick="reqModal(null)">＋ 목록에 없는 품목 요청하기</button></div>';
   return h;
 }
 function reqModal(id){
