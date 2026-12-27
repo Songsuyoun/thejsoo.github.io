@@ -54,6 +54,11 @@ async function route(req, env, url) {
     if (m === 'GET' && p === '/api/admin/cafe24') return json(await cafe24Status(env));
     if (m === 'POST' && p === '/api/admin/cafe24/connect') return json({ url: await connectUrl(env, url) });
     if (m === 'POST' && p === '/api/admin/sync-naver') return json(await syncNaver(env));
+    if (m === 'GET' && p === '/api/admin/groups') return listGroups(env, url.searchParams);
+    if (m === 'POST' && p === '/api/admin/groups') return saveGroup(req, env);
+    const ug = p.match(/^\/api\/admin\/groups\/(\d+)$/);
+    if (ug && m === 'DELETE') return ungroup(env, +ug[1], url.searchParams.get('who') || '');
+    if (m === 'GET' && p === '/api/admin/products') return findProducts(env, url.searchParams.get('q') || '');
     const one = p.match(/^\/api\/admin\/reviews\/(\d+)$/);
     if (one && m === 'POST') return adminUpdate(req, env, +one[1]);
     if (one && m === 'DELETE') return adminDelete(req, env, +one[1]);
@@ -68,7 +73,7 @@ async function listReviews(env, q, admin) {
   const args = [];
   if (!admin) where.push("r.status = 'show'");
   else if (q.get('status')) { where.push('r.status = ?'); args.push(q.get('status')); }
-  if (q.get('product')) { where.push('r.product_no = ?'); args.push(+q.get('product')); }
+  if (q.get('product')) { where.push(IN_GROUP('r.product_no')); args.push(+q.get('product'), +q.get('product')); }
   if (q.get('photo') === '1') where.push('r.photo_count > 0');
   for (const k of ['age', 'height', 'weight']) if (q.get(k)) { where.push(`r.${k} = ?`); args.push(q.get(k)); }
   if (q.get('rating')) { where.push('r.rating = ?'); args.push(+q.get('rating')); }
@@ -94,10 +99,13 @@ async function listReviews(env, q, admin) {
   return json({ total, offset, limit, items: rows.map(r => shape(r, photos[r.id] || [], admin)) });
 }
 
+// 상품 묶음: 묶인 상품끼리 리뷰를 함께 보여줌 (리뷰는 원래 상품에 그대로)
+const IN_GROUP = col => `${col} IN (SELECT ? UNION SELECT g2.product_no FROM product_groups g1 JOIN product_groups g2 ON g2.group_id = g1.group_id WHERE g1.product_no = ?)`;
+
 async function summary(env, q) {
   const prod = q.get('product');
-  const w = prod ? "WHERE status = 'show' AND product_no = ?" : "WHERE status = 'show'";
-  const a = prod ? [+prod] : [];
+  const w = prod ? "WHERE status = 'show' AND " + IN_GROUP('product_no') : "WHERE status = 'show'";
+  const a = prod ? [+prod, +prod] : [];
   const s = await env.DB.prepare(`SELECT COUNT(*) n, ROUND(AVG(rating),1) avg, SUM(photo_count > 0) photo_n,
       SUM(rating >= 4) good, SUM(rating=5) r5, SUM(rating=4) r4, SUM(rating=3) r3, SUM(rating<=2) r12,
       SUM(size_eval='small') s_small, SUM(size_eval='fit') s_fit, SUM(size_eval='large') s_large,
@@ -106,7 +114,7 @@ async function summary(env, q) {
   const sizeN = (s.s_small || 0) + (s.s_fit || 0) + (s.s_large || 0);
   const pct = (x, n) => (n ? Math.round((x || 0) * 100 / n) : null);
   const recent = await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id FROM photos p JOIN reviews r ON r.id = p.review_id
-      ${w.replace(/status/g, 'r.status').replace(/product_no/g, 'r.product_no')} AND p.seq = 1 ORDER BY r.sink, r.created_at DESC LIMIT 6`).bind(...a).all();
+      ${prod ? "WHERE r.status = 'show' AND " + IN_GROUP('r.product_no') : "WHERE r.status = 'show'"} AND p.seq = 1 ORDER BY r.sink, r.created_at DESC LIMIT 6`).bind(...a).all();
   return json({
     count: s.n, avg: s.avg || 0, photo_count: s.photo_n || 0,
     satisfied_pct: pct(s.good, s.n),
@@ -121,8 +129,8 @@ async function photoWall(env, q) {
   const prod = q.get('product');
   const limit = Math.min(+q.get('limit') || 24, 60);
   const offset = Math.max(+q.get('offset') || 0, 0);
-  const w = prod ? "r.status = 'show' AND r.product_no = ?" : "r.status = 'show'";
-  const a = prod ? [+prod] : [];
+  const w = prod ? "r.status = 'show' AND " + IN_GROUP('r.product_no') : "r.status = 'show'";
+  const a = prod ? [+prod, +prod] : [];
   const rows = (await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id, p.seq FROM photos p JOIN reviews r ON r.id = p.review_id
       WHERE ${w} ORDER BY r.sink, r.created_at DESC, p.seq LIMIT ? OFFSET ?`).bind(...a, limit, offset).all()).results;
   return json({ items: rows.map(x => ({ url: imgUrl(x.r2_key), kind: x.kind, review_id: x.review_id, seq: x.seq })) });
@@ -311,4 +319,58 @@ function safeEqual(a, b) {
 function err(status, message) { const e = new Error(message); e.status = status; return e; }
 function json(o, status = 200, headers = {}) {
   return new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers } });
+}
+
+
+// ---------- 상품 묶음 (직원용) ----------
+async function listGroups(env) {
+  const rows = (await env.DB.prepare(`SELECT g.group_id, g.product_no, g.name,
+      (SELECT product_name FROM reviews r WHERE r.product_no = g.product_no ORDER BY created_at DESC LIMIT 1) product_name,
+      (SELECT COUNT(*) FROM reviews r WHERE r.product_no = g.product_no AND r.status = 'show') n
+      FROM product_groups g ORDER BY g.group_id, g.product_no`).all()).results;
+  const map = new Map();
+  for (const r of rows) {
+    if (!map.has(r.group_id)) map.set(r.group_id, { group_id: r.group_id, name: r.name || '', products: [], total: 0 });
+    const gr = map.get(r.group_id); gr.products.push({ product_no: r.product_no, name: r.product_name || '', n: r.n }); gr.total += r.n;
+    if (r.name && !gr.name) gr.name = r.name;
+  }
+  return json({ items: [...map.values()] });
+}
+
+async function findProducts(env, q) {
+  q = q.trim();
+  if (!q) return json({ items: [] });
+  const isNo = /^\d+$/.test(q);
+  const rows = (await env.DB.prepare(`SELECT r.product_no, MAX(r.product_name) name, COUNT(*) n, g.group_id FROM reviews r
+      LEFT JOIN product_groups g ON g.product_no = r.product_no
+      WHERE r.product_no IS NOT NULL AND ${isNo ? 'r.product_no = ?' : 'r.product_name LIKE ?'}
+      GROUP BY r.product_no ORDER BY n DESC LIMIT 40`).bind(isNo ? +q : '%' + q + '%').all()).results;
+  return json({ items: rows });
+}
+
+// 고른 상품들을 한 묶음으로 (이미 다른 묶음에 있던 상품이면 그 묶음째 합침)
+async function saveGroup(req, env) {
+  const b = await req.json();
+  const nos = [...new Set((b.product_nos || []).map(Number).filter(n => n > 0))];
+  if (nos.length < 2 && !b.group_id) throw err(400, '상품을 2개 이상 골라 주세요');
+  const ph = nos.map(() => '?').join(',');
+  const old = (await env.DB.prepare(`SELECT DISTINCT group_id FROM product_groups WHERE product_no IN (${ph || 'NULL'})`).bind(...nos).all()).results.map(r => r.group_id);
+  const gid = b.group_id || old[0] || ((await env.DB.prepare('SELECT COALESCE(MAX(group_id), 0) + 1 g FROM product_groups').first()).g);
+  const stmts = [];
+  for (const o of old) if (o !== gid) stmts.push(env.DB.prepare('UPDATE product_groups SET group_id = ? WHERE group_id = ?').bind(gid, o));
+  for (const n of nos) stmts.push(env.DB.prepare('INSERT INTO product_groups (product_no, group_id, name) VALUES (?, ?, ?) ON CONFLICT(product_no) DO UPDATE SET group_id = excluded.group_id').bind(n, gid, b.name || null));
+  if (b.name !== undefined) stmts.push(env.DB.prepare('UPDATE product_groups SET name = ? WHERE group_id = ?').bind(b.name || null, gid));
+  stmts.push(env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, 0, ?, ?)').bind(kstNow(), String(b.who || '').slice(0, 20), 'group', '묶음 ' + gid + ': ' + nos.join(',')));
+  await env.DB.batch(stmts);
+  return json({ ok: true, group_id: gid });
+}
+
+async function ungroup(env, productNo, who) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM product_groups WHERE product_no = ?').bind(productNo),
+    env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, 0, ?, ?)').bind(kstNow(), who.slice(0, 20), 'ungroup', '묶음 해제 ' + productNo),
+  ]);
+  // 혼자 남은 묶음은 정리
+  await env.DB.prepare('DELETE FROM product_groups WHERE group_id IN (SELECT group_id FROM product_groups GROUP BY group_id HAVING COUNT(*) < 2)').run();
+  return json({ ok: true });
 }

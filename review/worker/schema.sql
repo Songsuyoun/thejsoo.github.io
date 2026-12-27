@@ -48,3 +48,11 @@ CREATE TABLE IF NOT EXISTS admin_log (
 
 -- 카페24 연결 정보(토큰) 등 설정값
 CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);
+
+-- 상품 묶음: 같은 group_id 상품끼리 리뷰를 함께 보여줌 (예: 더라인 자켓·슬랙스·세트)
+CREATE TABLE IF NOT EXISTS product_groups (
+  product_no INTEGER PRIMARY KEY,
+  group_id INTEGER NOT NULL,
+  name TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_pg_group ON product_groups (group_id);
