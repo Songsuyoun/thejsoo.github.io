@@ -11,6 +11,11 @@
 
 > ⚠ 고객 실명이 들어 있는 엑셀·변환 파일(`*.csv`, `*.sql`)은 이 저장소에 절대 올리지 않아요. (`.gitignore` 로 막아 둠)
 
+## 현재 상태 (2026-12-27)
+- 리뷰 서버 주소: https://jsoo-review.so0474.workers.dev (작동 중)
+- 리뷰 DB(D1, 아시아): 스냅리뷰 41,858건 입력 완료 (네이버페이 11,724 · 리뷰퀸 119)
+- 사진 창고(R2, 아시아): 사진·영상 9,745개 (약 0.9GB, 무료 10GB 안)
+
 ## 현재 상태 (2026-12-26)
 - ✅ 코드 완성, 내 작업 공간에서 실제 리뷰 41,858건으로 테스트 완료
 - ✅ 스냅리뷰 전체 리뷰 엑셀 9개, 사진 9,745개 백업 완료 (대표 PC `다운로드/스냅리뷰_사진백업`)
@@ -32,10 +37,10 @@
 카페24가 네이버페이 구매평을 REVIEW 게시판(4번)에 넣어 주면, 서버가 매시 7분에 새 구매평만 가져와요.
 스냅리뷰에서 이미 옮긴 구매평은 같은 상품·같은 내용이면 건너뛰어요.
 1. developers.cafe24.com 에서 앱 만들기 (대표 카페24 계정)
-   - Redirect URI: `https://jsoo-review.<계정>.workers.dev/cafe24/callback`
+   - Redirect URI: `https://jsoo-review.so0474.workers.dev/cafe24/callback`
    - 권한: 게시판 읽기(mall.read_community), 상품 읽기(mall.read_product)
 2. `npx wrangler secret put CAFE24_CLIENT_ID` / `npx wrangler secret put CAFE24_CLIENT_SECRET`
-3. 브라우저에서 `https://jsoo-review.<계정>.workers.dev/cafe24/connect?key=<관리자비밀번호>` 열고 카페24에서 '동의' (대표가 한 번만)
+3. 브라우저에서 `https://jsoo-review.so0474.workers.dev/cafe24/connect?key=<관리자비밀번호>` 열고 카페24에서 '동의' (대표가 한 번만)
 4. 직원 관리 화면 위쪽에 '자동 가져오기: 켜짐'이 보이면 끝. '지금 가져오기' 버튼으로 바로 가져올 수도 있어요.
 
 ## 카페24에 넣는 코드
@@ -47,7 +52,7 @@
 <!-- 리뷰 작성 (로그인 회원) -->
 <div module="Layout_statelogon"><div id="jsoo-review" data-mode="write" data-member="{$id}" data-name="{$name}"></div></div>
 
-<script src="https://songsuyoun.github.io/thejsoo.github.io/review/widget/jsoo-review.js" data-api="https://jsoo-review.<계정>.workers.dev" defer></script>
+<script src="https://songsuyoun.github.io/thejsoo.github.io/review/widget/jsoo-review.js" data-api="https://jsoo-review.so0474.workers.dev" defer></script>
 ```
 
 ## 운영 규칙 (대표 확정)

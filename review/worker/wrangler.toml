@@ -14,7 +14,7 @@ ALLOWED_ORIGINS = "https://thejsoo.com,https://www.thejsoo.com,https://m.thejsoo
 [[d1_databases]]
 binding = "DB"
 database_name = "jsoo-review"
-database_id = "REPLACE_AFTER_SIGNUP"
+database_id = "f81b5856-fad4-46f5-952c-e7961825a1a8"
 
 [[r2_buckets]]
 binding = "PHOTOS"

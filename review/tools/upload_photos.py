@@ -9,7 +9,7 @@
   - 이미 올라간 사진은 건너뛰어서, 중간에 끊겨도 다시 실행하면 이어서 올라가요.
   - 원본은 건드리지 않아요. (원본 백업은 구글 드라이브에 따로 보관)
 """
-import argparse, csv, io, os, sys, zlib, concurrent.futures as cf
+import argparse, csv, io, os, sys, time, zlib, concurrent.futures as cf
 
 MAX_W, MAX_H, QUALITY = 1200, 1600, 82
 
@@ -25,7 +25,8 @@ def load_bytes(path):
 
 
 def shrink(data):
-    from PIL import Image, ImageOps
+    from PIL import Image, ImageOps, ImageFile
+    ImageFile.LOAD_TRUNCATED_IMAGES = True  # 끝이 조금 잘린 원본도 보이는 만큼 올림
     im = Image.open(io.BytesIO(data))
     im = ImageOps.exif_transpose(im).convert('RGB')
     im.thumbnail((MAX_W, MAX_H))
@@ -40,6 +41,7 @@ def main():
     ap.add_argument('--src', required=True)
     ap.add_argument('--bucket', default='jsoo-review-photos')
     ap.add_argument('--workers', type=int, default=8)
+    ap.add_argument('--max-seconds', type=int, default=0, help='이 시간(초)이 지나면 멈춤. 다시 실행하면 이어서 올라감')
     a = ap.parse_args()
     import boto3
     s3 = boto3.client('s3', endpoint_url=f"https://{os.environ['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
@@ -52,8 +54,11 @@ def main():
     rows = [r for r in csv.DictReader(open(a.keys, encoding='utf-8-sig')) if r['r2_key'] not in have]
     print(f'올릴 사진 {len(rows):,}개 (이미 있는 {len(have):,}개는 건너뜀)')
     fails = []
+    t0 = time.time()
 
     def one(r):
+        if a.max_seconds and time.time() - t0 > a.max_seconds:
+            return 'skip'
         p = os.path.join(a.src, r['local_file'])
         if not os.path.exists(p):
             return f"없음 {r['local_file']}"
@@ -69,6 +74,8 @@ def main():
     with cf.ThreadPoolExecutor(a.workers) as ex:
         for res in ex.map(lambda r: _safe(one, r), rows):
             done += 1
+            if res == 'skip':
+                continue
             if res:
                 fails.append(res)
             if done % 500 == 0:
