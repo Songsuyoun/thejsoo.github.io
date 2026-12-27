@@ -166,7 +166,7 @@
     function load(reset) {
       if (reset) { state.offset = 0; list.innerHTML = ''; }
       moreWrap.innerHTML = '';
-      var p = Object.assign({}, base, { sort: state.sort, photo: state.photo, age: state.age, height: state.height, weight: state.weight, offset: state.offset, limit: 10 });
+      var p = Object.assign({}, base, { sort: state.sort, photo: state.photo, age: state.age, height: state.height, weight: state.weight, offset: state.offset, limit: state.offset ? (opt.moreSize || 10) : (opt.firstSize || 10) });
       return get('/api/reviews', p).then(function (d) {
         if (!d.items.length && !state.offset) list.appendChild(empty);
         d.items.forEach(function (r) { list.appendChild(reviewRow(r, opt)); });
@@ -211,7 +211,7 @@
         grid.length ? h('div', { class: 'jr-grid-wrap' }, [h('div', { class: 'jr-grid-head' }, [h('span', { text: '포토 리뷰 ' + fmt(s.photo_count) }),
           h('button', { type: 'button', class: 'jr-link', text: '사진 전체보기', onclick: function () { photoWall(pno); } })]), h('div', { class: 'jr-grid' }, grid)]) : h('div'));
     }).catch(function () { sum.remove(); });
-    reviewList(root, { product: pno }, {});
+    reviewList(root, { product: pno }, { firstSize: 6, moreSize: 6 });  // 상품 상세: 처음 6개, 더보기 누를 때마다 6개씩
   }
 
   // 사진 모아보기 (상품 또는 전체)
