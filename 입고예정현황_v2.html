@@ -105,17 +105,28 @@ table.batch tr.active-row td{font-weight:500}
 </main>
 
 <script>
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbzN2rrRaBMhGm25PBL4R5a1tnJNGwFIgCAx6TG0Jl9QGgylSR80RPb3s_JJXZ5Nh7UA/exec';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbz1kR_wFxI3Hd3o9KwLvvti9IQcstZjaLzNgSkIJ9l3BA4S7VFGqfaKdr1Z1natPj0wZA/exec';
 const SHEET_ID = '110XEaEGfJV4-yaEq3igNrGq-rjkhd2q86GLn0fup1_c';
 
 let allProducts = [];
+
+function parseGvizVal(cell) {
+  if (!cell) return '';
+  if (cell.v === null || cell.v === undefined) return '';
+  if (typeof cell.v === 'string' && cell.v.startsWith('Date(')) {
+    const m = cell.v.match(/Date\((\d+),(\d+),(\d+)/);
+    if (m) return m[1] + '-' + String(parseInt(m[2])+1).padStart(2,'0') + '-' + m[3].padStart(2,'0');
+  }
+  if (cell.f) return cell.f;
+  return String(cell.v);
+}
 
 function loadData() {
   const cb = 'cb_' + Date.now();
   window[cb] = function(resp) {
     delete window[cb];
     document.getElementById('loading').style.display = 'none';
-    if (resp && resp.data) {
+    if (resp && resp.data && resp.data.length > 0) {
       processData(resp.data);
     } else {
       loadViaSheets();
@@ -132,7 +143,9 @@ function loadViaSheets() {
   const url = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:json&sheet=' + encodeURIComponent('선주문회차');
   fetch(url).then(r => r.text()).then(text => {
     document.getElementById('loading').style.display = 'none';
-    const json = JSON.parse(text.match(/google\.visualization\.Query\.setResponse\(([\s\S]+)\)/)[1]);
+    const m = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]+)\)/);
+    if (!m) throw new Error('parse fail');
+    const json = JSON.parse(m[1]);
     const rows = json.table.rows;
     const data = rows.map(r => ({
       supplier: r.c[0]?.v || '',
@@ -141,16 +154,16 @@ function loadViaSheets() {
       color: r.c[3]?.v || '',
       size: r.c[4]?.v || '',
       batch: parseInt(r.c[5]?.v) || 1,
-      order_date: r.c[6]?.v || '',
+      order_date: parseGvizVal(r.c[6]),
       order_qty: parseInt(r.c[7]?.v) || 0,
       received_qty: parseInt(r.c[8]?.v) || 0,
       remaining_qty: parseInt(r.c[9]?.v) || 0,
-      expected_date: r.c[10]?.v || '',
+      expected_date: parseGvizVal(r.c[10]),
       prev_dates: r.c[11]?.v || ''
     }));
     processData(data);
-  }).catch(() => {
-    document.getElementById('loading').textContent = '데이터 로드 실패';
+  }).catch(e => {
+    document.getElementById('loading').innerHTML = '데이터 로드 실패<br><small style="color:#aaa">Google Sheets 공유 설정을 확인해주세요</small>';
   });
 }
 
