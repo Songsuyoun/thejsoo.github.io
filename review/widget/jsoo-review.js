@@ -248,7 +248,6 @@
   // ---------- 전체 리뷰 게시판 ----------
   function totalMode(root) {
     var queenBox = h('section', { class: 'jr-queens' });
-    var countEl = h('span', { class: 'jr-count' });
     root.append(
       h('section', { class: 'jr-hero' }, [
         h('div', { class: 'jr-hero-img', 'data-slot': 'queen-hero' }),
@@ -264,7 +263,7 @@
           '상품 수령 후 20일 이상 지난 후기', '1만원 이하 상품의 후기', '착용 사진이 같은 포토 후기는 적립금 1회만 지급',
           '반품·시즌오프·품절된 상품의 후기', '비방글이나 게시판 성격과 관계없는 글은 이동 또는 삭제됩니다'].map(function (t) { return h('li', { text: t }); }))]),
       ]),
-      h('div', { class: 'jr-head' }, [h('h2', { class: 'jr-title' }, ['All Review ', countEl])]));
+      h('div', { class: 'jr-head' }, [h('h2', { class: 'jr-title' }, ['Review'])]));
     var fixedHero = root.getAttribute('data-hero-img');  // 쇼핑몰에서 정한 대표 사진이 있으면 그걸 씀
     if (fixedHero) root.querySelector('.jr-hero-img').appendChild(h('img', { src: fixedHero, alt: '' }));
     get('/api/queens').then(function (d) {
@@ -280,7 +279,7 @@
             h('span', { class: 'jr-date', text: [r.name, r.height].filter(Boolean).join(' · ') })]);
         })));
     }).catch(function () { queenBox.remove(); });
-    reviewList(root, {}, { showProduct: true, onTotal: function (n) { if (!countEl.textContent) get('/api/summary', {}).then(function (s) { countEl.textContent = fmt(s.count); }); } });
+    reviewList(root, {}, { showProduct: true });
   }
 
   // ---------- 리뷰 작성 ----------
