@@ -153,7 +153,7 @@ async function mainView() {
           r.status !== 'show' ? el('button', { class: 'primary', text: '노출하기', onclick: () => save({ status: 'show', reward_status: r.reward_status === 'none' && !r.naver ? 'pending' : undefined }, '노출했어요') }) : null,
           r.status !== 'hide' ? el('button', { class: 'danger', text: '숨기기', onclick: () => confirm('이 리뷰를 숨길까요? (반품 후 악성 리뷰 등)') && save({ status: 'hide' }, '숨겼어요') }) : null]),
         el('span', { class: 'muted', text: '적립금 ' + ({ none: '없음', pending: '지급 대기', paid: '지급 완료', skip: '지급 안 함' }[r.reward_status] || '') + (r.reward ? ' · ' + r.reward.toLocaleString() + '원' : '') + (r.naver ? ' · 네이버페이 리뷰는 0원' : '') }),
-        r.naver ? null : el('div', { class: 'row' }, [reward, el('button', { text: '추천 ' + guess.toLocaleString(), title: '사진·글자 수 기준 추천 금액', onclick: () => { reward.value = guess; } })]),
+        r.naver ? null : el('div', { class: 'row' }, [reward, el('button', { text: '추천 ' + guess.toLocaleString(), style: 'white-space:nowrap;flex:none', title: '사진·글자 수 기준 추천 금액', onclick: () => { reward.value = guess; } })]),
         r.naver ? null : el('div', { class: 'row' }, [
           el('button', { text: '지급 완료', onclick: () => save({ reward: +reward.value || 0, reward_status: 'paid' }, '지급 완료로 표시했어요') }),
           el('button', { text: '지급 안 함', onclick: () => save({ reward_status: 'skip' }, '지급 안 함으로 표시했어요') })]),
