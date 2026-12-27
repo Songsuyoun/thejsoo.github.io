@@ -108,7 +108,8 @@ async function mainView() {
   const queenMonth = el('input', { type: 'month', value: lastMonth(), title: '리뷰퀸 선정 월' });
   app.append(stats, el('div', { class: 'filters' }, [q, sort, photo,
     el('button', { text: '검색', onclick: () => { st.q = q.value.trim(); load(true); } }),
-    el('span', { class: 'muted', text: '리뷰퀸 선정 월' }), queenMonth]), list, more);
+    el('span', { class: 'muted', text: '리뷰퀸 선정 월' }), queenMonth,
+    el('button', { text: '상품 묶음 관리', title: '자켓·슬랙스·세트처럼 리뷰를 함께 보여줄 상품 묶기', onclick: groupsView })]), list, more);
 
   const cards = [
     ['pending', '확인 기다림', s => s.pending, { status: 'pending', reward: '', queen: '' }],
@@ -205,6 +206,50 @@ async function mainView() {
   await drawStats();
   drawNaver();
   load(true);
+}
+
+// ---------- 상품 묶음 관리: 묶인 상품끼리 리뷰·별점·사진을 함께 보여줌 ----------
+async function groupsView() {
+  app.innerHTML = '';
+  const picked = new Map();
+  const pickBox = el('div', { class: 'meta' });
+  const results = el('div', { class: 'list' });
+  const groups = el('div', { class: 'list' });
+  const q = el('input', { type: 'text', class: 'grow', placeholder: '상품명 또는 상품번호로 검색 (예: 더라인)', onkeydown: e => { if (e.key === 'Enter') search(); } });
+  const drawPick = () => {
+    pickBox.innerHTML = '';
+    pickBox.append(el('b', { text: '고른 상품 ' + picked.size + '개' }));
+    picked.forEach((name, no) => pickBox.append(el('span', { class: 'tag', text: no + ' ' + name.slice(0, 24) + ' ✕', style: 'cursor:pointer', onclick: () => { picked.delete(no); drawPick(); } })));
+    if (picked.size >= 2) pickBox.append(el('button', { class: 'primary', text: '이 상품들 묶기', onclick: async () => {
+      try { await api('/api/admin/groups', { method: 'POST', body: JSON.stringify({ product_nos: [...picked.keys()], who }) }); toast('묶었어요'); picked.clear(); drawPick(); drawGroups(); }
+      catch (e) { toast(e.message); } } }));
+  };
+  async function search() {
+    const v = q.value.trim(); if (!v) return;
+    const d = await api('/api/admin/products?q=' + encodeURIComponent(v));
+    results.innerHTML = '';
+    if (!d.items.length) results.append(el('p', { class: 'muted', text: '리뷰가 있는 상품 중에 찾는 상품이 없어요.' }));
+    d.items.forEach(it => results.append(el('div', { class: 'rv', style: 'display:flex;gap:12px;align-items:center;padding:10px 14px' }, [
+      el('span', { text: '#' + it.product_no }), el('b', { class: 'grow', text: it.name || '(상품명 없음)' }), el('span', { class: 'muted', text: '리뷰 ' + it.n + '개' + (it.group_id ? ' · 묶음 ' + it.group_id : '') }),
+      el('button', { text: picked.has(it.product_no) ? '고름' : '고르기', onclick: e => { picked.set(it.product_no, it.name || ''); e.target.textContent = '고름'; drawPick(); } })])));
+  }
+  async function drawGroups() {
+    const d = await api('/api/admin/groups');
+    groups.innerHTML = '';
+    groups.append(el('p', { class: 'muted', text: '묶음 ' + d.items.length + '개 · 묶인 상품 중 어느 상세에서 봐도 묶음 전체 리뷰가 나와요. (리뷰는 원래 상품에 그대로 있어요)' }));
+    d.items.forEach(g => groups.append(el('div', { class: 'rv', style: 'display:block;padding:12px 14px' }, [
+      el('div', { class: 'meta' }, [el('b', { text: '묶음 ' + g.group_id }), el('span', { class: 'muted', text: '리뷰 합계 ' + g.total.toLocaleString() + '개' }),
+        el('button', { text: '여기에 상품 추가', onclick: async () => {
+          if (!picked.size) { toast('위에서 상품을 먼저 골라 주세요'); return; }
+          try { await api('/api/admin/groups', { method: 'POST', body: JSON.stringify({ group_id: g.group_id, product_nos: [...picked.keys(), ...g.products.map(p => p.product_no)], who }) }); picked.clear(); drawPick(); toast('추가했어요'); drawGroups(); } catch (e) { toast(e.message); } } })]),
+      ...g.products.map(p => el('div', { class: 'meta' }, [el('span', { text: '#' + p.product_no }), el('span', { text: p.name || '(상품명 없음)' }), el('span', { class: 'muted', text: '리뷰 ' + p.n + '개' }),
+        el('button', { class: 'danger', text: '묶음에서 빼기', onclick: async () => {
+          if (!confirm('#' + p.product_no + ' 상품을 이 묶음에서 뺄까요?')) return;
+          try { await api('/api/admin/groups/' + p.product_no + '?who=' + encodeURIComponent(who), { method: 'DELETE' }); toast('뺐어요'); drawGroups(); } catch (e) { toast(e.message); } } })]))])));
+  }
+  app.append(el('div', { class: 'filters' }, [el('button', { text: '← 리뷰 목록으로', onclick: mainView }), el('b', { text: '상품 묶음 관리' })]),
+    el('div', { class: 'filters' }, [q, el('button', { text: '검색', onclick: search })]), pickBox, results, groups);
+  drawPick(); drawGroups().catch(e => toast(e.message));
 }
 
 function zoom(p) {
