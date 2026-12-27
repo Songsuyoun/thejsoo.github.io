@@ -225,9 +225,7 @@
         h('div', { class: 'jr-wall-head' }, [h('h3', { text: 'Photo Review' }), h('button', { type: 'button', class: 'jr-lb-close', 'aria-label': '닫기', text: '×', onclick: close })]),
         grid, more]),
     ]);
-    var box = ov.querySelector('.jr-wall-box');
-    // 아래로 내리면 사진이 자동으로 계속 나옴 (더보기 안 눌러도 됨)
-    box.addEventListener('scroll', function () { if (box.scrollTop + box.clientHeight >= box.scrollHeight - 400) load(); });
+
     var busy = false, done = false, N = 60;
     function load() {
       if (busy || done) return;
@@ -240,7 +238,7 @@
         });
         offset += d.items.length;
         if (d.items.length < N) done = true;
-        else if (box.scrollHeight <= box.clientHeight + 300) load();  // 화면이 덜 찼으면 바로 이어서
+        else more.appendChild(moreBtn(load));  // 카테고리와 같은 네모 '더보기' (하단 가운데)
       }).catch(function () { busy = false; });
     }
     function openReview(id, seq) {
@@ -427,10 +425,10 @@
 .jr-photos{display:flex;gap:6px;flex-wrap:wrap}\
 .jr-ph{width:120px;aspect-ratio:3/4;border:0;padding:0;background:#efebe6;overflow:hidden}.jr-ph img,.jr-ph video{width:100%;height:100%;object-fit:cover;display:block}\
 .jr-like{background:none;border:.5px solid #ddd;height:32px;padding:0 12px;font-size:12px;color:#555;border-radius:2px}\
-#jsoo-review .jr-more-wrap{margin:0;padding:64px 20px 110px;text-align:center}\
-#jsoo-review button.jr-more{display:block;box-sizing:border-box;width:100%;max-width:360px;height:48px;margin:0 auto;padding:0;border:1px solid #111;border-radius:0;background:#fff;font-family:inherit;font-size:13px;line-height:46px;font-weight:400;letter-spacing:normal;color:#111;cursor:pointer}\
-#jsoo-review button.jr-more:hover{background:#111;color:#fff}\
-#jsoo-review button.jr-more:disabled{background:#fff;color:#8a8580;border-color:#d9d4cf;cursor:default}\
+#jsoo-review .jr-more-wrap,.jr-lb .jr-more-wrap{margin:0;padding:64px 20px 110px;text-align:center}\
+#jsoo-review button.jr-more,.jr-lb button.jr-more{display:block;box-sizing:border-box;width:100%;max-width:360px;height:48px;margin:0 auto;padding:0;border:1px solid #111;border-radius:0;background:#fff;font-family:inherit;font-size:13px;line-height:46px;font-weight:400;letter-spacing:normal;color:#111;cursor:pointer}\
+#jsoo-review button.jr-more:hover,.jr-lb button.jr-more:hover{background:#111;color:#fff}\
+#jsoo-review button.jr-more:disabled,.jr-lb button.jr-more:disabled{background:#fff;color:#8a8580;border-color:#d9d4cf;cursor:default}.jr-lb .jr-more-wrap{padding:40px 20px 16px}\
 .jr-empty{padding:48px 0;text-align:center;color:#888}.jr-foot{text-align:center;color:#888;margin-top:24px}\
 .jr-lb{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px}\
 .jr-lb-box{background:#fff;width:min(1100px,100%);max-height:90vh;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);overflow:hidden;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:12px;letter-spacing:.5px;color:#111}\
