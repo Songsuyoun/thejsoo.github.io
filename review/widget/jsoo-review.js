@@ -190,6 +190,9 @@
       head.querySelector('.jr-count').textContent = fmt(s.count);
       var tab = document.querySelector('[data-jsoo-review-count]');
       if (tab) tab.textContent = fmt(s.count);
+      // 쇼핑몰 화면의 '리뷰 (n)' 숫자도 새 리뷰 개수로 맞춤
+      window.JSOO_REVIEW_COUNT = s.count;
+      document.querySelectorAll('.jsoo-review-count').forEach(function (e) { e.textContent = String(s.count); });
       if (!s.count) { sum.remove(); return; }
       var bars = s.size ? [['작아요', s.size.small], ['정사이즈', s.size.fit], ['커요', s.size.large]].map(function (x) {
         return h('div', { class: 'jr-barrow' + (x[1] === Math.max(s.size.small, s.size.fit, s.size.large) ? ' top' : '') }, [
