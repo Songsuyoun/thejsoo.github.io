@@ -51,8 +51,7 @@
   }
   function fmt(n) { return Number(n || 0).toLocaleString('ko-KR'); }
   function moreBtn(onClick) {
-    var b = h('button', { type: 'button', class: 'jr-more', 'aria-label': '리뷰 더보기', onclick: onClick }, ['more']);
-    b.insertAdjacentHTML('beforeend', '<svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="#999" stroke-width="1" aria-hidden="true"><path d="M1 1L5 5L9 1"/></svg>');
+    var b = h('button', { type: 'button', class: 'jr-more', 'aria-label': '리뷰 더보기', onclick: onClick }, ['더보기']);  // 카테고리 '더보기' 버튼과 같은 모양
     return h('div', { class: 'jr-more-wrap' }, [b]);
   }
   function select(label, opts, onChange) {
@@ -420,8 +419,10 @@
 .jr-photos{display:flex;gap:6px;flex-wrap:wrap}\
 .jr-ph{width:120px;aspect-ratio:3/4;border:0;padding:0;background:#efebe6;overflow:hidden}.jr-ph img,.jr-ph video{width:100%;height:100%;object-fit:cover;display:block}\
 .jr-like{background:none;border:.5px solid #ddd;height:32px;padding:0 12px;font-size:12px;color:#555;border-radius:2px}\
-.jr-more-wrap{display:flex;justify-content:center;padding-top:48px}\
-.jr-more{width:160px;height:48px;border:.5px solid #d9d9d9;background:#fff;color:#575757;font-size:13px;font-weight:300;display:flex;align-items:center;justify-content:center;gap:8px}\
+#jsoo-review .jr-more-wrap{margin:0;padding:64px 20px 110px;text-align:center}\
+#jsoo-review button.jr-more{display:block;box-sizing:border-box;width:100%;max-width:360px;height:48px;margin:0 auto;padding:0;border:1px solid #111;border-radius:0;background:#fff;font-family:inherit;font-size:13px;line-height:46px;font-weight:400;letter-spacing:normal;color:#111;cursor:pointer}\
+#jsoo-review button.jr-more:hover{background:#111;color:#fff}\
+#jsoo-review button.jr-more:disabled{background:#fff;color:#8a8580;border-color:#d9d4cf;cursor:default}\
 .jr-empty{padding:48px 0;text-align:center;color:#888}.jr-foot{text-align:center;color:#888;margin-top:24px}\
 .jr-lb{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px}\
 .jr-lb-box{background:#fff;width:min(1100px,100%);max-height:90vh;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);overflow:hidden;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:12px;letter-spacing:.5px;color:#111}\
