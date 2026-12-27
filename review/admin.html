@@ -196,7 +196,7 @@ async function mainView() {
           e.target.disabled = true;
           try { const r = await api('/api/admin/sync-naver', { method: 'POST' }); toast('새 구매평 ' + r.added + '건'); drawNaver(); drawStats(); load(true); } catch (x) { toast(x.message); }
           e.target.disabled = false;
-        } }) : null);
+        } }) : '');
     } catch (e) {}
   }
   await drawStats();
