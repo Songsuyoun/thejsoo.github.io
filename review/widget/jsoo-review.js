@@ -266,10 +266,12 @@
           '반품·시즌오프·품절된 상품의 후기', '비방글이나 게시판 성격과 관계없는 글은 이동 또는 삭제됩니다'].map(function (t) { return h('li', { text: t }); }))]),
       ]),
       h('div', { class: 'jr-head' }, [h('h2', { class: 'jr-title' }, ['All Review ', countEl])]));
+    var fixedHero = root.getAttribute('data-hero-img');  // 쇼핑몰에서 정한 대표 사진이 있으면 그걸 씀
+    if (fixedHero) root.querySelector('.jr-hero-img').appendChild(h('img', { src: fixedHero, alt: '' }));
     get('/api/queens').then(function (d) {
       if (!d.items.length) { queenBox.remove(); return; }
       var heroImg = d.items[0].photos[0];
-      if (heroImg) root.querySelector('.jr-hero-img').appendChild(h('img', { src: img(heroImg.url), alt: '' }));
+      if (heroImg && !fixedHero) root.querySelector('.jr-hero-img').appendChild(h('img', { src: img(heroImg.url), alt: '' }));
       queenBox.append(h('div', { class: 'jr-head' }, [h('h2', { class: 'jr-title', text: "This Month's Queen" }), h('span', { class: 'jr-sub', text: d.month.replace('-', '년 ') + '월 · 이달의 리뷰퀸' })]),
         h('div', { class: 'jr-qgrid' }, d.items.map(function (r) {
           return h('button', { type: 'button', class: 'jr-qcard', onclick: function () { lightbox(r, 0); } }, [
