@@ -56,3 +56,15 @@ CREATE TABLE IF NOT EXISTS product_groups (
   name TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pg_group ON product_groups (group_id);
+
+-- 읽는 양 줄이기용 목차(인덱스) — 무료 한도(하루 500만 줄) 안에서 돌도록
+CREATE INDEX IF NOT EXISTS idx_rv_member ON reviews(member_id);
+CREATE INDEX IF NOT EXISTS idx_rv_reward ON reviews(reward_status);
+CREATE INDEX IF NOT EXISTS idx_rv_created ON reviews(created_at);
+CREATE INDEX IF NOT EXISTS idx_rv_recent ON reviews(status, sink, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_rv_best ON reviews(status, sink, (queen_month IS NULL), (photo_count = 0), likes DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_rv_rating ON reviews(status, sink, rating DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ph_review_seq ON photos(review_id, seq);
+
+-- 자주 보는 결과를 저장해 두는 칸. scope 'w' = 리뷰가 바뀌면 지움, 't' = 시간이 지나면 새로 계산
+CREATE TABLE IF NOT EXISTS api_cache (k TEXT PRIMARY KEY, body TEXT NOT NULL, exp INTEGER NOT NULL, scope TEXT NOT NULL DEFAULT 'w');

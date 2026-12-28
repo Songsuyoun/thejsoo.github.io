@@ -9,12 +9,14 @@ const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env0, ctx) {
     const url = new URL(req.url);
-    const cors = corsHeaders(req, env);
+    const cors = corsHeaders(req, env0);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    const env = meter(env0);
     try {
-      const res = await route(req, env, url);
+      const res = await cachedRoute(req, env, url, ctx);
+      res.headers.set('X-Rows-Read', String(env.__rows.n));  // 이 요청에서 DB를 몇 줄 읽었는지 (점검용)
       for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
       return res;
     } catch (e) {
@@ -27,11 +29,88 @@ export default {
   // 1시간마다 자동 실행 (wrangler.toml 의 crons)
   async scheduled(event, env, ctx) {
     if (!env.CAFE24_CLIENT_ID) return;
-    ctx.waitUntil(syncNaver(env).catch(async e => {
+    ctx.waitUntil(syncNaver(env).then(r => r && r.added > 0 ? clearCache(env) : null).catch(async e => {
       await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('naver_sync_error', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(kstNow() + ' ' + e.message).run();
     }));
   },
 };
+
+// ---------- 읽는 양 줄이기 ----------
+// DB를 몇 줄 읽었는지 세는 포장 (Cloudflare 무료 한도: 하루 500만 줄)
+function meter(env) {
+  const box = { n: 0 };
+  const add = r => { box.n += (r && r.meta && r.meta.rows_read) || 0; return r; };
+  const wrapStmt = st => ({
+    bind: (...a) => wrapStmt(st.bind(...a)),
+    all: () => st.all().then(add),
+    run: () => st.run().then(add),
+    raw: o => st.raw(o),
+    first: async col => { const r = add(await st.all()); const row = r.results[0]; return row === undefined ? null : col ? row[col] : row; },
+    __st: st,
+  });
+  const DB = {
+    prepare: sql => wrapStmt(env.DB.prepare(sql)),
+    batch: list => env.DB.batch(list.map(x => x.__st || x)).then(rs => { rs.forEach(add); return rs; }),
+    exec: sql => env.DB.exec(sql),
+  };
+  return Object.assign(Object.create(env), { DB, __rows: box, __raw: env });
+}
+
+// 손님 화면에서 자주 여는 결과는 DB에 저장해 두고 다시 씀 (한 번 읽기 = 1줄)
+// 리뷰가 새로 들어오거나 바뀌면(POST·DELETE) 저장해 둔 것을 지워서 바로 새로 보이게 함
+const CACHE_PUBLIC = new Set(['/api/reviews', '/api/summary', '/api/photos', '/api/queens']);
+async function cachedRoute(req, env, url, ctx) {
+  const p = url.pathname.replace(/\/+$/, '');
+  const isGet = req.method === 'GET';
+  const cacheable = isGet && (CACHE_PUBLIC.has(p) || /^\/api\/reviews\/\d+$/.test(p) || (p.startsWith('/api/admin/') && ['/api/admin/reviews', '/api/admin/stats', '/api/admin/groups'].includes(p)));
+  if (cacheable) {
+    if (p.startsWith('/api/admin/')) checkAdmin(req, env);
+    const sp = new URLSearchParams(url.search); sp.sort();
+    const key = p + '?' + sp.toString();
+    const hit = await env.DB.prepare('SELECT body FROM api_cache WHERE k = ? AND exp > ?').bind(key, Date.now()).first('body');
+    if (hit) return new Response(hit, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'X-Cache': 'HIT' } });
+    const res = await route(req, env, url);
+    if (res.status === 200) {
+      const body = await res.clone().text();
+      // 전체 리뷰 요약(4만 개 계산)은 6시간마다, 나머지는 리뷰가 바뀔 때까지 하루 동안 저장
+      const total = p === '/api/summary' && !url.searchParams.get('product');
+      const ttl = total ? 6 * 3600e3 : 24 * 3600e3;
+      const put = env.DB.prepare('INSERT INTO api_cache (k, body, exp, scope) VALUES (?, ?, ?, ?) ON CONFLICT(k) DO UPDATE SET body = excluded.body, exp = excluded.exp, scope = excluded.scope')
+        .bind(key, body, Date.now() + ttl, total ? 't' : 'w').run().catch(() => {});
+      ctx && ctx.waitUntil ? ctx.waitUntil(put) : await put;
+    }
+    res.headers.set('X-Cache', 'MISS');
+    return res;
+  }
+  const res = await route(req, env, url);
+  if (!isGet && res.status < 400) {
+    // 바뀐 리뷰의 상품(과 묶음 상품) 화면만 지우고, 다른 상품 화면은 그대로 둠
+    let id = (p.match(/^\/api\/(?:admin\/)?reviews\/(\d+)/) || [])[1];
+    if (!id && p === '/api/reviews') id = await res.clone().json().then(d => d && d.id).catch(() => null);
+    let prod = null;
+    if (id) prod = await env.DB.prepare('SELECT product_no FROM reviews WHERE id = ?').bind(+id).first('product_no');
+    await clearCache(env, prod);
+  }
+  return res;
+}
+async function clearCache(env, productNo) {
+  if (productNo) {
+    const list = await groupList(env, +productNo);
+    const likes = list.map(() => "k LIKE ? OR k LIKE ?").join(' OR ');
+    const args = list.flatMap(n => ['%product=' + n + '&%', '%product=' + n]);
+    await env.DB.prepare(`DELETE FROM api_cache WHERE scope = 'w' AND (k NOT LIKE '%product=%' OR ${likes})`).bind(...args).run().catch(() => {});
+  } else {
+    await env.DB.prepare("DELETE FROM api_cache WHERE scope = 'w'").run().catch(() => {});
+  }
+}
+// 시간 기준으로만 저장하는 값 (예: 전체 리뷰 수). 리뷰가 바뀌어도 지우지 않음
+async function cachedValue(env, key, ttlMs, fn) {
+  const hit = await env.DB.prepare('SELECT body FROM api_cache WHERE k = ? AND exp > ?').bind(key, Date.now()).first('body');
+  if (hit != null) return JSON.parse(hit);
+  const v = await fn();
+  await env.DB.prepare("INSERT INTO api_cache (k, body, exp, scope) VALUES (?, ?, ?, 't') ON CONFLICT(k) DO UPDATE SET body = excluded.body, exp = excluded.exp").bind(key, JSON.stringify(v), Date.now() + ttlMs).run().catch(() => {});
+  return v;
+}
 
 async function route(req, env, url) {
   const p = url.pathname.replace(/\/+$/, '');
@@ -78,7 +157,8 @@ async function listReviews(env, q, admin) {
   const args = [];
   if (!admin) where.push("r.status = 'show'");
   else if (q.get('status')) { where.push('r.status = ?'); args.push(q.get('status')); }
-  if (q.get('product')) { where.push(IN_GROUP('r.product_no')); args.push(+q.get('product'), +q.get('product')); }
+  const plist = q.get('product') ? await groupList(env, +q.get('product')) : null;
+  if (plist) where.push(IN_LIST('r.product_no', plist));
   if (q.get('photo') === '1') where.push('r.photo_count > 0');
   for (const k of ['age', 'height', 'weight']) if (q.get(k)) { where.push(`r.${k} = ?`); args.push(q.get(k)); }
   if (q.get('rating')) { where.push('r.rating = ?'); args.push(+q.get('rating')); }
@@ -91,26 +171,44 @@ async function listReviews(env, q, admin) {
   }
   const order = {
     recent: (admin ? '' : 'r.sink, ') + 'r.created_at DESC',
-    best: 'r.sink, r.queen_month IS NULL, r.photo_count = 0, r.likes DESC, r.created_at DESC',
+    best: 'r.sink, (r.queen_month IS NULL), (r.photo_count = 0), r.likes DESC, r.created_at DESC',  // idx_rv_best 와 같은 순서
     rating: 'r.sink, r.rating DESC, r.created_at DESC',
     low: 'r.rating ASC, r.created_at DESC',
   }[q.get('sort') || (admin ? 'recent' : 'best')] || 'r.created_at DESC';
   const limit = Math.min(+q.get('limit') || PAGE, admin ? 200 : 50);
   const offset = Math.max(+q.get('offset') || 0, 0);
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const total = await env.DB.prepare(`SELECT COUNT(*) n FROM reviews r ${w}`).bind(...args).first('n');
-  const rows = (await env.DB.prepare(`SELECT r.* FROM reviews r ${w} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...args, limit, offset).all()).results;
+  const from = plist ? 'reviews r INDEXED BY idx_rv_product' : 'reviews r';
+  let total, rows;
+  if (!admin && !plist) {
+    // 전체 리뷰 게시판: 4만 개를 세지 않고 한 개 더 가져와서 '더보기'가 필요한지만 봄
+    rows = (await env.DB.prepare(`SELECT r.* FROM ${from} ${w} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...args, limit + 1, offset).all()).results;
+    total = offset + rows.length;
+    rows = rows.slice(0, limit);
+  } else {
+    total = await env.DB.prepare(`SELECT COUNT(*) n FROM ${from} ${w}`).bind(...args).first('n');
+    rows = (await env.DB.prepare(`SELECT r.* FROM ${from} ${w} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...args, limit, offset).all()).results;
+  }
   const photos = await photosFor(env, rows.map(r => r.id));
   return json({ total, offset, limit, items: rows.map(r => shape(r, photos[r.id] || [], admin)) });
 }
+
+// 묶음 상품 번호 목록을 먼저 구해서 'product_no IN (1,2,3)' 으로 찾음 → 상품 목차(idx_rv_product)를 확실히 씀
+async function groupList(env, productNo) {
+  const rows = (await env.DB.prepare('SELECT g2.product_no p FROM product_groups g1 JOIN product_groups g2 ON g2.group_id = g1.group_id WHERE g1.product_no = ?').bind(productNo).all()).results;
+  const set = new Set([productNo, ...rows.map(x => x.p)]);
+  return [...set].map(Number).filter(n => Number.isFinite(n));
+}
+const IN_LIST = (col, list) => `${col} IN (${list.map(n => Math.trunc(n)).join(',')})`;
 
 // 상품 묶음: 묶인 상품끼리 리뷰를 함께 보여줌 (리뷰는 원래 상품에 그대로)
 const IN_GROUP = col => `${col} IN (SELECT ? UNION SELECT g2.product_no FROM product_groups g1 JOIN product_groups g2 ON g2.group_id = g1.group_id WHERE g1.product_no = ?)`;
 
 async function summary(env, q) {
   const prod = q.get('product');
-  const w = prod ? "WHERE status = 'show' AND " + IN_GROUP('product_no') : "WHERE status = 'show'";
-  const a = prod ? [+prod, +prod] : [];
+  const plist = prod ? await groupList(env, +prod) : null;
+  const w = plist ? "WHERE status = 'show' AND " + IN_LIST('product_no', plist) : "WHERE status = 'show'";
+  const a = [];
   const s = await env.DB.prepare(`SELECT COUNT(*) n, ROUND(AVG(rating),1) avg, SUM(photo_count > 0) photo_n,
       SUM(rating >= 4) good, SUM(rating=5) r5, SUM(rating=4) r4, SUM(rating=3) r3, SUM(rating<=2) r12,
       SUM(size_eval='small') s_small, SUM(size_eval='fit') s_fit, SUM(size_eval='large') s_large,
@@ -118,8 +216,8 @@ async function summary(env, q) {
       FROM reviews ${w}`).bind(...a).first();
   const sizeN = (s.s_small || 0) + (s.s_fit || 0) + (s.s_large || 0);
   const pct = (x, n) => (n ? Math.round((x || 0) * 100 / n) : null);
-  const recent = await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id FROM photos p JOIN reviews r ON r.id = p.review_id
-      ${prod ? "WHERE r.status = 'show' AND " + IN_GROUP('r.product_no') : "WHERE r.status = 'show'"} AND p.seq = 1 ORDER BY r.sink, r.created_at DESC LIMIT 6`).bind(...a).all();
+  const recent = await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id FROM ${plist ? 'reviews r INDEXED BY idx_rv_product' : 'reviews r'} JOIN photos p ON p.review_id = r.id
+      ${plist ? "WHERE r.status = 'show' AND " + IN_LIST('r.product_no', plist) : "WHERE r.status = 'show'"} AND r.photo_count > 0 AND p.seq = 1 ORDER BY r.sink, r.created_at DESC LIMIT 6`).bind(...a).all();
   return json({
     count: s.n, avg: s.avg || 0, photo_count: s.photo_n || 0,
     satisfied_pct: pct(s.good, s.n),
@@ -134,16 +232,16 @@ async function photoWall(env, q) {
   const prod = q.get('product');
   const limit = Math.min(+q.get('limit') || 24, 60);
   const offset = Math.max(+q.get('offset') || 0, 0);
-  const w = prod ? "r.status = 'show' AND " + IN_GROUP('r.product_no') : "r.status = 'show'";
-  const a = prod ? [+prod, +prod] : [];
-  const rows = (await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id, p.seq FROM photos p JOIN reviews r ON r.id = p.review_id
-      WHERE ${w} ORDER BY r.sink, r.created_at DESC, p.seq LIMIT ? OFFSET ?`).bind(...a, limit, offset).all()).results;
+  const plist = prod ? await groupList(env, +prod) : null;
+  const w = (plist ? "r.status = 'show' AND " + IN_LIST('r.product_no', plist) : "r.status = 'show'") + ' AND r.photo_count > 0';
+  const rows = (await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id, p.seq FROM ${plist ? 'reviews r INDEXED BY idx_rv_product' : 'reviews r'} JOIN photos p ON p.review_id = r.id
+      WHERE ${w} ORDER BY r.sink, r.created_at DESC, p.seq LIMIT ? OFFSET ?`).bind(limit, offset).all()).results;
   return json({ items: rows.map(x => ({ url: imgUrl(x.r2_key), kind: x.kind, review_id: x.review_id, seq: x.seq })) });
 }
 
 async function queens(env, q) {
   let month = q.get('month');
-  if (!month) month = await env.DB.prepare('SELECT MAX(queen_month) m FROM reviews').first('m');
+  if (!month) month = await env.DB.prepare('SELECT queen_month m FROM reviews WHERE queen_month IS NOT NULL ORDER BY queen_month DESC LIMIT 1').first('m');
   if (!month) return json({ month: null, items: [] });
   const rows = (await env.DB.prepare("SELECT * FROM reviews WHERE queen_month = ? AND status = 'show' ORDER BY created_at DESC LIMIT 3").bind(month).all()).results;
   const photos = await photosFor(env, rows.map(r => r.id));
@@ -363,9 +461,16 @@ function checkAdmin(req, env) {
 }
 
 async function adminStats(env) {
-  const s = await env.DB.prepare(`SELECT COUNT(*) total, SUM(status='pending') pending, SUM(status='hide') hidden,
-      SUM(reward_status='pending') reward_pending, SUM(created_at >= date('now','+9 hours','-7 days')) week FROM reviews`).first();
-  return json(s);
+  // 목차(인덱스)로 필요한 줄만 셈. 전체 수는 1시간마다만 다시 셈
+  const one = (sql, ...a) => env.DB.prepare(sql).bind(...a).first('n');
+  const [total, pending, hidden, reward_pending, week] = await Promise.all([
+    cachedValue(env, 'cnt:all', 6 * 3600e3, () => one('SELECT COUNT(*) n FROM reviews')),
+    one("SELECT COUNT(*) n FROM reviews WHERE status = 'pending'"),
+    one("SELECT COUNT(*) n FROM reviews WHERE status = 'hide'"),
+    one("SELECT COUNT(*) n FROM reviews WHERE reward_status = 'pending'"),
+    one("SELECT COUNT(*) n FROM reviews WHERE created_at >= date('now','+9 hours','-7 days')"),
+  ]);
+  return json({ total, pending, hidden, reward_pending, week });
 }
 
 async function adminUpdate(req, env, id) {
