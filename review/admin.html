@@ -52,7 +52,7 @@ button:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
-<header><h1>⭐ 리뷰 관리</h1><a href="../index.html">← 자동화 프로그램</a></header>
+<header><h1>⭐ 리뷰 관리</h1><span style="display:flex;gap:14px;align-items:center"><a href="../index.html">← 자동화 프로그램</a><a href="#" id="logout" style="display:none">로그아웃</a></span></header>
 <main id="app"></main>
 <div class="toast" id="toast"></div>
 <script>
@@ -85,6 +85,7 @@ const img = u => /^https?:/.test(u) ? u : API + u;
 
 function loginView(msg) {
   app.innerHTML = '';
+  document.getElementById('logout').style.display = 'none';
   const pw = el('input', { type: 'password', placeholder: '관리자 비밀번호', autocomplete: 'current-password' });
   const nm = el('input', { type: 'text', placeholder: '내 이름 (기록용)', value: who });
   const go = async () => {
@@ -97,7 +98,12 @@ function loginView(msg) {
     el('button', { class: 'primary', text: '들어가기', onclick: go }), msg ? el('p', { class: 'muted', text: msg }) : null]));
 }
 
+document.getElementById('logout').addEventListener('click', e => {
+  e.preventDefault(); sessionStorage.removeItem('jsoo-review-token'); token = '';
+  e.target.style.display = 'none'; loginView('로그아웃했어요.');
+});
 async function mainView() {
+  document.getElementById('logout').style.display = '';
   app.innerHTML = '';
   const stats = el('div', { class: 'stats' });
   const list = el('div', { class: 'list' });
