@@ -373,7 +373,7 @@
       ]),
       queenBox,
       h('section', { class: 'jr-event' }, [
-        h('div', {}, [h('h3', { text: 'Review Event' }), h('p', { class: 'jr-sub', text: '후기를 남겨주시면 적립금을 드려요.' }),
+        h('div', {}, [h('h3', { text: 'Review Reward' }), h('p', { class: 'jr-sub', text: '후기를 남겨주시면 적립금을 드려요.' }),
           h('ul', { class: 'jr-amounts' }, REWARD_TXT.map(function (t) {
             var m = t.match(/^(.*) ([\d,]+)원$/), lab = m[1].split(' + ');  // '착용 사진 + 50자 이상' → 두 줄
             var w = lab[0], cut = w.search(/ \d/); if (cut < 0) cut = w.lastIndexOf(' ');
