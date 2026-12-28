@@ -129,7 +129,7 @@ async function mainView() {
   }
 
   function row(r) {
-    const status = el('span', { class: 'tag ' + r.status, text: { show: '노출', hide: '숨김', pending: '확인 기다림' }[r.status] });
+    const status = el('span', { class: 'tag ' + r.status, text: { show: '노출', hide: '숨김', pending: '확인 기다림', deleted: '고객이 삭제' }[r.status] });
     const reward = el('input', { type: 'text', inputmode: 'numeric', value: r.reward || '', placeholder: '적립금(원)' });
     const save = async (body, msg) => {
       try { const n = await api('/api/admin/reviews/' + r.id, { method: 'POST', body: JSON.stringify({ ...body, who }) }); box.replaceWith(row(n)); toast(msg); drawStats(); }

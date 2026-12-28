@@ -3,7 +3,7 @@
  * 카페24 스킨에 넣는 방법:
  *   <div id="jsoo-review" data-mode="product" data-product="{$product_no}"></div>   ← 상품 상세
  *   <div id="jsoo-review" data-mode="total"></div>                                   ← 전체 리뷰 게시판
- *   <div id="jsoo-review" data-mode="write" data-member="{$id}" data-name="{$name}"></div> ← 리뷰 작성
+ *   <div id="jsoo-review" data-mode="write"></div>                                   ← 리뷰 작성 (로그인은 카페24 암호 토큰으로 확인)
  *   <script src="https://songsuyoun.github.io/thejsoo.github.io/review/widget/jsoo-review.js" data-api="https://jsoo-review.<계정>.workers.dev" defer></script>
  */
 (function () {
@@ -41,13 +41,16 @@
   }
   // 로그인한 회원 아이디: 카페24 프론트 API로 확인 (비로그인이면 '')
   var CAFE24_CLIENT_ID = 'TxaGLjPoPZGrZsMeB9bzYD';
+  // 로그인 확인: 카페24가 암호화해 주는 회원 토큰을 받아 서버로 보냄 (서버가 서명 확인). 비로그인이면 ''
+  var tokenCache = null;
   function getMember(cb) {
-    var done = false, fin = function (id) { if (!done) { done = true; cb(id || ''); } };
+    if (tokenCache && Date.now() - tokenCache.t < 30 * 60e3) return cb(tokenCache.v);
+    var done = false, fin = function (v) { if (!done) { done = true; if (v) tokenCache = { v: v, t: Date.now() }; cb(v || ''); } };
     setTimeout(function () { fin(''); }, 5000);
     try {
       if (!window.CAFE24API) return fin('');
-      window.CAFE24API.init({ client_id: CAFE24_CLIENT_ID, version: '2026-12-01' }).getCustomerIDInfo(function (e, r) {
-        fin(!e && r && r.id && r.id.member_id ? r.id.member_id : '');
+      window.CAFE24API.init({ client_id: CAFE24_CLIENT_ID, version: '2026-12-01' }).getEncryptedMemberId(CAFE24_CLIENT_ID, function (e, r) {
+        fin(!e && r && r.member_id ? String(r.member_id) : '');
       });
     } catch (e) { fin(''); }
   }
@@ -74,6 +77,7 @@
 
   // ---------- 리뷰 한 줄 ----------
   function reviewRow(r, opt) {
+    loadMine();
     var info = [];
     if (r.age) info.push(['연령대', r.age]);
     if (r.weight) info.push(['몸무게', r.weight]);
@@ -98,7 +102,7 @@
       photos.length ? h('div', { class: 'jr-photos' }, photos) : null,
       // '도움돼요'(추천) 버튼은 스냅리뷰 설정처럼 쓰지 않음
     ];
-    return h('article', { class: 'jr-row' }, [
+    var row = h('article', { class: 'jr-row', 'data-id': r.id }, [
       h('div', { class: 'jr-who' }, [
         h('span', { class: 'jr-name', text: r.name }),
         h('span', { class: 'jr-date', text: r.date }),
@@ -107,6 +111,84 @@
       ]),
       h('div', { class: 'jr-body' }, right),
     ]);
+    row._review = r; row._opt = opt;
+    markMine(row);
+    return row;
+  }
+
+  // ---------- 내 리뷰 고치기·지우기 (적립금 지급 전까지, 스냅리뷰와 같음) ----------
+  var mine = null, mineLoaded = false, mineWaiting = [];
+  function loadMine() {
+    if (mine) return;
+    mine = {};
+    getMember(function (tok) {
+      if (!tok) return;
+      get('/api/my-reviews', { token: tok }).then(function (d) {
+        d.items.forEach(function (x) { mine[x.id] = x.editable; });
+        mineLoaded = true; var w = mineWaiting; mineWaiting = []; w.forEach(markMine);
+      }).catch(function () {});
+    });
+  }
+  function markMine(row) {
+    if (!mineLoaded) { mineWaiting.push(row); return; }
+    if (!mine[row.getAttribute('data-id')] || row.querySelector('.jr-mine')) return;
+    row.querySelector('.jr-body').appendChild(mineBar(row));
+  }
+  function mineBar(row) {
+    var bar = h('div', { class: 'jr-mine' });
+    bar.appendChild(h('button', { type: 'button', text: '수정', onclick: function () { editRow(row); } }));
+    bar.appendChild(h('button', { type: 'button', text: '삭제', onclick: function () { askDelete(row, bar); } }));
+    return bar;
+  }
+  function postMine(path, fields) {
+    return new Promise(function (ok, no) {
+      getMember(function (tok) {
+        if (!tok) return no(new Error('로그인 후 이용할 수 있어요'));
+        var fd = new FormData(); fd.append('token', tok);
+        for (var k in fields) fd.append(k, fields[k]);
+        fetch(API + path, { method: 'POST', body: fd }).then(function (r) {
+          return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || '처리하지 못했어요'); ok(d); });
+        }).catch(no);
+      });
+    });
+  }
+  function askDelete(row, bar) {
+    var msg = h('span', { class: 'jr-mine-msg', text: '이 리뷰를 삭제할까요? 삭제하면 되돌릴 수 없어요.' });
+    bar.innerHTML = '';
+    bar.appendChild(msg);
+    bar.appendChild(h('button', { type: 'button', text: '삭제하기', onclick: function () {
+      msg.textContent = '삭제하는 중이에요…';
+      postMine('/api/reviews/' + row.getAttribute('data-id') + '/delete', {}).then(function () {
+        row.innerHTML = ''; row.appendChild(h('p', { class: 'jr-empty', text: '리뷰를 삭제했어요.' }));
+      }).catch(function (e) { msg.textContent = e.message; });
+    } }));
+    bar.appendChild(h('button', { type: 'button', text: '취소', onclick: function () { bar.parentNode.replaceChild(mineBar(row), bar); } }));
+  }
+  function editRow(row) {
+    var r = row._review, body = row.querySelector('.jr-body');
+    var keep = Array.prototype.slice.call(body.childNodes);
+    var rating = r.rating;
+    var starBtns = [1, 2, 3, 4, 5].map(function (n) {
+      return h('button', { type: 'button', class: 'jr-star', 'aria-label': n + '점', text: '★', onclick: function () { rating = n; paint(); } });
+    });
+    function paint() { starBtns.forEach(function (b, i) { b.classList.toggle('on', i < rating); }); }
+    var ta = h('textarea', { class: 'jr-ta', maxlength: '1000', rows: '6' }); ta.value = r.content;
+    var msg = h('p', { class: 'jr-msg' });
+    function restore() { body.innerHTML = ''; keep.forEach(function (n) { body.appendChild(n); }); }
+    body.innerHTML = '';
+    body.appendChild(h('div', { class: 'jr-medit' }, [h('div', { class: 'jr-stars-in' }, starBtns), ta, msg,
+      h('div', { class: 'jr-mine' }, [
+        h('button', { type: 'button', text: '저장', onclick: function () {
+          var text = ta.value.trim();
+          if (text.replace(/\s+/g, '').replace(/[\u3131-\u318E]/g, '').replace(/(.)\1+/g, '$1').length <= 10) { msg.textContent = '리뷰는 띄어쓰기를 빼고 11자 이상 써 주세요.'; return; }
+          msg.textContent = '저장하는 중이에요…';
+          postMine('/api/reviews/' + r.id + '/edit', { content: text, rating: rating }).then(function (d) {
+            r.content = d.content; r.rating = d.rating;
+            var fresh = reviewRow(r, row._opt || {}); row.parentNode.replaceChild(fresh, row);
+          }).catch(function (e) { msg.textContent = e.message; });
+        } }),
+        h('button', { type: 'button', text: '취소', onclick: restore })])]));
+    paint();
   }
 
   // ---------- 사진 크게 보기 ----------
@@ -319,13 +401,12 @@
       root.innerHTML = '';
       root.appendChild(h('div', { class: 'jr-write jr-wnote' }, children.concat(onClose ? [h('p', {}, [h('a', { class: 'jr-link', href: '#', text: '닫기', onclick: function (e) { e.preventDefault(); onClose(); } })])] : [])));
     }
-    var preset = root.getAttribute('data-member') || '';
-    (preset && !/^\{\$/.test(preset) ? function (cb) { cb(preset); } : getMember)(function (member) {
+    getMember(function (member) {
       if (!member) {
         note([h('p', { text: '로그인 후 리뷰를 작성할 수 있어요.' }), h('p', {}, [h('a', { class: 'jr-link', href: '/member/login.html?returnUrl=' + encodeURIComponent(location.pathname + location.search + '#review-write'), text: '로그인하기' })])]);
         return;
       }
-      get('/api/review-check', { member_id: member, product: pno }).then(function (c) {
+      get('/api/review-check', { token: member, product: pno }).then(function (c) {
         if (!c.can) {
           var RMSG = { already: '이 상품은 이미 리뷰를 써 주셨어요. 감사합니다.', blocked: '이 상품은 리뷰를 쓸 수 없는 상품이에요.',
             expired: '리뷰는 배송완료 후 30일까지 쓸 수 있어요.', not_shipped: '상품이 발송된 후부터 리뷰를 쓸 수 있어요.',
@@ -417,7 +498,7 @@
       Promise.all(st.files.map(shrink)).then(function (files) {
         var fd = new FormData();
         fd.append('content', text); fd.append('rating', st.rating); fd.append('product_no', pno);
-        fd.append('member_id', member); fd.append('name', name); fd.append('size_eval', st.size); fd.append('color_eval', st.color);
+        fd.append('token', member); fd.append('name', name); fd.append('size_eval', st.size); fd.append('color_eval', st.color);
         fd.append('product_name', root.getAttribute('data-product-name') || ''); fd.append('option_text', root.getAttribute('data-option') || qs.get('option') || '');
         for (var k in body) fd.append(k, body[k]);
         files.forEach(function (f) { fd.append('photos', f); });
@@ -498,7 +579,7 @@
 .jr-event{display:grid;grid-template-columns:1fr 1fr;gap:64px;padding:40px 0;border-top:1px solid #e5e5e5;border-bottom:1px solid #e5e5e5;margin-bottom:72px}\
 .jr-event h3{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400;font-size:18px;margin:0 0 6px}\
 .jr-amounts{list-style:none;padding:0;margin:14px 0 0}.jr-amounts li{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #e5e5e5}.jr-amounts li:last-child{border:0}\
-.jr-rules summary{font-weight:600;font-size:13px;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid #e5e5e5}.jr-rules summary::-webkit-details-marker{display:none}.jr-rules summary::after{content:"+";font-weight:300;font-size:18px;line-height:1;color:#111}.jr-rules[open] summary::after{content:"\\2212"}.jr-rules ul{padding-left:16px;color:#555;line-height:1.9;margin:12px 0 0}\
+.jr-mine{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}.jr-mine button{background:#fff;border:1px solid #ddd;height:30px;padding:0 12px;font-size:12px;color:#111;cursor:pointer}.jr-mine button:hover{border-color:#111}.jr-mine-msg{font-size:12px;color:#555;margin-right:4px}.jr-medit .jr-ta{width:100%;margin:10px 0 4px}.jr-stars-in .jr-star{background:none;border:0;font-size:20px;color:#ddd;padding:0 2px;cursor:pointer}.jr-stars-in .jr-star.on{color:#111}.jr-msg{font-size:12px;color:#b00;min-height:16px;margin:4px 0}.jr-rules summary{font-weight:600;font-size:13px;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid #e5e5e5}.jr-rules summary::-webkit-details-marker{display:none}.jr-rules summary::after{content:"+";font-weight:300;font-size:18px;line-height:1;color:#111}.jr-rules[open] summary::after{content:"\\2212"}.jr-rules ul{padding-left:16px;color:#555;line-height:1.9;margin:12px 0 0}\
 #jsoo-review .jr-field legend{visibility:visible!important;position:static!important;display:block!important;width:auto!important;height:auto!important;overflow:visible!important;clip:auto!important;font-size:13px!important;line-height:1.5!important;font-weight:600;margin:0 0 10px!important;padding:0!important;color:#111!important;text-indent:0!important}#jsoo-review fieldset.jr-field{border:0;margin:0;padding:0;min-width:0}.jr-wpanel[data-open]{padding:48px 0 56px;border-bottom:1px solid #e5e5e5;scroll-margin-top:90px}.jr-whead{position:relative}#jsoo-review .jr-wclose{position:absolute;right:0;top:-8px;width:36px;height:36px;border:0;background:none;font-size:22px;color:#111}.jr-wnote{text-align:center;gap:10px!important}.jr-wnote p{margin:0}.jr-write{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:28px}.jr-wtitle{text-align:center;font-size:16px;font-weight:600;margin:0}\
 .jr-field{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}.jr-field legend,.jr-label{font-weight:600;margin:0 0 10px;padding:0}\
 .jr-center{align-items:center;text-align:center}.jr-starpick{display:flex;gap:10px}.jr-star{border:0;background:none;font-size:30px;color:#ddd;padding:0}.jr-star.on{color:#111}\

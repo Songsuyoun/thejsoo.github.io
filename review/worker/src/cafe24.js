@@ -123,6 +123,14 @@ export async function syncNaver(env) {
 }
 
 // 상품명 찾기 (새 리뷰에 상품명이 없을 때)
+// 팝업용 상품 정보 (이름·목록 사진·분류)
+export async function productInfo(env, productNo) {
+  try {
+    const p = (await c24get(env, `/admin/products/${productNo}?fields=product_name,list_image,small_image,category`)).product || {};
+    return { name: p.product_name || '', image: p.list_image || p.small_image || '', categories: (p.category || []).map(c => Number(c.category_no)) };
+  } catch (e) { return { name: '', image: '', categories: [] }; }
+}
+
 // 상품이 속한 분류 번호들 (리뷰 작성 금지 분류 확인용)
 export async function productCategories(env, productNo) {
   try {
@@ -154,22 +162,22 @@ function html(msg, status = 200) {
 
 // ---------- 구매 확인: 이 회원이 최근 6개월 안에 이 상품(또는 묶음 상품)을 샀는지 ----------
 // 돌려주는 값: [{ order_id, order_item_code, product_no, option, buyer, ordered_at }] (취소 건 제외)
-export async function findPurchases(env, memberId, productNos) {
-  const want = new Set(productNos.map(Number));
+export async function findPurchases(env, memberId, productNos, days = 180) {
+  const want = productNos ? new Set(productNos.map(Number)) : null;  // null = 모든 상품
   const out = [];
   const day = 86400e3;
   const fmtD = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
-  for (let w = 0; w < 2; w++) {  // 카페24 주문 조회는 기간이 길면 안 돼서 90일씩 두 번
-    const end = Date.now() - w * 90 * day, start = end - 89 * day;
+  for (let w = 0; w < Math.ceil(days / 90); w++) {  // 카페24 주문 조회는 기간이 길면 안 돼서 90일씩 두 번
+    const end = Date.now() - w * 90 * day, start = end - (Math.min(90, days - w * 90) - 1) * day;
     let offset = 0;
     for (let page = 0; page < 5; page++) {
       const d = await c24get(env, `/admin/orders?member_id=${encodeURIComponent(memberId)}&start_date=${fmtD(start)}&end_date=${fmtD(end)}&embed=items&limit=100&offset=${offset}`);
       const orders = d.orders || [];
       for (const o of orders) {
         for (const it of (o.items || [])) {
-          if (!want.has(Number(it.product_no))) continue;
+          if (want && !want.has(Number(it.product_no))) continue;
           out.push({ order_id: o.order_id, order_item_code: it.order_item_code, product_no: Number(it.product_no),
-            option: it.option_value || '', buyer: o.billing_name || '', ordered_at: o.order_date || '',
+            option: it.option_value || '', buyer: o.billing_name || '', ordered_at: o.order_date || '', product_name: it.product_name || '',
             status: it.order_status || '', shipped_at: it.shipped_date || '', delivered_at: it.delivered_date || '' });
         }
       }

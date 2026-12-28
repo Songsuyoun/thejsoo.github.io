@@ -2,7 +2,7 @@
 // 창고: D1(리뷰 글) = env.DB, R2(사진) = env.PHOTOS
 // 비밀값: ADMIN_TOKEN (직원 관리 화면 비밀번호), ALLOWED_ORIGINS (쉼표 구분)
 
-import { connectUrl, callback, syncNaver, status as cafe24Status, productName, findPurchases, NEW_ID_START, productCategories } from './cafe24.js';
+import { connectUrl, callback, syncNaver, status as cafe24Status, productName, findPurchases, NEW_ID_START, productCategories, productInfo } from './cafe24.js';
 
 const PAGE = 10;
 const MAX_PHOTOS = 5;
@@ -47,6 +47,10 @@ async function route(req, env, url) {
   if (m === 'GET' && oneR) return getOne(env, +oneR[1]);
   const like = p.match(/^\/api\/reviews\/(\d+)\/like$/);
   if (m === 'POST' && like) return likeReview(env, +like[1]);
+  if (m === 'GET' && p === '/api/my-reviews') return myReviews(env, url.searchParams);
+  const mine = p.match(/^\/api\/reviews\/(\d+)\/(edit|delete)$/);
+  if (m === 'POST' && mine) return mine[2] === 'edit' ? editMyReview(req, env, +mine[1]) : deleteMyReview(req, env, +mine[1]);
+  if (m === 'GET' && p === '/api/review-pending') return reviewPending(env, url.searchParams);
   if (m === 'GET' && p === '/cafe24/callback') return callback(env, url);
   if (p.startsWith('/api/admin/')) {
     checkAdmin(req, env);
@@ -153,6 +157,88 @@ async function getOne(env, id) {
   return json(shape(r, ph[id] || [], false));
 }
 
+// ---- 로그인한 회원 확인 ----
+// 고객 화면이 카페24 Front SDK(getEncryptedMemberId)로 받은 암호 토큰(JWT, HS512)을 보내면
+// 앱의 Service Key 로 서명을 확인해서 진짜 회원 아이디를 꺼냄. 아이디만 보내는 건 믿지 않음.
+const TOKEN_MAX_AGE = 6 * 3600;  // 토큰 발급 후 6시간까지 인정
+function b64urlBytes(s) { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+async function memberFrom(env, token) {
+  token = String(token || '').trim();
+  if (!token || !env.CAFE24_SERVICE_KEY) return '';
+  const parts = token.split('.');
+  if (parts.length !== 3) return '';
+  try {
+    const header = JSON.parse(new TextDecoder().decode(b64urlBytes(parts[0])));
+    if (header.alg !== 'HS512') return '';
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.CAFE24_SERVICE_KEY), { name: 'HMAC', hash: 'SHA-512' }, false, ['verify']);
+    const ok = await crypto.subtle.verify('HMAC', key, b64urlBytes(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+    if (!ok) return '';
+    const p = JSON.parse(new TextDecoder().decode(b64urlBytes(parts[1])));
+    if (env.CAFE24_MALL_ID && p.mall_id !== env.CAFE24_MALL_ID) return '';
+    const now = Math.floor(Date.now() / 1000);
+    if (!p.iat || p.iat > now + 300 || now - p.iat > TOKEN_MAX_AGE) return '';
+    return String(p.member_id || '').trim();
+  } catch (e) { return ''; }
+}
+
+// ---- 고객이 자기 리뷰 고치기·지우기 (스냅리뷰처럼 적립금 지급 전까지만) ----
+const EDITABLE = "reward_status IN ('none','pending')";
+async function myReviews(env, q) {
+  const memberId = await memberFrom(env, q.get('token'));
+  if (!memberId) return json({ items: [] });
+  const rows = (await env.DB.prepare(`SELECT id, (${EDITABLE}) editable FROM reviews WHERE member_id = ? AND status IN ('show','pending') ORDER BY id DESC LIMIT 500`).bind(memberId).all()).results;
+  return json({ items: rows.map(r => ({ id: r.id, editable: !!r.editable })) });
+}
+async function ownReview(env, id, memberId) {
+  if (!memberId) throw err(401, '로그인 후 이용할 수 있어요');
+  const r = await env.DB.prepare("SELECT * FROM reviews WHERE id = ? AND member_id = ? AND status IN ('show','pending')").bind(id, memberId).first();
+  if (!r) throw err(404, '리뷰를 찾을 수 없어요');
+  if (!['none', 'pending'].includes(r.reward_status)) throw err(403, '적립금이 지급된 리뷰는 고치거나 지울 수 없어요');
+  return r;
+}
+async function editMyReview(req, env, id) {
+  const f = await req.formData();
+  const memberId = await memberFrom(env, f.get('token'));
+  const r = await ownReview(env, id, memberId);
+  const content = String(f.get('content') || '').trim();
+  if (validLength(content) <= 10) throw err(400, '리뷰는 띄어쓰기를 빼고 11자 이상 써 주세요');
+  if (content.length > 1000) throw err(400, '리뷰는 1,000자까지 쓸 수 있어요');
+  const rating = Math.min(Math.max(+f.get('rating') || r.rating, 1), 5);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE reviews SET content = ?, rating = ?, updated_at = ? WHERE id = ?').bind(content, rating, kstNow(), id),
+    env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, ?, ?, ?)').bind(kstNow(), '고객', id, 'customer_edit', '고객이 리뷰 수정'),
+  ]);
+  return json({ ok: true, content, rating });
+}
+async function deleteMyReview(req, env, id) {
+  const f = await req.formData();
+  const memberId = await memberFrom(env, f.get('token'));
+  await ownReview(env, id, memberId);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE reviews SET status = 'deleted', reward_status = 'skip', updated_at = ? WHERE id = ?").bind(kstNow(), id),
+    env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, ?, ?, ?)').bind(kstNow(), '고객', id, 'customer_delete', '고객이 리뷰 삭제'),
+  ]);
+  return json({ ok: true });
+}
+
+// ---- 리뷰 작성 유도 팝업: 지금 리뷰를 쓸 수 있는 주문 상품 (배송중~배송완료 후 30일) ----
+async function reviewPending(env, q) {
+  const memberId = await memberFrom(env, q.get('token'));
+  if (!memberId || !env.CAFE24_CLIENT_ID) return json({ items: [] });
+  const buys = (await findPurchases(env, memberId, null, 60)).filter(canWriteNow);
+  const used = new Set((await env.DB.prepare("SELECT order_id FROM reviews WHERE member_id = ? AND order_id != ''").bind(memberId).all()).results.map(x => x.order_id));
+  const out = [], seen = new Set();
+  for (const b of buys.sort((a, c) => String(c.ordered_at).localeCompare(String(a.ordered_at)))) {
+    if (used.has(b.order_item_code) || seen.has(b.product_no)) continue;
+    seen.add(b.product_no);
+    const info = await productInfo(env, b.product_no);
+    if (info.categories.some(c => BLOCK_CATEGORIES.includes(c))) continue;
+    out.push({ product_no: b.product_no, name: info.name || b.product_name || '', image: info.image || '', option: b.option });
+    if (out.length >= 3) break;
+  }
+  return json({ items: out });
+}
+
 async function likeReview(env, id) {
   await env.DB.prepare("UPDATE reviews SET likes = likes + 1 WHERE id = ? AND status = 'show'").bind(id).run();
   const n = await env.DB.prepare('SELECT likes FROM reviews WHERE id = ?').bind(id).first('likes');
@@ -165,7 +251,7 @@ async function createReview(req, env) {
   const content = String(f.get('content') || '').trim();
   const rating = Math.min(Math.max(+f.get('rating') || 0, 1), 5);
   const product_no = +f.get('product_no') || null;
-  const member_id = String(f.get('member_id') || '').trim();
+  const member_id = await memberFrom(env, f.get('token'));
   if (validLength(content) <= 10) throw err(400, '리뷰는 띄어쓰기를 빼고 11자 이상 써 주세요');
   if (content.length > 1000) throw err(400, '리뷰는 1,000자까지 쓸 수 있어요');
   if (!product_no) throw err(400, '상품 정보가 없어요');
@@ -262,9 +348,10 @@ const REASON_MSG = {
   not_bought: '이 상품을 구매하신 내역이 없어요',
 };
 async function reviewCheck(env, q) {
-  const memberId = String(q.get('member_id') || '').trim();
+  const memberId = await memberFrom(env, q.get('token'));
   const productNo = +q.get('product') || 0;
-  if (!memberId || !productNo) throw err(400, '회원·상품 정보가 없어요');
+  if (!memberId) throw err(401, '로그인 후 작성할 수 있어요');
+  if (!productNo) throw err(400, '상품 정보가 없어요');
   const v = await verifyPurchase(env, memberId, productNo);
   return json({ can: v.ok, reason: v.reason || null, option: v.ok ? v.item.option : null });
 }
