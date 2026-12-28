@@ -112,7 +112,7 @@
     var row = h('article', { class: 'jr-row', 'data-id': r.id }, [
       h('div', { class: 'jr-who' }, [
         h('span', { class: 'jr-name', text: r.name }),
-        h('span', { class: 'jr-date', text: r.date }),
+        // 작성 날짜는 고객 화면에 보이지 않게 함 (스냅리뷰처럼)
         r.queen ? h('span', { class: 'jr-badge', text: queenLabel(r.queen) }) : null,
         info.length ? h('dl', { class: 'jr-info' }, info.reduce(function (a, x) { return a.concat([h('dt', { text: x[0] }), h('dd', { text: x[1] })]); }, [])) : null,
       ]),
@@ -222,7 +222,7 @@
         h('div', { class: 'jr-lb-right' }, [
           h('button', { type: 'button', class: 'jr-lb-close', 'aria-label': '닫기', text: '×', onclick: close }),
           r.product_name ? h('p', { class: 'jr-lb-prod', text: r.product_name }) : null,
-          h('div', { class: 'jr-line' }, [stars(r.rating), h('span', { class: 'jr-name', text: r.name }), h('span', { class: 'jr-date', text: r.date })]),
+          h('div', { class: 'jr-line' }, [stars(r.rating), h('span', { class: 'jr-name', text: r.name })]),
           r.queen ? h('span', { class: 'jr-badge', text: queenLabel(r.queen) }) : null,
           h('p', { class: 'jr-info-inline', text: [r.age, r.weight, r.height].filter(Boolean).join(' · ') }),
           r.option ? h('p', { class: 'jr-info-inline', text: '구매 ' + r.option }) : null,
