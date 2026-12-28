@@ -376,7 +376,7 @@
         h('div', {}, [h('h3', { text: 'Review Event' }), h('p', { class: 'jr-sub', text: '후기를 남겨주시면 적립금을 드려요.' }),
           h('ul', { class: 'jr-amounts' }, REWARD_TXT.map(function (t) {
             var m = t.match(/^(.*) ([\d,]+)원$/), lab = m[1].split(' + ');  // '착용 사진 + 50자 이상' → 두 줄
-            var w = lab[0], cut = w.lastIndexOf(' ');
+            var w = lab[0], cut = w.search(/ \d/); if (cut < 0) cut = w.lastIndexOf(' ');
             return h('li', {}, [h('b', { text: m[2] }), h('span', {}, lab.length > 1 ? [lab[0], h('br'), lab[1]] : [w.slice(0, cut), h('br'), w.slice(cut + 1)])]);
           }))]),
         h('details', { class: 'jr-rules' }, [h('summary', { text: '적립금 지급이 제외되는 경우' }), h('ul', {}, [
