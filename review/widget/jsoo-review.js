@@ -608,7 +608,7 @@
 .jr-wall{grid-template-columns:repeat(3,1fr)}\
 .jr-hero{grid-template-columns:1fr;gap:24px;padding-bottom:44px}.jr-hero-img{margin:0 -20px}\
 .jr-qgrid{display:flex;overflow-x:auto;gap:10px}.jr-qcard{flex:0 0 220px}\
-.jr-event{grid-template-columns:1fr;gap:20px;margin-bottom:44px}}';
+.jr-event{grid-template-columns:1fr;gap:8px;padding:32px 0 14px;margin-bottom:44px}.jr-rules summary{padding:12px 0}}';
 
   function init() {
     if (!API) { console.warn('[jsoo-review] data-api 주소가 없어요'); return; }
