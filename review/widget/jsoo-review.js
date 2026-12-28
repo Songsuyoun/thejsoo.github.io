@@ -59,6 +59,13 @@
     return h('span', { class: 'jr-stars', 'aria-label': '별점 ' + n + '점' }, [
       '★★★★★'.slice(0, n), h('span', { class: 'jr-stars-off', text: '★★★★★'.slice(0, 5 - n) })]);
   }
+  // 평균 별점: 점수만큼만 칠함 (4.9 → 다섯째 별 90%)
+  function starsExact(v) {
+    var pct = Math.max(0, Math.min(100, (Number(v) || 0) / 5 * 100));
+    return h('span', { class: 'jr-stars jr-stars-x', 'aria-label': '평균 별점 ' + (Number(v) || 0).toFixed(1) + '점' }, [
+      h('span', { class: 'jr-stars-off', text: '★★★★★' }),
+      h('span', { class: 'jr-stars-on', style: 'width:' + pct.toFixed(1) + '%', text: '★★★★★' })]);
+  }
   function queenLabel(m) {
     var now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
     var prev = new Date(Date.now() + 9 * 3600e3); prev.setUTCDate(1); prev.setUTCMonth(prev.getUTCMonth() - 1);
@@ -305,7 +312,7 @@
           [last ? h('span', { text: '+' + fmt(s.photo_count - 5) }) : h('img', { src: img(p.url), alt: '', loading: 'lazy' })]);
       });
       sum.append(
-        h('div', { class: 'jr-avg' }, [h('strong', { text: s.avg.toFixed(1) }), stars(Math.round(s.avg)),
+        h('div', { class: 'jr-avg' }, [h('strong', { text: s.avg.toFixed(1) }), starsExact(s.avg),
           s.satisfied_pct != null ? h('p', { text: '구매 고객 ' + s.satisfied_pct + '%가 만족했어요' }) : null]),
         h('div', { class: 'jr-dist' }, bars ? [h('p', { class: 'jr-sub', text: '사이즈 어때요?' })].concat(bars,
           s.color_same_pct != null ? [h('p', { class: 'jr-sub', text: '색상은 화면과 같아요 ' + s.color_same_pct + '%' })] : []) :
@@ -528,7 +535,7 @@
 .jr-sum{display:grid;grid-template-columns:200px minmax(0,1fr) 300px;gap:48px;padding:32px 0;border-bottom:1px solid #e5e5e5}\
 .jr-avg strong{display:block;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:40px;font-weight:300;letter-spacing:-1px;line-height:1}\
 .jr-avg p{color:#555;margin:10px 0 0}\
-.jr-stars{letter-spacing:2px;color:#111;font-size:12px}.jr-stars-off{color:#ccc}\
+.jr-stars{letter-spacing:2px;color:#111;font-size:12px}.jr-stars-off{color:#ccc}.jr-stars-x{position:relative;display:inline-block;white-space:nowrap;line-height:1}.jr-stars-x .jr-stars-on{position:absolute;left:0;top:0;overflow:hidden;color:#111}\
 .jr-dist{display:flex;flex-direction:column;gap:10px}\
 .jr-barrow{display:grid;grid-template-columns:56px 1fr 36px;align-items:center;gap:10px;color:#555}.jr-barrow.top{color:#111;font-weight:600}\
 .jr-track{height:3px;background:#eee;display:block}.jr-fill{height:3px;background:#111;display:block}\
