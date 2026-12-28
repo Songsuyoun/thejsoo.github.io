@@ -238,7 +238,7 @@
 
   // ---------- 목록 (필터 + more) ----------
   function reviewList(root, base, opt) {
-    var state = { sort: 'best', photo: '', age: '', height: '', weight: '', offset: 0 };
+    var state = { sort: opt.sort || 'best', photo: '', age: '', height: '', weight: '', offset: 0 };
     var list = h('div', { class: 'jr-list' });
     var moreWrap = h('div');
     var empty = h('p', { class: 'jr-empty', text: '아직 리뷰가 없어요.' });
@@ -262,7 +262,7 @@
         sortBtns[s[0]] = b; return b;
       })),
     ]);
-    chips.all.classList.add('on'); sortBtns.best.classList.add('on');
+    chips.all.classList.add('on'); sortBtns[state.sort].classList.add('on');
     root.appendChild(bar); root.appendChild(list); root.appendChild(moreWrap);
     function load(reset) {
       if (reset) { state.offset = 0; list.innerHTML = ''; }
@@ -399,7 +399,7 @@
             h('span', { class: 'jr-date', text: [r.name, r.height].filter(Boolean).join(' · ') })]);
         })));
     }).catch(function () { queenBox.remove(); });
-    reviewList(root, {}, { showProduct: true });
+    reviewList(root, {}, { showProduct: true, sort: 'recent' });  // 전체 리뷰 게시판은 최신순이 기본
   }
 
   // ---------- 리뷰 작성 ----------
