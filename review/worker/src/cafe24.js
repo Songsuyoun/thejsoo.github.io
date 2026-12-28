@@ -141,3 +141,32 @@ function html(msg, status = 200) {
   return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;padding:40px;text-align:center"><p>${msg}</p></body>`,
     { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
+
+
+// ---------- 구매 확인: 이 회원이 최근 6개월 안에 이 상품(또는 묶음 상품)을 샀는지 ----------
+// 돌려주는 값: [{ order_id, order_item_code, product_no, option, buyer, ordered_at }] (취소 건 제외)
+export async function findPurchases(env, memberId, productNos) {
+  const want = new Set(productNos.map(Number));
+  const out = [];
+  const day = 86400e3;
+  const fmtD = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+  for (let w = 0; w < 2; w++) {  // 카페24 주문 조회는 기간이 길면 안 돼서 90일씩 두 번
+    const end = Date.now() - w * 90 * day, start = end - 89 * day;
+    let offset = 0;
+    for (let page = 0; page < 5; page++) {
+      const d = await c24get(env, `/admin/orders?member_id=${encodeURIComponent(memberId)}&start_date=${fmtD(start)}&end_date=${fmtD(end)}&embed=items&limit=100&offset=${offset}`);
+      const orders = d.orders || [];
+      for (const o of orders) {
+        for (const it of (o.items || [])) {
+          if (!want.has(Number(it.product_no))) continue;
+          if (/^C/.test(it.order_status || '')) continue;  // 취소 건 제외
+          out.push({ order_id: o.order_id, order_item_code: it.order_item_code, product_no: Number(it.product_no),
+            option: it.option_value || '', buyer: o.billing_name || '', ordered_at: o.order_date || '' });
+        }
+      }
+      if (orders.length < 100) break;
+      offset += 100;
+    }
+  }
+  return out;
+}

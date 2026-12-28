@@ -2,7 +2,7 @@
 // 창고: D1(리뷰 글) = env.DB, R2(사진) = env.PHOTOS
 // 비밀값: ADMIN_TOKEN (직원 관리 화면 비밀번호), ALLOWED_ORIGINS (쉼표 구분)
 
-import { connectUrl, callback, syncNaver, status as cafe24Status, productName, NEW_ID_START } from './cafe24.js';
+import { connectUrl, callback, syncNaver, status as cafe24Status, productName, findPurchases, NEW_ID_START } from './cafe24.js';
 
 const PAGE = 10;
 const MAX_PHOTOS = 5;
@@ -42,6 +42,7 @@ async function route(req, env, url) {
   if (m === 'GET' && p === '/api/photos') return photoWall(env, url.searchParams);
   if (m === 'GET' && p === '/api/queens') return queens(env, url.searchParams);
   if (m === 'POST' && p === '/api/reviews') return createReview(req, env);
+  if (m === 'GET' && p === '/api/review-check') return reviewCheck(env, url.searchParams);
   const oneR = p.match(/^\/api\/reviews\/(\d+)$/);
   if (m === 'GET' && oneR) return getOne(env, +oneR[1]);
   const like = p.match(/^\/api\/reviews\/(\d+)\/like$/);
@@ -175,7 +176,12 @@ async function createReview(req, env) {
     if (file.size > MAX_PHOTO_BYTES) throw err(400, '사진 한 장은 10MB까지 올릴 수 있어요');
     if (!/^image\/(jpeg|png|webp|heic|heif)$|^video\/mp4$/.test(file.type)) throw err(400, '사진(jpg·png) 또는 mp4만 올릴 수 있어요');
   }
-  const verified = await verifyPurchase(env, member_id, String(f.get('order_id') || ''), product_no);
+  const v = await verifyPurchase(env, member_id, product_no);
+  if (!v.ok) throw err(403, v.reason === 'already' ? '이 주문으로는 이미 리뷰를 쓰셨어요' : '최근 6개월 안에 이 상품을 구매하신 내역이 없어요');
+  const autoShow = (await env.DB.prepare("SELECT v FROM settings WHERE k = 'auto_show_verified'").first('v')) === '1';
+  const verified = autoShow;  // 구매 확인된 리뷰를 바로 보이게 할지 (설정: auto_show_verified)
+  const orderKey = v.item.order_item_code || (v.item.order_id + ':' + v.item.product_no);
+  const buyer = v.item.buyer || String(f.get('name') || '');
   const pname = String(f.get('product_name') || '').slice(0, 200) || (await productName(env, product_no)) || '';
   const maxId = await env.DB.prepare('SELECT MAX(id) m FROM reviews').first('m');
   const id = Math.max((maxId || 0) + 1, NEW_ID_START);
@@ -183,8 +189,8 @@ async function createReview(req, env) {
   await env.DB.prepare(`INSERT INTO reviews (id, source, member_id, name, product_no, product_name, option_text, order_id, content, rating, created_at,
       age, weight, height, size_eval, color_eval, status, photo_count, reward_status, updated_at)
       VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`).bind(
-    id, member_id, String(f.get('name') || '').slice(0, 30), product_no, pname,
-    String(f.get('option_text') || '').slice(0, 200), String(f.get('order_id') || '').slice(0, 60), content, rating, now,
+    id, member_id, buyer.slice(0, 30), product_no, pname,
+    String(v.item.option || f.get('option_text') || '').slice(0, 200), String(orderKey).slice(0, 60), content, rating, now,
     pick('age', AGES), pick('weight', WEIGHTS), pick('height', HEIGHTS), pick('size_eval', ['small', 'fit', 'large']),
     pick('color_eval', ['dark', 'same', 'light']), verified ? 'show' : 'pending', files.length, now).run();
   let seq = 0;
@@ -198,9 +204,30 @@ async function createReview(req, env) {
   return json({ ok: true, id, status: verified ? 'show' : 'pending' }, 201);
 }
 
-// TODO(카페24 API 연결 후): 주문번호·회원·상품이 맞는지 확인. 연결 전에는 항상 false → 직원 확인 후 노출
-async function verifyPurchase(env, memberId, orderId, productNo) {
-  return false;
+// 구매 확인: 이 회원이 이 상품(묶음 상품 포함)을 샀고, 그 주문으로 아직 리뷰를 안 썼는지
+async function groupProducts(env, productNo) {
+  const r = await env.DB.prepare('SELECT g2.product_no p FROM product_groups g1 JOIN product_groups g2 ON g2.group_id = g1.group_id WHERE g1.product_no = ?').bind(productNo).all();
+  const set = new Set([productNo, ...r.results.map(x => x.p)]);
+  return [...set];
+}
+async function verifyPurchase(env, memberId, productNo) {
+  const prods = await groupProducts(env, productNo);
+  const buys = await findPurchases(env, memberId, prods);
+  if (!buys.length) return { ok: false, reason: 'not_bought' };
+  // 이미 리뷰를 쓴 주문상품은 빼기 (주문상품 하나에 리뷰 하나)
+  const used = new Set((await env.DB.prepare("SELECT order_id FROM reviews WHERE member_id = ? AND order_id != ''").bind(memberId).all()).results.map(x => x.order_id));
+  const left = buys.filter(b => !used.has(b.order_item_code) && !used.has(b.order_id + ':' + b.product_no));
+  if (!left.length) return { ok: false, reason: 'already' };
+  // 지금 보고 있는 상품을 먼저, 그다음 최근 주문
+  left.sort((a, b) => (b.product_no === productNo) - (a.product_no === productNo) || String(b.ordered_at).localeCompare(String(a.ordered_at)));
+  return { ok: true, item: left[0] };
+}
+async function reviewCheck(env, q) {
+  const memberId = String(q.get('member_id') || '').trim();
+  const productNo = +q.get('product') || 0;
+  if (!memberId || !productNo) throw err(400, '회원·상품 정보가 없어요');
+  const v = await verifyPurchase(env, memberId, productNo);
+  return json({ can: v.ok, reason: v.reason || null, option: v.ok ? v.item.option : null });
 }
 
 // ---------- 직원용 ----------
