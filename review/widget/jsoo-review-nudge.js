@@ -28,13 +28,13 @@
   }
 
   function show(items) {
-    var css = '#jr-nudge{position:fixed;right:24px;bottom:24px;z-index:9990;width:320px;background:#fff;border:1px solid #111;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#111;letter-spacing:.3px;box-sizing:border-box;padding:22px 20px 20px}' +
+    var css = '#jr-nudge{position:fixed;right:24px;bottom:104px;z-index:9990;width:320px;background:#fff;border:1px solid #111;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#111;letter-spacing:.3px;box-sizing:border-box;padding:22px 20px 20px}' +
       '#jr-nudge *{box-sizing:border-box}#jr-nudge h3{font-size:14px;font-weight:600;margin:0 0 4px}#jr-nudge p{font-size:12px;color:#555;margin:0 0 14px;line-height:1.6}' +
       '#jr-nudge .x{position:absolute;top:10px;right:12px;background:none;border:0;font-size:18px;line-height:1;cursor:pointer;color:#111;padding:4px}' +
       '#jr-nudge .it{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #e5e5e5}#jr-nudge .it img{width:52px;height:65px;object-fit:cover;flex:0 0 52px;background:#f3f3f3}' +
       '#jr-nudge .nm{flex:1;font-size:12px;line-height:1.5;min-width:0}#jr-nudge .nm span{display:block;color:#888;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '#jr-nudge a.go{flex:0 0 auto;display:inline-block;height:30px;line-height:28px;padding:0 12px;border:1px solid #111;font-size:12px;color:#111;text-decoration:none}#jr-nudge a.go:hover{background:#111;color:#fff}' +
-      '@media (max-width:640px){#jr-nudge{left:12px;right:12px;bottom:12px;width:auto}}';
+      '@media (max-width:640px){#jr-nudge{left:12px;right:12px;bottom:84px;width:auto}}';
     document.head.appendChild(el('style', { text: css }));
     var box = el('div', { id: 'jr-nudge', role: 'dialog', 'aria-label': '리뷰 작성 안내' }, [
       el('button', { type: 'button', class: 'x', 'aria-label': '닫기', text: '×', onclick: function () { box.remove(); } }),

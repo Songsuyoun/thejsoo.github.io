@@ -52,18 +52,21 @@ async function tokenRequest(env, body) {
   return d.access_token;
 }
 
-async function accessToken(env) {
+// 카페24가 주는 만료 시각은 시간대 표시가 없는 한국 시간이라 +09:00 을 붙여서 읽음
+function kstTime(v) { const s = String(v || ''); return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + '+09:00'); }
+async function accessToken(env, force) {
   const raw = await getSetting(env, 'cafe24_token');
   if (!raw) throw new Error('카페24가 아직 연결되지 않았어요');
   const t = JSON.parse(raw);
   // 만료 10분 전이면 새로 받기 (리프레시 토큰은 2주짜리라, 1시간마다 돌면 계속 이어짐)
-  if (Date.parse(t.expires_at) - Date.now() > 10 * 60e3) return t.access_token;
+  if (!force && kstTime(t.expires_at) - Date.now() > 10 * 60e3) return t.access_token;
   return tokenRequest(env, { grant_type: 'refresh_token', refresh_token: t.refresh_token });
 }
 
-async function c24get(env, path) {
-  const tk = await accessToken(env);
+async function c24get(env, path, retried) {
+  const tk = await accessToken(env, retried);
   const r = await fetch(`${api(env)}${path}`, { headers: { 'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json', 'X-Cafe24-Api-Version': env.CAFE24_API_VERSION || '2026-12-01' } });
+  if (r.status === 401 && !retried) return c24get(env, path, true);  // 토큰이 만료됐으면 새로 받아서 한 번 더
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`카페24 API 오류 ${r.status}: ${(d.error && d.error.message) || ''}`);
   return d;
