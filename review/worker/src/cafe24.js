@@ -118,6 +118,7 @@ export async function syncNaver(env) {
   await setSetting(env, 'naver_sync_since', today);
   const result = { at: kstText(new Date().toISOString()), since, seen, added, skipped };
   await setSetting(env, 'naver_sync_last', JSON.stringify(result));
+  await env.DB.prepare("DELETE FROM settings WHERE k = 'naver_sync_error'").run(); // 성공하면 예전 오류 기록 지움
   return result;
 }
 
