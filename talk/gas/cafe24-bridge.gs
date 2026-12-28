@@ -189,6 +189,14 @@ function guestOrderRun_(req) {
       items: (o.items || []).slice(0, 8).map(function (it) { return { name: it.product_name, option: it.option_value || '' }; }) } };
   } catch (e) { return { ok: true, found: false, why: 'error: ' + String(e.message || e).slice(0, 80) }; }
 }
+// 상담 고객이 그 주문의 주인인지 (회원 아이디 또는 주문자·받는 분 휴대폰 번호)
+function ownOrder_(c, no, o) {
+  var cu = c.customer || {};
+  if (cu.memberId && o.member && String(cu.memberId) === String(o.member)) return true;
+  var ph = String(cu.phone || '').replace(/\D/g, '');
+  if (!/^01\d{8,9}$/.test(ph)) return false;
+  try { return orderPhones_(api_('/admin/orders/' + encodeURIComponent(no) + '?embed=buyer,receivers').order || {}).indexOf(ph) >= 0; } catch (e) { return false; }
+}
 // 주문자·받는 분 휴대폰 번호 (숫자만)
 function orderPhones_(o) {
   var list = [];
@@ -474,6 +482,11 @@ function shipOne_(c, now) {
       if (!/^\d{8}-\d{7}$/.test(no || '') || now - (c.createdAt || 0) > 6 * 3600000) return false;
       var o;
       try { o = findOrders_({ orderNo: no })[0]; } catch (e) { o = null; }
+      // 본인 주문인지 확인: 회원은 회원 아이디, 비회원은 휴대폰 번호가 주문과 맞아야 배송 정보를 보여줘요
+      if (o && !ownOrder_(c, no, o)) {
+        var chk = '주문 확인이 필요해서 담당자가 확인 후 배송 현황을 안내드릴게요.';
+        return commitBot_(c, [{ text: chk }], { autoShip: now, updatedAt: '@now', lastText: chk });
+      }
       if (!o || !o.items || !o.items.length) {
         var miss = '주문 정보를 바로 찾지 못했어요. 담당자가 확인 후 배송 현황을 안내드릴게요.';
         return commitBot_(c, [{ text: miss }], { autoShip: now, updatedAt: '@now', lastText: miss });

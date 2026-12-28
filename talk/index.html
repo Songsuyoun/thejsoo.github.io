@@ -529,9 +529,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261224v"></script>
-<script src="config.js?v=20261224v"></script>
-<script src="store.js?v=20261224v"></script>
+<script src="firebase-config.js?v=20261228a"></script>
+<script src="config.js?v=20261228a"></script>
+<script src="store.js?v=20261228a"></script>
 <script>
 (function () {
   'use strict';
@@ -1032,7 +1032,9 @@
   var aiBusy = false;
   function aiPaint(left, limit) { if (left == null) return; $('aiLeft').textContent = left + '/' + limit; $('aiBtn').classList.toggle('off', left <= 0); }
   function aiCall(body) {
-    return firebase.auth().currentUser.getIdToken().then(function (tok) {
+    var u = firebase.auth().currentUser;
+    return (u ? Promise.resolve(u) : new Promise(function (res, rej) { var off = firebase.auth().onAuthStateChanged(function (x) { off(); x ? res(x) : rej(new Error('로그인이 필요해요')); }); }))
+      .then(function (x) { return x.getIdToken(); }).then(function (tok) {
       body.idToken = tok;
       return fetch(window.JSOO_CAFE24_BRIDGE, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
     }).then(function (r) { return r.json(); });
