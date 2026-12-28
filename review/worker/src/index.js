@@ -2,6 +2,7 @@
 // 창고: D1(리뷰 글) = env.DB, R2(사진) = env.PHOTOS
 // 비밀값: ADMIN_TOKEN (직원 관리 화면 비밀번호), ALLOWED_ORIGINS (쉼표 구분)
 
+import { runRewards, weeklyReport } from './reward.js';
 import { connectUrl, callback, syncNaver, status as cafe24Status, productName, findPurchases, NEW_ID_START, productCategories, productInfo } from './cafe24.js';
 
 const PAGE = 10;
@@ -30,6 +31,13 @@ export default {
   // 1시간마다 자동 실행 (wrangler.toml 의 crons)
   async scheduled(event, env, ctx) {
     if (!env.CAFE24_CLIENT_ID) return;
+    // 매일 오전 9시대: 리뷰 적립금 (시험 기간엔 목록만) / 월요일은 주간 리포트도
+    const kst = new Date(Date.now() + 9 * 3600e3);
+    if (kst.getUTCHours() === 9) {
+      const fail = e => isLimitError(e) ? limitAlert(env, e) : null;
+      ctx.waitUntil(runRewards(env).then(() => clearCache(env)).catch(fail));
+      if (kst.getUTCDay() === 1) ctx.waitUntil(weeklyReport(env).catch(fail));
+    }
     ctx.waitUntil(syncNaver(env).then(r => r && r.added > 0 ? clearCache(env) : null).catch(async e => {
       if (isLimitError(e)) return limitAlert(env, e);
       await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('naver_sync_error', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(kstNow() + ' ' + e.message).run();
@@ -154,6 +162,9 @@ async function route(req, env, url) {
     checkAdmin(req, env);
     if (m === 'GET' && p === '/api/admin/reviews') return listReviews(env, url.searchParams, true);
     if (m === 'GET' && p === '/api/admin/stats') return adminStats(env);
+    // 직원·대표 시험용: 적립금 판단 미리보기 (실제 지급 안 함), 주간 리포트 미리보기
+    if (m === 'POST' && p === '/api/admin/reward-preview') return json(await runRewards(env, { dry: true, notify: url.searchParams.get('slack') === '1' }));
+    if (m === 'POST' && p === '/api/admin/weekly-report') return json(await weeklyReport(env, { notify: url.searchParams.get('slack') === '1' }));
     if (m === 'GET' && p === '/api/admin/cafe24') return json(await cafe24Status(env));
     if (m === 'POST' && p === '/api/admin/cafe24/connect') return json({ url: await connectUrl(env, url) });
     if (m === 'POST' && p === '/api/admin/sync-naver') return json(await syncNaver(env));
@@ -556,7 +567,7 @@ function shape(r, photos, admin) {
   };
   if (admin) Object.assign(o, {
     real_name: r.name, member_id: r.member_id, grade: r.member_grade, order_id: r.order_id, status: r.status,
-    reward: r.reward, reward_status: r.reward_status, created_at: r.created_at, delivered_at: r.delivered_at, source: r.source, sink: r.sink, pin: r.pin,
+    reward: r.reward, reward_status: r.reward_status, created_at: r.created_at, delivered_at: r.delivered_at, source: r.source, sink: r.sink, pin: r.pin, reward_note: r.reward_note,
   });
   return o;
 }

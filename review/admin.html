@@ -165,6 +165,7 @@ async function mainView() {
           ? el('button', { text: '원래 자리로', title: '목록 순서를 원래대로 돌려요', onclick: () => save({ sink: false }, '원래 자리로 돌렸어요') })
           : el('button', { text: '맨 아래로 내리기', title: '고객 화면 목록에서 맨 아래에 보여요 (숨기지는 않음)', onclick: () => save({ sink: true }, '맨 아래로 내렸어요') })]),
         el('span', { class: 'muted', text: '적립금 ' + ({ none: '없음', pending: '지급 대기', paid: '지급 완료', skip: '지급 안 함' }[r.reward_status] || '') + (r.reward ? ' · ' + r.reward.toLocaleString() + '원' : '') + (r.naver ? ' · 네이버페이 리뷰는 0원' : '') }),
+        r.reward_note ? el('span', { class: 'muted', style: 'color:#7d4a3c', text: '자동 판단: ' + r.reward_note }) : null,
         r.naver ? null : el('div', { class: 'row' }, [reward, el('button', { text: '추천 ' + guess.toLocaleString(), style: 'white-space:nowrap;flex:none', title: '사진·글자 수 기준 추천 금액', onclick: () => { reward.value = guess; } })]),
         r.naver ? null : el('div', { class: 'row' }, [
           el('button', { text: '지급 완료', onclick: () => save({ reward: +reward.value || 0, reward_status: 'paid' }, '지급 완료로 표시했어요') }),

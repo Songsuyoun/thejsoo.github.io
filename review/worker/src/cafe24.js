@@ -2,7 +2,7 @@
 // 카페24가 네이버페이 구매평을 REVIEW 게시판에 자동으로 넣어 주면, 1시간마다 그 게시판을 읽어서 새 구매평만 자체 리뷰로 옮겨요.
 // 필요한 값: CAFE24_MALL_ID, REVIEW_BOARD_NO (vars) / CAFE24_CLIENT_ID, CAFE24_CLIENT_SECRET (secret)
 
-const SCOPES = 'mall.read_community mall.read_product mall.read_order mall.read_customer mall.write_customer';  // 주문 읽기: 구매 확인용, 회원 쓰기: 리뷰 적립금 지급용
+const SCOPES = 'mall.read_community mall.read_product mall.read_order mall.read_customer mall.write_customer mall.write_mileage';  // 주문 읽기: 구매 확인, 적립금 쓰기: 리뷰 적립금 지급
 const NAVER_WRITER = /네이버\s*페이\s*구매자/;
 const NAVER_TAIL = /\s*\(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} 에 등록된 네이버 페이 구매평\)\s*$/;
 export const NEW_ID_START = 900000;
@@ -63,7 +63,7 @@ async function accessToken(env, force) {
   return tokenRequest(env, { grant_type: 'refresh_token', refresh_token: t.refresh_token });
 }
 
-async function c24get(env, path, retried) {
+export async function c24get(env, path, retried) {
   const tk = await accessToken(env, retried);
   const r = await fetch(`${api(env)}${path}`, { headers: { 'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json', 'X-Cafe24-Api-Version': env.CAFE24_API_VERSION || '2026-12-01' } });
   if (r.status === 401 && !retried) return c24get(env, path, true);  // 토큰이 만료됐으면 새로 받아서 한 번 더
@@ -189,4 +189,14 @@ export async function findPurchases(env, memberId, productNos, days = 180) {
     }
   }
   return out;
+}
+
+// 카페24로 보내기 (POST) — 적립금 지급 등
+export async function c24post(env, path, body, retried) {
+  const tk = await accessToken(env, retried);
+  const r = await fetch(`${api(env)}${path}`, { method: 'POST', headers: { 'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json', 'X-Cafe24-Api-Version': env.CAFE24_API_VERSION || '2026-12-01' }, body: JSON.stringify(body) });
+  if (r.status === 401 && !retried) return c24post(env, path, body, true);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`카페24 API 오류 ${r.status}: ${(d.error && d.error.message) || ''}`);
+  return d;
 }
