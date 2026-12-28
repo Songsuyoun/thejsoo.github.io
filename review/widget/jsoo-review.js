@@ -96,7 +96,7 @@
       h('div', { class: 'jr-line' }, [stars(r.rating)].concat(evals)),
       h('p', { class: 'jr-text', text: r.content }),
       photos.length ? h('div', { class: 'jr-photos' }, photos) : null,
-      r.naver ? null : h('div', {}, [likeBtn]),
+      // '도움돼요'(추천) 버튼은 스냅리뷰 설정처럼 쓰지 않음
     ];
     return h('article', { class: 'jr-row' }, [
       h('div', { class: 'jr-who' }, [
