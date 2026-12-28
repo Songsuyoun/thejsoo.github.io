@@ -22,6 +22,7 @@ export default {
     } catch (e) {
       const status = e.status || 500;
       console.error('ERR', url.pathname, e && e.stack || e);
+      if (ctx && isLimitError(e)) ctx.waitUntil(limitAlert(env0, e));
       if (url.pathname.startsWith('/cafe24/')) return new Response('연결 중 문제가 생겼어요: ' + (e && e.message), { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       return json({ error: e.status ? e.message : '서버 오류' }, status, cors);
     }
@@ -30,10 +31,28 @@ export default {
   async scheduled(event, env, ctx) {
     if (!env.CAFE24_CLIENT_ID) return;
     ctx.waitUntil(syncNaver(env).then(r => r && r.added > 0 ? clearCache(env) : null).catch(async e => {
+      if (isLimitError(e)) return limitAlert(env, e);
       await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('naver_sync_error', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(kstNow() + ' ' + e.message).run();
     }));
   },
 };
+
+// ---------- Cloudflare 무료 한도가 다 찼을 때 대표님 슬랙으로 알림 ----------
+// 웹훅 주소는 비밀값 SLACK_WEBHOOK 에만 저장 (코드에 넣지 않음)
+// DB가 막혀 있으니 '보냈는지' 기록은 사진 창고(R2)에 남기고, 6시간에 한 번만 보냄
+function isLimitError(e) { return /exceeded D1|free tier|daily row (read|write) limit|code: 7500/i.test(String(e && (e.message || e))); }
+async function limitAlert(env, e) {
+  try {
+    if (!env.SLACK_WEBHOOK || !env.PHOTOS) return;
+    const mark = await env.PHOTOS.head('_system/limit-alert');
+    if (mark && Date.now() - mark.uploaded.getTime() < 6 * 3600e3) return;
+    await env.PHOTOS.put('_system/limit-alert', String(Date.now()));
+    const kind = /write/i.test(String(e.message)) ? '쓰기' : '읽기';
+    const t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 16);
+    await fetch(env.SLACK_WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({
+      text: `⚠️ *[확인필요] 리뷰 서버 무료 한도 초과*\nCloudflare 하루 ${kind} 한도를 다 써서 리뷰 화면·리뷰 쓰기가 멈췄어요. 오전 9시에 다시 풀려요. Claude 대화창에서 알려 주세요.\n🕐 ${t}` }) });
+  } catch (x) { console.error('ALERT_FAIL', x && x.message); }
+}
 
 // ---------- 읽는 양 줄이기 ----------
 // DB를 몇 줄 읽었는지 세는 포장 (Cloudflare 무료 한도: 하루 500만 줄)
@@ -545,7 +564,7 @@ function imgUrl(key) { return '/img/' + key; }
 
 async function serveImage(env, key, req) {
   key = decodeURIComponent(key);
-  if (!/^[\w\-./]+$/.test(key) || key.includes('..')) throw err(400, '잘못된 주소예요');
+  if (!/^[\w\-./]+$/.test(key) || key.includes('..') || key.startsWith('_system/')) throw err(400, '잘못된 주소예요');
   const obj = await env.PHOTOS.get(key);
   if (!obj) throw err(404, '사진이 없어요');
   const h = new Headers();
