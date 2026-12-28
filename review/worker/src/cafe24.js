@@ -63,7 +63,7 @@ async function accessToken(env) {
 
 async function c24get(env, path) {
   const tk = await accessToken(env);
-  const r = await fetch(`${api(env)}${path}`, { headers: { 'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json', 'X-Cafe24-Api-Version': env.CAFE24_API_VERSION || '2025-12-01' } });
+  const r = await fetch(`${api(env)}${path}`, { headers: { 'Authorization': 'Bearer ' + tk, 'Content-Type': 'application/json', 'X-Cafe24-Api-Version': env.CAFE24_API_VERSION || '2026-12-01' } });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`카페24 API 오류 ${r.status}: ${(d.error && d.error.message) || ''}`);
   return d;
