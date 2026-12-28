@@ -327,7 +327,10 @@
       }
       get('/api/review-check', { member_id: member, product: pno }).then(function (c) {
         if (!c.can) {
-          note([h('p', { text: c.reason === 'already' ? '이 상품은 이미 리뷰를 써 주셨어요. 감사합니다.' : '최근 6개월 안에 이 상품을 구매하신 내역이 없어서 리뷰를 쓸 수 없어요.' }),
+          var RMSG = { already: '이 상품은 이미 리뷰를 써 주셨어요. 감사합니다.', blocked: '이 상품은 리뷰를 쓸 수 없는 상품이에요.',
+            expired: '리뷰는 배송완료 후 30일까지 쓸 수 있어요.', not_shipped: '상품이 발송된 후부터 리뷰를 쓸 수 있어요.',
+            not_bought: '이 상품을 구매하신 내역이 없어서 리뷰를 쓸 수 없어요.' };
+          note([h('p', { text: RMSG[c.reason] || RMSG.not_bought }),
             h('p', { class: 'jr-sub', text: '구매하신 주문은 마이페이지 > 주문조회에서 확인할 수 있어요.' })]);
           return;
         }
@@ -354,7 +357,7 @@
       } });
     });
     var starLabel = h('p', { class: 'jr-sub', text: '최고예요' });
-    var ta = h('textarea', { class: 'jr-ta', maxlength: '1000', rows: '7', placeholder: '착용감, 소재, 핏을 자세히 남겨주시면 다른 고객님께 큰 도움이 돼요. (10자 이상)' });
+    var ta = h('textarea', { class: 'jr-ta', maxlength: '1000', rows: '7', placeholder: '착용감, 소재, 핏을 자세히 남겨주시면 다른 고객님께 큰 도움이 돼요. (띄어쓰기 빼고 11자 이상)' });
     var cnt = h('span', { class: 'jr-sub', text: '0 / 1,000' });
     ta.addEventListener('input', function () { cnt.textContent = fmt(ta.value.length) + ' / 1,000'; });
     var sel = function (label, list) { return h('label', { class: 'jr-selbox' }, [h('span', { text: label }), h('select', { name: label }, [h('option', { value: '', text: '선택' })].concat(list.map(function (o) { return h('option', { value: o, text: o }); })))]); };
@@ -407,7 +410,7 @@
     }
     function send() {
       var text = ta.value.trim();
-      if (text.length < 10) { msg.textContent = '리뷰는 10자 이상 써 주세요.'; ta.focus(); return; }
+      if (text.replace(/\s+/g, '').replace(/[\u3131-\u318E]/g, '').replace(/(.)\1+/g, '$1').length <= 10) { msg.textContent = '리뷰는 띄어쓰기를 빼고 11자 이상 써 주세요.'; ta.focus(); return; }
       submit.disabled = true; msg.textContent = '등록하는 중이에요…';
       var body = { age: age.querySelector('select').value, weight: wt.querySelector('select').value, height: ht.querySelector('select').value };
       try { localStorage.setItem('jsoo-review-body', JSON.stringify(body)); } catch (e) {}

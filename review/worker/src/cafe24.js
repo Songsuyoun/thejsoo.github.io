@@ -123,6 +123,14 @@ export async function syncNaver(env) {
 }
 
 // 상품명 찾기 (새 리뷰에 상품명이 없을 때)
+// 상품이 속한 분류 번호들 (리뷰 작성 금지 분류 확인용)
+export async function productCategories(env, productNo) {
+  try {
+    const p = await c24get(env, `/admin/products/${productNo}?fields=category`);
+    return ((p.product && p.product.category) || []).map(c => Number(c.category_no));
+  } catch (e) { return []; }
+}
+
 export async function productName(env, productNo) {
   try {
     if (!env.CAFE24_CLIENT_ID || !productNo) return null;
@@ -160,9 +168,9 @@ export async function findPurchases(env, memberId, productNos) {
       for (const o of orders) {
         for (const it of (o.items || [])) {
           if (!want.has(Number(it.product_no))) continue;
-          if (/^C/.test(it.order_status || '')) continue;  // 취소 건 제외
           out.push({ order_id: o.order_id, order_item_code: it.order_item_code, product_no: Number(it.product_no),
-            option: it.option_value || '', buyer: o.billing_name || '', ordered_at: o.order_date || '' });
+            option: it.option_value || '', buyer: o.billing_name || '', ordered_at: o.order_date || '',
+            status: it.order_status || '', shipped_at: it.shipped_date || '', delivered_at: it.delivered_date || '' });
         }
       }
       if (orders.length < 100) break;

@@ -2,7 +2,7 @@
 // 창고: D1(리뷰 글) = env.DB, R2(사진) = env.PHOTOS
 // 비밀값: ADMIN_TOKEN (직원 관리 화면 비밀번호), ALLOWED_ORIGINS (쉼표 구분)
 
-import { connectUrl, callback, syncNaver, status as cafe24Status, productName, findPurchases, NEW_ID_START } from './cafe24.js';
+import { connectUrl, callback, syncNaver, status as cafe24Status, productName, findPurchases, NEW_ID_START, productCategories } from './cafe24.js';
 
 const PAGE = 10;
 const MAX_PHOTOS = 5;
@@ -166,7 +166,7 @@ async function createReview(req, env) {
   const rating = Math.min(Math.max(+f.get('rating') || 0, 1), 5);
   const product_no = +f.get('product_no') || null;
   const member_id = String(f.get('member_id') || '').trim();
-  if (content.length < 10) throw err(400, '리뷰는 10자 이상 써 주세요');
+  if (validLength(content) <= 10) throw err(400, '리뷰는 띄어쓰기를 빼고 11자 이상 써 주세요');
   if (content.length > 1000) throw err(400, '리뷰는 1,000자까지 쓸 수 있어요');
   if (!product_no) throw err(400, '상품 정보가 없어요');
   if (!member_id) throw err(401, '로그인 후 작성할 수 있어요');
@@ -177,7 +177,7 @@ async function createReview(req, env) {
     if (!/^image\/(jpeg|png|webp|heic|heif)$|^video\/mp4$/.test(file.type)) throw err(400, '사진(jpg·png) 또는 mp4만 올릴 수 있어요');
   }
   const v = await verifyPurchase(env, member_id, product_no);
-  if (!v.ok) throw err(403, v.reason === 'already' ? '이 주문으로는 이미 리뷰를 쓰셨어요' : '최근 6개월 안에 이 상품을 구매하신 내역이 없어요');
+  if (!v.ok) throw err(403, REASON_MSG[v.reason] || REASON_MSG.not_bought);
   const autoShow = (await env.DB.prepare("SELECT v FROM settings WHERE k = 'auto_show_verified'").first('v')) === '1';
   const verified = autoShow;  // 구매 확인된 리뷰를 바로 보이게 할지 (설정: auto_show_verified)
   const orderKey = v.item.order_item_code || (v.item.order_id + ':' + v.item.product_no);
@@ -210,18 +210,57 @@ async function groupProducts(env, productNo) {
   const set = new Set([productNo, ...r.results.map(x => x.p)]);
   return [...set];
 }
+// ---- 리뷰 작성 조건 (스냅리뷰 설정과 똑같이) ----
+// 구매회원만 / 배송중부터 작성 가능 / 배송완료 후 30일까지 / 주문 옵션(주문상품) 하나에 리뷰 하나
+// 특정 회원은 구매 없이도 작성 가능 (명단은 DB settings 'review_allow_members' 에만 저장, 코드에 넣지 않음) / 벨트·귀걸이·목걸이·홈웨어·기타 분류 상품은 작성 불가
+const WRITE_DAYS_AFTER_DELIVERY = 30;
+const BLOCK_CATEGORIES = [165, 166, 167, 168, 169];  // BELT, EARRING, NECKLACE, HOMEWEAR, ETC.
+async function allowMembers(env) {
+  const v = await env.DB.prepare("SELECT v FROM settings WHERE k = 'review_allow_members'").first('v');
+  return new Set(String(v || '').split(/[\s,]+/).filter(Boolean));
+}
+function kstDate(s) { const t = Date.parse(String(s).replace(' ', 'T').replace(/(\d\d:\d\d:\d\d)$/, '$1+09:00')); return isNaN(t) ? null : t; }
+function canWriteNow(b) {
+  if (b.status === 'N30') return true;                         // 배송중
+  if (b.status !== 'N40' && b.status !== 'N50') return false;   // 배송완료·구매확정만 (취소·반품·교환 중 제외)
+  const base = kstDate(b.delivered_at) || kstDate(b.shipped_at);
+  if (!base) return true;
+  return Date.now() <= base + (WRITE_DAYS_AFTER_DELIVERY + 1) * 86400e3;
+}
 async function verifyPurchase(env, memberId, productNo) {
+  const cats = await productCategories(env, productNo);
+  if (cats.some(c => BLOCK_CATEGORIES.includes(c))) return { ok: false, reason: 'blocked' };
+  const used = new Set((await env.DB.prepare("SELECT order_id FROM reviews WHERE member_id = ? AND order_id != ''").bind(memberId).all()).results.map(x => x.order_id));
   const prods = await groupProducts(env, productNo);
   const buys = await findPurchases(env, memberId, prods);
-  if (!buys.length) return { ok: false, reason: 'not_bought' };
-  // 이미 리뷰를 쓴 주문상품은 빼기 (주문상품 하나에 리뷰 하나)
-  const used = new Set((await env.DB.prepare("SELECT order_id FROM reviews WHERE member_id = ? AND order_id != ''").bind(memberId).all()).results.map(x => x.order_id));
-  const left = buys.filter(b => !used.has(b.order_item_code) && !used.has(b.order_id + ':' + b.product_no));
-  if (!left.length) return { ok: false, reason: 'already' };
-  // 지금 보고 있는 상품을 먼저, 그다음 최근 주문
-  left.sort((a, b) => (b.product_no === productNo) - (a.product_no === productNo) || String(b.ordered_at).localeCompare(String(a.ordered_at)));
-  return { ok: true, item: left[0] };
+  const ok = buys.filter(canWriteNow);
+  const left = ok.filter(b => !used.has(b.order_item_code) && !used.has(b.order_id + ':' + b.product_no));
+  if (left.length) {
+    left.sort((a, b) => (b.product_no === productNo) - (a.product_no === productNo) || String(b.ordered_at).localeCompare(String(a.ordered_at)));
+    return { ok: true, item: left[0] };
+  }
+  // 특정 회원: 구매 없이 상품당 리뷰 하나
+  if ((await allowMembers(env)).has(memberId)) {
+    const key = 'free:' + productNo;
+    if (used.has(key)) return { ok: false, reason: 'already' };
+    return { ok: true, item: { order_item_code: key, order_id: '', product_no: productNo, option: '', buyer: '' } };
+  }
+  if (ok.length) return { ok: false, reason: 'already' };
+  if (buys.some(b => /^N[345]0$/.test(b.status) && !canWriteNow(b))) return { ok: false, reason: 'expired' };
+  if (buys.some(b => /^N[12]0$|^N2\d$/.test(b.status) || b.status === 'N00')) return { ok: false, reason: 'not_shipped' };
+  return { ok: false, reason: 'not_bought' };
 }
+// 글자 수: 띄어쓰기·자음/모음만 쓴 글자·같은 글자 반복은 빼고 셈 (스냅리뷰 '유효 글자' 기준)
+function validLength(t) {
+  return String(t).replace(/\s+/g, '').replace(/[\u3131-\u318E]/g, '').replace(/(.)\1+/g, '$1').length;
+}
+const REASON_MSG = {
+  already: '이 주문으로는 이미 리뷰를 쓰셨어요',
+  blocked: '이 상품은 리뷰를 쓸 수 없는 상품이에요',
+  expired: '리뷰는 배송완료 후 30일까지 쓸 수 있어요',
+  not_shipped: '상품이 발송된 후부터 리뷰를 쓸 수 있어요',
+  not_bought: '이 상품을 구매하신 내역이 없어요',
+};
 async function reviewCheck(env, q) {
   const memberId = String(q.get('member_id') || '').trim();
   const productNo = +q.get('product') || 0;
