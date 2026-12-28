@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   color_eval TEXT,                   -- dark / same / light (새 리뷰부터)
   status TEXT NOT NULL DEFAULT 'show', -- show / hide / pending
   queen_month TEXT,                  -- 리뷰퀸 선정 월 'YYYY-MM'
+  pin INTEGER,                       -- 상품 화면 '맨 위에 고정' 순서 (NULL = 고정 안 함)
   sink INTEGER NOT NULL DEFAULT 0,   -- 1이면 목록 맨 아래로 (직원이 내림, 낮은 별점순 정렬은 그대로)
   photo_count INTEGER NOT NULL DEFAULT 0,
   cafe24_article_no INTEGER,         -- 카페24 게시판에서 가져온 글 번호 (네이버페이 구매평)
@@ -68,3 +69,5 @@ CREATE INDEX IF NOT EXISTS idx_ph_review_seq ON photos(review_id, seq);
 
 -- 자주 보는 결과를 저장해 두는 칸. scope 'w' = 리뷰가 바뀌면 지움, 't' = 시간이 지나면 새로 계산
 CREATE TABLE IF NOT EXISTS api_cache (k TEXT PRIMARY KEY, body TEXT NOT NULL, exp INTEGER NOT NULL, scope TEXT NOT NULL DEFAULT 'w');
+
+-- pin 칸이 없는 기존 DB에는 한 번만: ALTER TABLE reviews ADD COLUMN pin INTEGER;

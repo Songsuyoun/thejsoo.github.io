@@ -194,6 +194,10 @@ async function listReviews(env, q, admin) {
     rating: 'r.sink, r.rating DESC, r.created_at DESC',
     low: 'r.rating ASC, r.created_at DESC',
   }[q.get('sort') || (admin ? 'recent' : 'best')] || 'r.created_at DESC';
+  // 상품 화면 추천순: 직원이 '맨 위에 고정'한 리뷰를 고정 순서대로 먼저 보여 줌 (스냅리뷰 고정 리뷰와 같은 방식)
+  const sortKey = q.get('sort') || (admin ? 'recent' : 'best');
+  // 묶음 상품이면 지금 보고 있는 상품의 고정 리뷰가 먼저
+  const ordered = plist && sortKey === 'best' ? `(r.pin IS NULL), (r.product_no <> ${+q.get('product') | 0}), r.pin, ` + order : order;
   const limit = Math.min(+q.get('limit') || PAGE, admin ? 200 : 50);
   const offset = Math.max(+q.get('offset') || 0, 0);
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
@@ -201,12 +205,12 @@ async function listReviews(env, q, admin) {
   let total, rows;
   if (!admin && !plist) {
     // 전체 리뷰 게시판: 4만 개를 세지 않고 한 개 더 가져와서 '더보기'가 필요한지만 봄
-    rows = (await env.DB.prepare(`SELECT r.* FROM ${from} ${w} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...args, limit + 1, offset).all()).results;
+    rows = (await env.DB.prepare(`SELECT r.* FROM ${from} ${w} ORDER BY ${ordered} LIMIT ? OFFSET ?`).bind(...args, limit + 1, offset).all()).results;
     total = offset + rows.length;
     rows = rows.slice(0, limit);
   } else {
     total = await env.DB.prepare(`SELECT COUNT(*) n FROM ${from} ${w}`).bind(...args).first('n');
-    rows = (await env.DB.prepare(`SELECT r.* FROM ${from} ${w} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...args, limit, offset).all()).results;
+    rows = (await env.DB.prepare(`SELECT r.* FROM ${from} ${w} ORDER BY ${ordered} LIMIT ? OFFSET ?`).bind(...args, limit, offset).all()).results;
   }
   const photos = await photosFor(env, rows.map(r => r.id));
   return json({ total, offset, limit, items: rows.map(r => shape(r, photos[r.id] || [], admin)) });
@@ -503,6 +507,14 @@ async function adminUpdate(req, env, id) {
     sets.push('queen_month = ?'); args.push(qm); log.push('queen=' + qm);
   }
   if (b.sink !== undefined) { const v = b.sink ? 1 : 0; sets.push('sink = ?'); args.push(v); log.push(v ? '아래로 내림' : '내림 취소'); }
+  if (b.pin !== undefined) {
+    if (b.pin) {
+      // 같은 상품에서 이미 고정된 리뷰 다음 순서로 고정
+      const cur = await env.DB.prepare('SELECT product_no FROM reviews WHERE id = ?').bind(id).first('product_no');
+      const next = cur == null ? 0 : await env.DB.prepare('SELECT COALESCE(MAX(pin), -1) + 1 n FROM reviews WHERE product_no = ? AND pin IS NOT NULL').bind(cur).first('n');
+      sets.push('pin = ?'); args.push(next); log.push('맨 위 고정');
+    } else { sets.push('pin = NULL'); log.push('고정 풀기'); }
+  }
   if (!sets.length) throw err(400, '바꿀 내용이 없어요');
   sets.push('updated_at = ?'); args.push(kstNow());
   await env.DB.prepare(`UPDATE reviews SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id).run();
@@ -544,7 +556,7 @@ function shape(r, photos, admin) {
   };
   if (admin) Object.assign(o, {
     real_name: r.name, member_id: r.member_id, grade: r.member_grade, order_id: r.order_id, status: r.status,
-    reward: r.reward, reward_status: r.reward_status, created_at: r.created_at, delivered_at: r.delivered_at, source: r.source, sink: r.sink,
+    reward: r.reward, reward_status: r.reward_status, created_at: r.created_at, delivered_at: r.delivered_at, source: r.source, sink: r.sink, pin: r.pin,
   });
   return o;
 }
