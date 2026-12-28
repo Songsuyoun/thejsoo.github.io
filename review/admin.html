@@ -193,7 +193,7 @@ async function mainView() {
     try {
       const c = await api('/api/admin/cafe24');
       nv.innerHTML = '';
-      nv.append(c.connected
+      nv.append(...[c.connected
         ? `네이버페이 구매평 자동 가져오기: 켜짐 · 마지막 ${c.last_sync ? c.last_sync.at + ' (새로 ' + c.last_sync.added + '건)' : '아직 없음'} `
         : '네이버페이 구매평 자동 가져오기: 카페24 연결 전 ',
         c.connected ? el('button', { text: '지금 가져오기', style: 'height:28px;margin-left:6px', onclick: async e => {
@@ -201,7 +201,7 @@ async function mainView() {
           try { const r = await api('/api/admin/sync-naver', { method: 'POST' }); toast('새 구매평 ' + r.added + '건'); drawNaver(); drawStats(); load(true); } catch (x) { toast(x.message); }
           e.target.disabled = false;
         } }) : null,
-        el('button', { text: c.connected ? '카페24 다시 연결' : '카페24 연결하기', title: '권한이 바뀌었을 때 다시 연결해요', style: 'height:28px;margin-left:6px', onclick: async e => { e.target.disabled = true; try { const r = await api('/api/admin/cafe24/connect', { method: 'POST' }); location.href = r.url; } catch (x) { toast(x.message); e.target.disabled = false; } } }));
+        el('button', { text: c.connected ? '카페24 다시 연결' : '카페24 연결하기', title: '권한이 바뀌었을 때 다시 연결해요', style: 'height:28px;margin-left:6px', onclick: async e => { e.target.disabled = true; try { const r = await api('/api/admin/cafe24/connect', { method: 'POST' }); location.href = r.url; } catch (x) { toast(x.message); e.target.disabled = false; } } })].filter(Boolean));
     } catch (e) {}
   }
   await drawStats();
