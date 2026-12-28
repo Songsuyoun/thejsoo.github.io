@@ -374,7 +374,11 @@
       queenBox,
       h('section', { class: 'jr-event' }, [
         h('div', {}, [h('h3', { text: 'Review Event' }), h('p', { class: 'jr-sub', text: '후기를 남겨주시면 적립금을 드려요.' }),
-          h('ul', { class: 'jr-amounts' }, REWARD_TXT.map(function (t) { var m = t.match(/^(.*) ([\d,]+원)$/); return h('li', {}, [h('span', { text: m[1] }), h('b', { text: m[2] })]); }))]),
+          h('ul', { class: 'jr-amounts' }, REWARD_TXT.map(function (t) {
+            var m = t.match(/^(.*) ([\d,]+)원$/), lab = m[1].split(' + ');  // '착용 사진 + 50자 이상' → 두 줄
+            var w = lab[0], cut = w.lastIndexOf(' ');
+            return h('li', {}, [h('b', { text: m[2] }), h('span', {}, lab.length > 1 ? [lab[0], h('br'), lab[1]] : [w.slice(0, cut), h('br'), w.slice(cut + 1)])]);
+          }))]),
         h('details', { class: 'jr-rules' }, [h('summary', { text: '적립금 지급이 제외되는 경우' }), h('ul', {}, [
           '상품 수령 후 20일 이상 지난 후기', '1만원 이하 상품의 후기', '착용 사진이 같은 포토 후기는 적립금 1회만 지급',
           '반품·시즌오프·품절된 상품의 후기', '비방글이나 게시판 성격과 관계없는 글은 이동 또는 삭제됩니다'].map(function (t) { return h('li', { text: t }); }))]),
@@ -583,10 +587,10 @@
 .jr-queens{padding-bottom:72px}.jr-qgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding-top:20px}\
 .jr-qcard{display:flex;flex-direction:column;gap:10px;text-align:left;border:0;background:none;padding:0}.jr-qcard img,.jr-noimg{width:100%;aspect-ratio:3/4;object-fit:cover;background:#ece7e1;display:block}\
 .jr-clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.jr-qmeta{color:#555;border-top:1px solid #e5e5e5;padding-top:10px}\
-.jr-event{display:grid;grid-template-columns:1fr 1fr;gap:64px;padding:40px 0;border-top:1px solid #e5e5e5;border-bottom:1px solid #e5e5e5;margin-bottom:72px}\
+.jr-event{display:block;padding:48px 0 0;margin-bottom:72px}\
 .jr-event h3{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:400;font-size:18px;margin:0 0 6px}\
-.jr-amounts{list-style:none;padding:0;margin:14px 0 0}.jr-amounts li{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #e5e5e5}.jr-amounts li:last-child{border:0}\
-.jr-mine{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}.jr-mine button{background:#fff;border:1px solid #ddd;height:30px;padding:0 12px;font-size:12px;color:#111;cursor:pointer}.jr-mine button:hover{border-color:#111}.jr-mine-msg{font-size:12px;color:#555;margin-right:4px}.jr-medit .jr-ta{width:100%;margin:10px 0 4px}.jr-stars-in .jr-star{background:none;border:0;font-size:20px;color:#ddd;padding:0 2px;cursor:pointer}.jr-stars-in .jr-star.on{color:#111}.jr-msg{font-size:12px;color:#b00;min-height:16px;margin:4px 0}.jr-rules summary{font-weight:600;font-size:13px;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between}.jr-rules summary::-webkit-details-marker{display:none}.jr-rules summary::after{content:"+";font-weight:300;font-size:18px;line-height:1;color:#111}.jr-rules[open] summary::after{content:"\\2212"}.jr-rules ul{padding-left:16px;color:#555;line-height:1.9;margin:12px 0 0}\
+.jr-amounts{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #111;border-bottom:1px solid #e5e5e5;text-align:center}.jr-amounts li{padding:22px 6px;border-right:1px solid #e5e5e5;display:flex;flex-direction:column;gap:6px}.jr-amounts li:last-child{border-right:0}.jr-amounts b{font-size:20px;font-weight:600;letter-spacing:.5px}.jr-amounts span{font-size:12px;color:#777;line-height:1.5}\
+.jr-mine{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}.jr-mine button{background:#fff;border:1px solid #ddd;height:30px;padding:0 12px;font-size:12px;color:#111;cursor:pointer}.jr-mine button:hover{border-color:#111}.jr-mine-msg{font-size:12px;color:#555;margin-right:4px}.jr-medit .jr-ta{width:100%;margin:10px 0 4px}.jr-stars-in .jr-star{background:none;border:0;font-size:20px;color:#ddd;padding:0 2px;cursor:pointer}.jr-stars-in .jr-star.on{color:#111}.jr-msg{font-size:12px;color:#b00;min-height:16px;margin:4px 0}.jr-rules summary{font-weight:400;font-size:12px;color:#777;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:14px 0}.jr-rules summary::-webkit-details-marker{display:none}.jr-rules summary::after{content:"+";font-weight:300;font-size:16px;line-height:1;color:#777}.jr-rules[open] summary::after{content:"\\2212"}.jr-rules ul{padding-left:16px;color:#555;line-height:1.9;margin:12px 0 0}\
 #jsoo-review .jr-field legend{visibility:visible!important;position:static!important;display:block!important;width:auto!important;height:auto!important;overflow:visible!important;clip:auto!important;font-size:13px!important;line-height:1.5!important;font-weight:600;margin:0 0 10px!important;padding:0!important;color:#111!important;text-indent:0!important}#jsoo-review fieldset.jr-field{border:0;margin:0;padding:0;min-width:0}.jr-wpanel[data-open]{padding:48px 0 56px;border-bottom:1px solid #e5e5e5;scroll-margin-top:90px}.jr-whead{position:relative}#jsoo-review .jr-wclose{position:absolute;right:0;top:-8px;width:36px;height:36px;border:0;background:none;font-size:22px;color:#111}.jr-wnote{text-align:center;gap:10px!important}.jr-wnote p{margin:0}.jr-write{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:28px}.jr-wtitle{text-align:center;font-size:16px;font-weight:600;margin:0}\
 .jr-field{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}.jr-field legend,.jr-label{font-weight:600;margin:0 0 10px;padding:0}\
 .jr-center{align-items:center;text-align:center}.jr-starpick{display:flex;gap:10px}.jr-star{border:0;background:none;font-size:30px;color:#ddd;padding:0}.jr-star.on{color:#111}\
@@ -608,7 +612,7 @@
 .jr-wall{grid-template-columns:repeat(3,1fr)}\
 .jr-hero{grid-template-columns:1fr;gap:24px;padding-bottom:44px}.jr-hero-img{margin:0 -20px}\
 .jr-qgrid{display:flex;overflow-x:auto;gap:10px}.jr-qcard{flex:0 0 220px}\
-.jr-event{grid-template-columns:1fr;gap:8px;padding:32px 0 14px;margin-bottom:44px}.jr-rules summary{padding:12px 0}}';
+.jr-event{padding:32px 0 0;margin-bottom:44px}.jr-amounts li{padding:16px 2px}.jr-amounts b{font-size:16px}.jr-amounts span{font-size:11px}}';
 
   function init() {
     if (!API) { console.warn('[jsoo-review] data-api 주소가 없어요'); return; }
