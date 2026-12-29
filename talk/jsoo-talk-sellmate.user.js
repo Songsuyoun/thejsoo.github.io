@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         더제이수 톡 · 셀메이트 연결
 // @namespace    thejsoo
-// @version      1.2.0
+// @version      1.2.1
 // @description  더제이수 톡 직원 상담 화면에 셀메이트 주문·CS메모를 띄우고, 상담 내용을 셀메이트 CS메모로 저장합니다 (저장은 직원이 버튼을 눌러야만 해요)
 // @match        https://songsuyoun.github.io/thejsoo.github.io/talk/*
 // @match        https://*.sellmate.co.kr/*
@@ -17,7 +17,7 @@
 
 (function () {
   'use strict';
-  const VER = '1.2.0';
+  const VER = '1.2.1';
   const CS_URL = 'https://thejsoo.sellmate.co.kr/cs/new_cs_frame.asp';
   const ALIVE_MS = 45000;
   if (/\.sellmate\.co\.kr$/.test(location.hostname)) { sellmateSide(); return; }
@@ -110,15 +110,17 @@
         t.innerHTML = '<span id="jtTopS"></span><button id="jtTopR" type="button" style="border:0;background:#3A3632;color:#fff;border-radius:10px;font-size:11.5px;padding:3px 9px;cursor:pointer">셀메이트 갱신</button>';
         anchor.parentNode.insertBefore(t, anchor);
         t.querySelector('#jtTopR').onclick = refreshLink;
+        t.querySelector('#jtTopS').style.cursor = 'pointer'; t.querySelector('#jtTopS').title = '셀메이트 창 열기';
+        t.querySelector('#jtTopS').onclick = () => { const w = window.open(CS_URL, 'jt_sellmate'); try { w && w.focus(); } catch (e) {} };
       }
       const sEl = t.querySelector('#jtTopS');
       if (Date.now() < refreshing) sEl.innerHTML = '<span style="color:#E8C77A">● 셀메이트 갱신 중…</span>';
       else sEl.innerHTML = alive() ? '<span style="color:#7FD39A">● 셀메이트 연결</span>' : '<span style="color:#F08C7A">● 셀메이트 끊김</span>';
     }
     function refreshLink() {
-      if (!alive()) {   // 셀메이트 탭이 없거나 멈춤 → 바로 열어요 (버튼 누른 순간이라 새 탭이 막히지 않아요)
-        const w = window.open(CS_URL, 'jt_sellmate'); try { w && w.focus(); } catch (e) {}
-      } else GM_setValue('jt_cmd', { type: 'reload', at: Date.now() });   // 열려 있는 셀메이트 탭을 새로고침
+      // 셀메이트 CS관리 창을 앞으로 띄워요 (새로 열면서 새로고침도 돼요). 다른 셀메이트 탭도 함께 새로고침
+      GM_setValue('jt_cmd', { type: 'reload', at: Date.now() });
+      const w = window.open(CS_URL, 'jt_sellmate'); try { w && w.focus(); } catch (e) {}
       GM_setValue('jt_alive', 0);
       refreshing = Date.now() + 15000; topBar();
       const t0 = Date.now();
@@ -473,7 +475,8 @@
     }
     W2.addEventListener('hashchange', fromHash);
     setTimeout(fromHash, 800);
-    GM_addValueChangeListener('jt_cmd', (k, o, cmd) => { if (cmd && cmd.type === 'reload' && Date.now() - cmd.at < 10000) location.reload(); });
+    const bornAt = Date.now();
+    GM_addValueChangeListener('jt_cmd', (k, o, cmd) => { if (cmd && cmd.type === 'reload' && Date.now() - cmd.at < 10000 && Date.now() - bornAt > 5000) location.reload(); });
     const beat = () => { try { GM_setValue('jt_alive', Date.now()); GM_setValue('jt_ver', VER); } catch (e) {} };
     beat(); setInterval(beat, 15000);
     console.log('[더제이수 톡] 셀메이트 CS관리 연결 대기 중 v' + VER);
