@@ -88,14 +88,27 @@ function loginView(msg) {
   document.getElementById('logout').style.display = 'none';
   const pw = el('input', { type: 'password', placeholder: '관리자 비밀번호', autocomplete: 'current-password' });
   const nm = el('input', { type: 'text', placeholder: '내 이름 (기록용)', value: who });
+  const info = el('p', { class: 'muted', text: msg || '' });
+  const btn = el('button', { class: 'primary', text: '들어가기' });
+  let busy = false;
   const go = async () => {
+    if (busy) return;
+    if (!pw.value.trim()) { info.textContent = '비밀번호를 입력해 주세요.'; pw.focus(); return; }
+    busy = true; btn.disabled = true; btn.textContent = '확인 중…'; info.textContent = '';
     token = pw.value.trim(); who = nm.value.trim();
     localStorage.setItem('jsoo-review-who', who);
-    try { await api('/api/admin/stats'); sessionStorage.setItem('jsoo-review-token', token); mainView(); } catch (e) {}
+    try {
+      // 가벼운 확인용 호출 (통계 계산 없이 비밀번호만 확인)
+      await api('/api/admin/cafe24');
+      sessionStorage.setItem('jsoo-review-token', token);
+      await mainView();
+    } catch (e) {
+      if (document.body.contains(btn)) { info.textContent = e.message || '들어가지 못했어요. 다시 눌러 주세요.'; btn.disabled = false; btn.textContent = '들어가기'; }
+    } finally { busy = false; }
   };
+  btn.onclick = go;
   pw.addEventListener('keydown', e => e.key === 'Enter' && go());
-  app.append(el('div', { class: 'card login' }, [el('b', { text: '리뷰 관리 로그인' }), nm, pw,
-    el('button', { class: 'primary', text: '들어가기', onclick: go }), msg ? el('p', { class: 'muted', text: msg }) : null]));
+  app.append(el('div', { class: 'card login' }, [el('b', { text: '리뷰 관리 로그인' }), nm, pw, btn, info]));
 }
 
 document.getElementById('logout').addEventListener('click', e => {

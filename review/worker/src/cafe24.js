@@ -2,7 +2,7 @@
 // 카페24가 네이버페이 구매평을 REVIEW 게시판에 자동으로 넣어 주면, 1시간마다 그 게시판을 읽어서 새 구매평만 자체 리뷰로 옮겨요.
 // 필요한 값: CAFE24_MALL_ID, REVIEW_BOARD_NO (vars) / CAFE24_CLIENT_ID, CAFE24_CLIENT_SECRET (secret)
 
-const SCOPES = 'mall.read_community mall.read_product mall.read_order mall.read_customer mall.write_customer mall.write_mileage';  // 주문 읽기: 구매 확인, 적립금 쓰기: 리뷰 적립금 지급
+const SCOPES = 'mall.read_community mall.read_product mall.read_order mall.read_customer mall.write_customer';  // 주문 읽기: 구매 확인, 회원 쓰기: 리뷰 적립금 지급 (개발자센터에 '적립금' 권한 항목이 없음)
 const NAVER_WRITER = /네이버\s*페이\s*구매자/;
 const NAVER_TAIL = /\s*\(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} 에 등록된 네이버 페이 구매평\)\s*$/;
 export const NEW_ID_START = 900000;
@@ -31,7 +31,12 @@ export async function callback(env, url) {
   if (!state || url.searchParams.get('state') !== state) return html('연결 확인 값이 맞지 않아요. 다시 시도해 주세요.', 400);
   await setSetting(env, 'oauth_state', '');
   const code = url.searchParams.get('code');
-  if (!code) return html('카페24에서 연결을 취소했어요.', 400);
+  if (!code) {
+    const esc = t => String(t).replace(/[<>&"']/g, c => '&#' + c.charCodeAt(0) + ';').slice(0, 200);
+    const e = esc(url.searchParams.get('error') || ''), d = esc(url.searchParams.get('error_description') || '');
+    if (/scope/i.test(e + d)) return html('카페24 앱 권한 설정과 요청한 권한이 달라요. (' + (d || e) + ') Claude에게 이 화면을 보여 주세요.', 400);
+    return html(e ? '카페24 연결이 안 됐어요: ' + (d || e) : '카페24에서 연결을 취소했어요.', 400);
+  }
   await tokenRequest(env, { grant_type: 'authorization_code', code, redirect_uri: redirectUri(env, url) });
   return html('카페24 연결 완료! 이 창은 닫으셔도 돼요. 네이버페이 구매평은 1시간마다 자동으로 들어와요.');
 }
