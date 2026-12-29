@@ -306,8 +306,35 @@ function editQty(el) {
   el.classList.remove('err');
   var key = el.dataset.k, r = rounds.filter(function (x) { return rKey(x) === key; })[0];
   if (!r) return;
-  if (v === r.qty && !r.qty_manual) delete qtyEdits[key]; else qtyEdits[key] = v;
-  el.classList.toggle('edit', qtyEdits[key] !== undefined);
+  var oKey = optKey(r);
+  // 같은 상품 옵션의 모든 회차 (미입고만)
+  var siblings = rounds.filter(function (x) { return optKey(x) === oKey && x.remaining > 0; });
+  // 원래 총수량 (미입고 회차들의 원래 발주수량 합)
+  var origTotal = 0; siblings.forEach(function (s) { origTotal += s.qty; });
+  // 현재 편집된 수량 반영한 총
+  var diff = v - (qtyEdits[key] !== undefined ? qtyEdits[key] : r.qty);
+  qtyEdits[key] = v;
+  // 차이만큼 마지막 미입고 회차에서 보정 (자기 자신 제외)
+  if (diff !== 0 && siblings.length > 1) {
+    // 마지막 미입고 회차부터 역순으로 보정
+    for (var i = siblings.length - 1; i >= 0; i--) {
+      var sib = siblings[i], sibKey = rKey(sib);
+      if (sibKey === key) continue;
+      var sibQty = qtyEdits[sibKey] !== undefined ? qtyEdits[sibKey] : sib.qty;
+      var newSibQty = sibQty - diff;
+      if (newSibQty < 0) newSibQty = 0;
+      qtyEdits[sibKey] = newSibQty;
+      break;
+    }
+  }
+  // 수량 input 모두 다시 그리기
+  document.querySelectorAll('input.q').forEach(function (inp) {
+    var k = inp.dataset.k, rd = rounds.filter(function (x) { return rKey(x) === k; })[0];
+    if (!rd || optKey(rd) !== oKey) return;
+    var cur = qtyEdits[k] !== undefined ? qtyEdits[k] : rd.qty;
+    inp.value = cur;
+    inp.classList.toggle('edit', qtyEdits[k] !== undefined);
+  });
   bar();
 }
 function setView(v) { view = v; try { localStorage.setItem('jsoo_inbound_view', v); } catch (e) {} render(); }
