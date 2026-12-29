@@ -8,7 +8,7 @@ import { c24get, c24post, productCategories } from './cafe24.js';
 
 const DAY = 86400e3;
 const WAIT_DAYS = 7;          // 배송완료 후 반품 기간 7일이 지나면 지급
-const PREMIUM_MAX = 0.30;     // 프리미엄: 할인율 30%까지 지급
+const PREMIUM_MAX = 0.40;     // 프리미엄: 할인율 40%까지 지급 (2026-12-29 대표님 결정)
 const OTHER_MAX = 0.15;       // 그 외: 할인율 15%까지 지급
 
 async function setting(env, k) { return env.DB.prepare('SELECT v FROM settings WHERE k = ?').bind(k).first('v'); }
@@ -77,7 +77,7 @@ export async function runRewards(env, { dry = false, notify = true } = {}) {
     const row = { id: r.id, name: mask(r.name), product: r.product_name, amount: j.amount, why: j.why };
     if (j.decision === 'pay' && pay) {
       try {
-        await c24post(env, '/admin/points', { shop_no: 1, request: { member_id: j.member_id, order_id: j.order_id, amount: j.amount, type: 'increase', reason: '리뷰 작성 적립금' } });
+        await c24post(env, '/admin/points', { shop_no: 1, request: { member_id: j.member_id, order_id: j.order_id, amount: String(j.amount), type: 'increase', reason: '리뷰 작성 적립금' } });
         await env.DB.batch([
           env.DB.prepare("UPDATE reviews SET reward = ?, reward_status = 'paid', reward_note = ?, updated_at = ? WHERE id = ?").bind(j.amount, '자동 지급 · ' + j.why, kstNow(), r.id),
           env.DB.prepare("INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, '자동', ?, 'reward', ?)").bind(kstNow(), r.id, `paid ${j.amount} ${j.why}`),
@@ -154,4 +154,21 @@ export async function orderSample(env) {
     out.push(pick); if (out.length >= 4) break;
   }
   return { keys: out[0] ? Object.keys(out[0]).sort() : [], items: out, rate: out.map(discountRate) };
+}
+
+// 시험 지급: 관리자만, 1,000원 이하
+export async function pointsTest(env, memberId, amount) {
+  amount = Number(amount);
+  if (!/^[A-Za-z0-9_@.\-]{3,40}$/.test(memberId || '') || !(amount > 0 && amount <= 1000)) throw new Error('아이디나 금액(1,000원 이하)이 잘못됐어요');
+  let r;
+  try { r = await c24post(env, '/admin/points', { shop_no: 1, request: { member_id: memberId, amount: String(amount), type: 'increase', reason: '리뷰 적립금 시험 지급' } }); }
+  catch (e) { return { ok: false, error: e.message }; }
+  await env.DB.prepare("INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, '시험', 0, 'reward', ?)").bind(kstNow(), `test ${memberId} ${amount}`).run();
+  return { ok: true, result: r.point || r.points || r };
+}
+
+export async function pointsCheck(env, memberId) {
+  const end = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  try { const d = await c24get(env, `/admin/points?member_id=${encodeURIComponent(memberId)}&start_date=${end}&end_date=${end}&limit=10`); return { ok: true, points: (d.points || []).map(p => ({ case: p.case, amount: p.amount || p.increase_amount, reason: p.reason, date: p.issue_date || p.created_date })) , raw_keys: d.points && d.points[0] ? Object.keys(d.points[0]) : [] }; }
+  catch (e) { return { ok: false, error: e.message }; }
 }
