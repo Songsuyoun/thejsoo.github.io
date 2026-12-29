@@ -547,9 +547,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261229e"></script>
-<script src="config.js?v=20261229e"></script>
-<script src="store.js?v=20261229e"></script>
+<script src="firebase-config.js?v=20261229f"></script>
+<script src="config.js?v=20261229f"></script>
+<script src="store.js?v=20261229f"></script>
 <script>
 (function () {
   'use strict';
@@ -1004,7 +1004,7 @@
     $('hoSend').onclick = function () {
       if (/• 요청:\s*$/.test(ta.value.trim() + ' ') && !confirm("'요청'이 비어 있어요. 그대로 보낼까요?")) return;
       var b = $('hoSend'); b.disabled = true; b.textContent = '보내는 중…';
-      aiCall({ action: 'handoverSend', text: ta.value }).then(function (j) {
+      aiCall({ action: 'handoverSend', text: ta.value, by: (S.me() && (S.me().name || S.me().nick)) || '' }).then(function (j) {
         if (j && j.ok) { toast('슬랙 #cs-인수인계로 보냈어요'); close(); return; }
         b.disabled = false; b.textContent = '슬랙 #cs-인수인계로 보내기';
         alert('슬랙으로 보내지 못했어요\n' + ((j && j.error) || '') + '\n\n[복사만 하기]로 복사해서 직접 붙여넣어 주세요.');

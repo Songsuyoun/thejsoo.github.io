@@ -569,7 +569,7 @@ function handoverSend_(req, staff) {
   var text = String(req.text || '').trim().slice(0, 3500);
   if (!text) throw new Error('보낼 내용이 없어요');
   var res = UrlFetchApp.fetch(u, { method: 'post', contentType: 'application/json; charset=utf-8', muteHttpExceptions: true,
-    payload: JSON.stringify({ text: text + '\n_보낸 사람: ' + String(staff || '').replace(/@.*/, '') + ' · 더제이수 톡_' }) });
+    payload: JSON.stringify({ text: text + '\n_보낸 사람: ' + (String(req.by || '').trim().slice(0, 20) || String(staff || '').replace(/@.*/, '')) + '_' }) });
   if (res.getResponseCode() !== 200) return { ok: false, error: '슬랙 전송 실패 (' + res.getResponseCode() + ')' };
   return { ok: true };
 }
