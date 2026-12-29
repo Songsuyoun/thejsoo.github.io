@@ -2,7 +2,7 @@
 // 카페24가 네이버페이 구매평을 REVIEW 게시판에 자동으로 넣어 주면, 1시간마다 그 게시판을 읽어서 새 구매평만 자체 리뷰로 옮겨요.
 // 필요한 값: CAFE24_MALL_ID, REVIEW_BOARD_NO (vars) / CAFE24_CLIENT_ID, CAFE24_CLIENT_SECRET (secret)
 
-const SCOPES = 'mall.read_community mall.read_product mall.read_order mall.read_customer mall.write_customer';  // 주문 읽기: 구매 확인, 회원 쓰기: 리뷰 적립금 지급 (개발자센터에 '적립금' 권한 항목이 없음)
+const SCOPES = 'mall.read_community mall.read_product mall.read_order mall.read_customer mall.write_customer mall.read_mileage mall.write_mileage';  // 주문 읽기: 구매 확인, 적립금 쓰기: 리뷰 적립금 지급 (2026-12-29 카페24가 적립금 권한 부여)
 const NAVER_WRITER = /네이버\s*페이\s*구매자/;
 const NAVER_TAIL = /\s*\(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} 에 등록된 네이버 페이 구매평\)\s*$/;
 export const NEW_ID_START = 900000;
