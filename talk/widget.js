@@ -42,7 +42,7 @@
   function pageInfo() {
     var href = location.href.split('#')[0];
     var no = (href.match(/[?&]product_no=(\d+)/) || href.match(/\/product\/[^\/]+\/(\d+)/) || [])[1] || '';
-    var title = (meta('og:title') || document.title || '').replace(/\s+/g, ' ').trim();
+    var title = (meta('og:title') || document.title || '').replace(/\s+/g, ' ').replace(/\s*[-|–]\s*더제이수\s*$/, '').trim();
     var img = meta('og:image');
     if (img && img.indexOf('//') === 0) img = 'https:' + img;
     return { url: href.slice(0, 500), title: title.slice(0, 120), img: /^https:\/\//.test(img) ? img.slice(0, 500) : '', productNo: no };
