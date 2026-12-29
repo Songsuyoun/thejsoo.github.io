@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         더제이수 톡 · 셀메이트 연결
 // @namespace    thejsoo
-// @version      1.0.6
+// @version      1.1.0
 // @description  더제이수 톡 직원 상담 화면에 셀메이트 주문·CS메모를 띄우고, 상담 내용을 셀메이트 CS메모로 저장합니다 (저장은 직원이 버튼을 눌러야만 해요)
 // @match        https://songsuyoun.github.io/thejsoo.github.io/talk/*
 // @match        https://*.sellmate.co.kr/*
@@ -17,7 +17,7 @@
 
 (function () {
   'use strict';
-  const VER = '1.0.6';
+  const VER = '1.1.0';
   const CS_URL = 'https://thejsoo.sellmate.co.kr/cs/new_cs_frame.asp';
   const ALIVE_MS = 45000;
   if (/\.sellmate\.co\.kr$/.test(location.hostname)) { sellmateSide(); return; }
@@ -81,43 +81,109 @@
       return alive() ? '<span class="jt-dot" style="font-size:11px;color:#2E7D4F">● 셀메이트 연결</span>' : '<span class="jt-dot" style="font-size:11px;color:#B0533C">● 셀메이트 끊김</span>';
     }
 
+    function injectCss() {
+      if (document.getElementById('jtCss')) return;
+      const st = document.createElement('style'); st.id = 'jtCss';
+      st.textContent = [
+        '#smBox .jt-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}',
+        '#smBox .jt-sec{font-size:12px;font-weight:700;color:#1D1D1D;margin:14px 0 6px}',
+        '#smBox .jt-sub{font-weight:400;color:#8A8178;font-size:11px}',
+        '#smBox .jt-note{font-size:12px;color:#6B645D;margin-top:6px;line-height:1.5}',
+        '#smBox .jt-order{cursor:pointer;padding:8px 10px;margin-top:6px;border-radius:10px;border:1px solid #EEEBE7;background:#fff}',
+        '#smBox .jt-order.on{border-color:#1D1D1D;background:#F8F7F5}',
+        '#smBox .jt-r1{display:flex;align-items:center;gap:6px;font-size:13px}',
+        '#smBox .jt-shop{font-size:11px;color:#8A8178}',
+        '#smBox .jt-go{margin-left:auto;font-size:11px;color:#8A6D3B;text-decoration:underline}',
+        '#smBox .jt-r2{font-size:12px;color:#6B645D;margin-top:2px;line-height:1.5}',
+        '#smBox .jt-item{padding:6px 0;border-bottom:1px solid #F2F0ED}',
+        '#smBox .jt-item:last-child{border-bottom:0}',
+        '#smBox .jt-name{font-size:12.5px;line-height:1.45;color:#1D1D1D}',
+        '#smBox .jt-chip{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:9px;background:#ECEAE7;color:#3D3935;line-height:16px;vertical-align:1px}',
+        '#smBox .jt-chip.ok{background:#E3F1E7;color:#2E6B43}',
+        '#smBox .jt-chip.warn{background:#FDEBD8;color:#9A4F12}',
+        '#smBox .jt-memo{padding:8px 10px;margin-top:6px;border-radius:10px;background:#F8F7F5;border-left:3px solid transparent;cursor:pointer}',
+        '#smBox .jt-memo.imp{background:#FDF3EF;border-left-color:#C8553D}',
+        '#smBox .jt-memo.dead{opacity:.55;cursor:default}',
+        '#smBox .jt-memo.dead .jt-body{text-decoration:line-through}',
+        '#smBox .jt-mh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+        '#smBox .jt-imp{font-size:11px;font-weight:700;color:#C8553D}',
+        '#smBox .jt-meta{font-size:11px;color:#8A8178}',
+        '#smBox .jt-edit{margin-left:auto;font-size:11px;color:#8A6D3B;text-decoration:underline}',
+        '#smBox .jt-body{font-size:12.5px;line-height:1.55;color:#2A2622;margin-top:4px;word-break:keep-all}',
+        '#smBox .jt-dead{margin-top:6px;font-size:12px;color:#8A8178}',
+        '#smBox .jt-dead summary{cursor:pointer}',
+        '#smBox .jt-write{margin-top:14px;border-top:1px solid #F0EEEB;padding-top:12px}',
+        '#smBox .jt-write textarea{width:100%;box-sizing:border-box;border:1px solid #E2DFDB;border-radius:8px;padding:8px;font:inherit;font-size:12.5px;resize:vertical}',
+        '#smBox .jt-opts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px}',
+        '#smBox .jt-opts select{height:30px;border:1px solid #E2DFDB;border-radius:8px;padding:0 6px;font-size:12px;background:#fff}',
+        '#smBox .jt-seg{display:inline-flex;border:1px solid #E2DFDB;border-radius:8px;overflow:hidden}',
+        '#smBox .jt-seg label{cursor:pointer}',
+        '#smBox .jt-seg input{display:none}',
+        '#smBox .jt-seg span{display:inline-block;padding:5px 10px;font-size:12px;color:#6B645D}',
+        '#smBox .jt-seg input:checked+span{background:#1D1D1D;color:#fff}',
+        '#smBox .jt-impc{color:#C8553D;font-weight:700;cursor:pointer;white-space:nowrap}',
+        '#smBox .btn.primary{background:#1D1D1D;color:#fff;border-color:#1D1D1D}',
+        '#smBox .jt-find{display:flex;gap:6px;margin-top:14px}',
+        '#smBox .jt-find input{flex:1;min-width:0;height:32px;border:1px solid #E2DFDB;border-radius:8px;padding:0 10px;font-size:12px;background:#F8F7F5}',
+        '#smBox .jt-ver{font-size:10px;margin-top:4px;text-align:right;color:#B5AEA6}'
+      ].join('\n');
+      document.head.appendChild(st);
+    }
+
     function draw() {
       const box = document.getElementById('smBox'); if (!box || !conv) return;
       const x = s();
       const keepDraft = box.querySelector('#jtDraft'); if (keepDraft && x) x.draft = keepDraft.value;
       const keepQ = box.querySelector('#jtQ'); const qFocus = keepQ && document.activeElement === keepQ;
-      let h = '<div style="display:flex;justify-content:space-between;align-items:center"><b>셀메이트</b>' + dot() + '</div>';
-      if (!alive()) h += '<div class="k" style="margin:4px 0">같은 크롬에 셀메이트 CS관리 탭이 열려 있어야 해요.</div><button class="btn" id="jtOpen" style="min-height:30px;margin-bottom:4px">셀메이트 CS관리 열기</button>';
-      if (x.loading) h += '<div class="k" style="margin-top:6px">셀메이트에서 찾는 중… (' + esc(x.q) + ')</div>';
-      else if (x.err) h += '<div class="k" style="margin-top:6px">' + esc(x.err) + '</div>';
+      injectCss();
+      let h = '<div class="jt-hd"><b>셀메이트</b>' + dot() + '</div>';
+      if (!alive()) h += '<div class="jt-note">같은 크롬에 셀메이트 CS관리 탭이 열려 있어야 해요.</div><button class="btn" id="jtOpen" style="min-height:30px;margin-bottom:4px">셀메이트 CS관리 열기</button>';
+      if (x.loading) h += '<div class="jt-note">셀메이트에서 찾는 중… (' + esc(x.q) + ')</div>';
+      else if (x.err) h += '<div class="jt-note">' + esc(x.err) + '</div>';
       else if (x.res && x.res.orders) {
         const r = x.res;
-        h += '<div class="k" style="font-size:11px;margin:4px 0">"' + esc(x.q) + '"로 찾은 주문 ' + r.orders.length + '건' + (r.orders.length > 1 ? ' · 눌러서 다른 주문 보기' : '') + '</div>';
-        h += r.orders.map((o, i) => '<div data-jtpick="' + i + '" style="cursor:pointer;padding:6px 8px;margin-top:4px;border-radius:8px;border:1px solid ' + (i === r.pick ? '#1D1D1D' : '#EEEBE7') + ';background:' + (i === r.pick ? '#F8F7F5' : '#fff') + '">' +
-          '<div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:12px">' + esc(o.date) + (o.cs ? ' <span class="tag">CS</span>' : '') + '</b><span class="k" style="font-size:11px">' + esc(o.shop) + ' · <u>셀메이트에서 보기 ↗</u></span></div>' +
-          '<div class="k" style="font-size:12px">' + esc(o.buyer) + (o.last4 ? ' (' + esc(o.last4) + ')' : '') + ' · ' + esc(won(o.total)) + (o.qty ? ' · ' + o.qty + '개' : '') + (o.state ? ' · ' + esc(o.state) : '') + '</div></div>').join('');
+        // 주문
+        h += '<div class="jt-sec">주문 ' + r.orders.length + '건' + (r.orders.length > 1 ? ' <span class="jt-sub">눌러서 다른 주문 보기</span>' : '') + '</div>';
+        h += r.orders.map((o, i) => '<div class="jt-order' + (i === r.pick ? ' on' : '') + '" data-jtpick="' + i + '">' +
+          '<div class="jt-r1"><b>' + esc(o.date) + '</b>' + (o.cs ? '<span class="jt-chip">CS</span>' : '') + '<span class="jt-shop">' + esc(o.shop) + '</span><span class="jt-go">셀메이트 ↗</span></div>' +
+          '<div class="jt-r2">' + esc(o.buyer) + ' · ' + esc(won(o.total)) + (o.qty ? ' · ' + o.qty + '개' : '') + (o.state ? ' · ' + esc(o.state) : '') + '</div></div>').join('');
+        // 상품
         if (r.items && r.items.length) {
-          h += '<div style="margin-top:8px"><b style="font-size:12px">상품</b>' + r.items.map(it => '<div style="font-size:12px;line-height:1.5;margin-top:3px">' + esc(it.name) + (it.qty > 1 ? ' ×' + it.qty : '') +
-            ' <span class="k">' + esc(won(it.amount)) + '</span> <span class="tag">' + (it.shipped ? '발송' : '미발송') + '</span>' + (it.orderNo ? '<br><span class="k" style="font-size:11px">' + esc(it.orderNo) + '</span>' : '') + '</div>').join('') + '</div>';
+          h += '<div class="jt-sec">상품</div>' + r.items.map(it => {
+            return '<div class="jt-item"><div class="jt-name">' + esc(it.name) + (it.qty > 1 ? ' ×' + it.qty : '') + '</div>' +
+              '<div class="jt-r2">' + esc(won(it.amount)) + ' <span class="jt-chip ' + (it.shipped ? 'ok' : '') + '">' + (it.shipped ? '발송' : '미발송') + '</span></div></div>';
+          }).join('');
         }
-        h += '<div style="margin-top:8px"><b style="font-size:12px">이 주문의 CS메모</b>';
+        // CS메모
         const memos = (r.memos || []);
-        h += memos.length ? memos.slice(0, 8).map(m => '<div style="font-size:12px;line-height:1.5;margin-top:4px;padding:6px 8px;background:#F8F7F5;border-radius:8px' + (m.editUrl ? ';cursor:pointer" data-jtedit="' + esc(m.editUrl) + '" title="눌러서 셀메이트에서 이 메모 수정' : '') + '">' + (m.editUrl ? '<span style="float:right;font-size:11px;color:#8A6D3B"><u>수정</u></span>' : '') + (m.imp ? '<b style="font-size:11px;color:#B0533C">★ 중요</b> ' : '') + '<span class="k" style="font-size:11px">' + esc(m.date) + ' · ' + esc(m.kind) + ' · ' + esc(m.worker) + '</span><br>' + esc(m.memo).replace(/\n/g, '<br>') + '</div>').join('') : '<div class="k" style="font-size:12px">남긴 메모가 없어요</div>';
-        h += '</div>';
+        const live = memos.filter(m => !m.cancelled), dead = memos.filter(m => m.cancelled);
+        h += '<div class="jt-sec">CS메모 ' + live.length + '개' + (dead.length ? ' <span class="jt-sub">· 취소 ' + dead.length + '개</span>' : '') + '</div>';
+        const card = m => {
+          const dm = String(m.date).match(/\d{4}-(\d\d)-(\d\d)\s*(오전|오후)?\s*(\d{1,2}:\d\d)/);
+          const when = dm ? (+dm[1]) + '/' + (+dm[2]) + ' ' + (dm[3] || '') + ' ' + dm[4] : m.date;
+          const who = String(m.worker || '').split(' ').slice(-1)[0];
+          return '<div class="jt-memo' + (m.imp && !m.cancelled ? ' imp' : '') + (m.cancelled ? ' dead' : '') + '"' + (m.editUrl && !m.cancelled ? ' data-jtedit="' + esc(m.editUrl) + '" title="눌러서 셀메이트에서 수정"' : '') + '>' +
+            '<div class="jt-mh">' + (m.imp && !m.cancelled ? '<span class="jt-imp">★ 중요</span>' : '') +
+            (m.cancelled ? '<span class="jt-chip">취소됨</span>' : m.done ? '<span class="jt-chip ok">완료</span>' : '<span class="jt-chip warn">미처리</span>') +
+            '<span class="jt-meta">' + esc(when) + ' · ' + esc(who) + '</span>' + (m.editUrl && !m.cancelled ? '<span class="jt-edit">수정</span>' : '') + '</div>' +
+            '<div class="jt-body">' + esc(m.body || m.memo).replace(/\n{2,}/g, '\n').replace(/\n/g, '<br>') + '</div></div>';
+        };
+        h += live.length ? live.slice(0, 8).map(card).join('') : '<div class="jt-note">남긴 메모가 없어요</div>';
+        if (dead.length) h += '<details class="jt-dead"><summary>취소된 메모 ' + dead.length + '개 보기</summary>' + dead.slice(0, 8).map(card).join('') + '</details>';
         // 메모 남기기
         const kinds = (r.kinds && r.kinds.length ? r.kinds : ['선택안함', '미처리', '반품', '교환']);
         if (!x.draft) x.draft = '[톡상담·' + (conv.staffNick || '') + '] ' + [conv.category, conv.detail].filter(Boolean).join(' / ') + '\n';
-        h += '<div style="margin-top:10px;border-top:1px solid #F0EEEB;padding-top:8px"><b style="font-size:12px">셀메이트에 CS메모 남기기</b>' +
-          '<div class="k" style="font-size:11px;margin:2px 0 4px">위에서 고른 주문(' + esc((r.orders[r.pick] || {}).date || '') + ' · ' + esc((r.orders[r.pick] || {}).buyer || '') + ')에 저장돼요</div>' +
-          '<textarea id="jtDraft" rows="4" style="width:100%;box-sizing:border-box;border:1px solid #E2DFDB;border-radius:8px;padding:8px;font:inherit;font-size:12px;resize:vertical">' + esc(x.draft) + '</textarea>' +
-          '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap;font-size:12px">CS종류 <select id="jtKind" style="height:28px;border:1px solid #E2DFDB;border-radius:6px">' + kinds.map(k => '<option' + (k === x.kind ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select>' +
-          '<label><input type="radio" name="jtDone" value="1"' + (x.done ? ' checked' : '') + '> 완료</label><label><input type="radio" name="jtDone" value="0"' + (!x.done ? ' checked' : '') + '> 미처리</label>' +
-          '<label style="color:#B0533C;font-weight:700"><input type="checkbox" id="jtImp"' + (x.imp ? ' checked' : '') + '> ★ 중요</label></div>' +
-          '<button class="btn" id="jtSave" style="min-height:32px;margin-top:6px;width:100%"' + (x.saving ? ' disabled' : '') + '>' + (x.saving ? '셀메이트에 저장 중…' : '셀메이트에 저장') + '</button>' +
-          (x.saveMsg ? '<div style="font-size:12px;margin-top:4px">' + esc(x.saveMsg) + '</div>' : '') + '</div>';
+        const po = r.orders[r.pick] || {};
+        h += '<div class="jt-write"><div class="jt-sec" style="margin-top:0">CS메모 남기기 <span class="jt-sub">' + esc(po.date || '') + ' · ' + esc(po.buyer || '') + ' 주문에 저장</span></div>' +
+          '<textarea id="jtDraft" rows="3">' + esc(x.draft) + '</textarea>' +
+          '<div class="jt-opts"><select id="jtKind">' + kinds.map(k => '<option' + (k === x.kind ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select>' +
+          '<span class="jt-seg"><label><input type="radio" name="jtDone" value="1"' + (x.done ? ' checked' : '') + '><span>완료</span></label><label><input type="radio" name="jtDone" value="0"' + (!x.done ? ' checked' : '') + '><span>미처리</span></label></span>' +
+          '<label class="jt-impc"><input type="checkbox" id="jtImp"' + (x.imp ? ' checked' : '') + '> ★ 중요</label></div>' +
+          '<button class="btn primary" id="jtSave" style="min-height:34px;margin-top:8px;width:100%"' + (x.saving ? ' disabled' : '') + '>' + (x.saving ? '셀메이트에 저장 중…' : '셀메이트에 저장') + '</button>' +
+          (x.saveMsg ? '<div class="jt-note">' + esc(x.saveMsg) + '</div>' : '') + '</div>';
       }
-      h += '<form id="jtF" style="display:flex;gap:6px;margin-top:8px"><input id="jtQ" placeholder="이름·전화번호·주문번호" value="' + esc(x.q) + '" style="flex:1;min-width:0;height:32px;border:1px solid #E2DFDB;border-radius:8px;padding:0 10px;font-size:12px;background:#F8F7F5"><button class="btn" style="min-height:32px">찾기</button></form>';
-      h += '<div class="k" style="font-size:10px;margin-top:4px;text-align:right">셀메이트 연결 v' + VER + '</div>';
+      h += '<form id="jtF" class="jt-find"><input id="jtQ" placeholder="이름·전화번호·주문번호로 다시 찾기" value="' + esc(x.q) + '"><button class="btn">찾기</button></form>';
+      h += '<div class="jt-ver">셀메이트 연결 v' + VER + '</div>';
       box.innerHTML = h;
       const q = box.querySelector('#jtQ'); if (qFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
       box.querySelector('#jtF').onsubmit = e => { e.preventDefault(); x.q = q.value.trim(); x.pick = 0; x.res = null; x.draft = ''; send('search'); };
@@ -186,22 +252,32 @@
     function parseItem(tr) {
       const txt = [...tr.children].map(x => x.innerText.trim().replace(/\s+/g, ' '));
       const L = txt.length;
-      const name = (txt[L - 5] || '').split(/\s\[(?:입력|\+|판매처)|\s나누기/)[0].replace(/\s*\((출고가능|출고불가|품절)[^)]*\)/, '').trim();
+      const name = (txt[L - 5] || '').split(/\s\[(?:입력|\+|판매처)|\s나누기/)[0].replace(/\s*\((출고가능|출고불가|출고완료|품절)[^)]*\)/, '').trim();
       const sent = [...tr.querySelectorAll('label.order_status')].find(l => /상품발송/.test(l.textContent));
       return { orderNo: (txt[L - 6] || '').split(' ')[0], name, qty: num(txt[L - 3]) || 1, amount: num(txt[L - 2]), shipped: !!(sent && sent.querySelector('input:checked')) };
     }
     function parseMemo(r) {
       const c = [...r.cells].map(x => (x.innerText || '').trim());
-      const m = { date: c[0].replace(/\s+/g, ' '), kind: c[1].replace(/\s+/g, ' '), worker: c[2].replace(/\s+/g, ' '), memo: c[3], imp: !!r.querySelector('img[src*="ico_important"]') };
+      const cell = r.cells[3];
+      const a = cell && cell.querySelector('a[data-vidx]');
+      const all = c[3] || '';
+      const w = c[2].replace(/\s+/g, ' ').trim();
+      const m = {
+        date: c[0].replace(/\s+/g, ' '), kind: c[1].replace(/\s+/g, ' '), worker: w, memo: all,
+        body: (a ? a.innerText : all).trim(),
+        product: [...(cell ? cell.querySelectorAll('.left_order_value') : [])].map(x => x.innerText.trim()).filter(Boolean).join(', '),
+        imp: !!r.querySelector('img[src*="ico_important"]'),
+        cancelled: /CS취소일자/.test(all), done: /처리완료/.test(all)
+      };
       // 셀메이트 '메모 글자 누르면 수정' 창 주소 (셀메이트 modCsContent 와 같은 주소)
       try {
-        const a = [...r.querySelectorAll('[onclick]')].find(e => /modCsContent\(/.test(e.getAttribute('onclick')));
-        const g = a && a.getAttribute('onclick').match(/modCsContent\(\s*(\d+)\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*(?:,\s*(\d+))?/);
+        const ae = [...r.querySelectorAll('[onclick]')].find(e => /modCsContent\(/.test(e.getAttribute('onclick')));
+        const g = ae && ae.getAttribute('onclick').match(/modCsContent\(\s*(\d+)\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*(?:,\s*(\d+))?/);
         if (g) {
-          const d = r.ownerDocument, w = d.defaultView;
+          const d = r.ownerDocument, wn = d.defaultView;
           const ids = [...d.querySelectorAll('.mid_chkbox')].map(x => x.value).join(',');
           m.editUrl = location.origin + '/Imp/Views/newcs_cs_edit.html?cs_idx=' + g[1] + '&order_idx=' + ids + '&cs_kind_idx=' + g[3] + '&cs_channel_name=' + g[4] +
-            (g[5] === '1' ? '&pin_tab=1&pin_cnt=' + ((w.wrappedJSObject || w).cs_pin_cnt || 0) : '');
+            (g[5] === '1' ? '&pin_tab=1&pin_cnt=' + ((wn.wrappedJSObject || wn).cs_pin_cnt || 0) : '');
         }
       } catch (e) {}
       return m;
