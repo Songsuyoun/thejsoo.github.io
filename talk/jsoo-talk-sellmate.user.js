@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         더제이수 톡 · 셀메이트 연결
 // @namespace    thejsoo
-// @version      1.0.2
+// @version      1.0.3
 // @description  더제이수 톡 직원 상담 화면에 셀메이트 주문·CS메모를 띄우고, 상담 내용을 셀메이트 CS메모로 저장합니다 (저장은 직원이 버튼을 눌러야만 해요)
 // @match        https://songsuyoun.github.io/thejsoo.github.io/talk/*
 // @match        https://*.sellmate.co.kr/*
@@ -17,7 +17,7 @@
 
 (function () {
   'use strict';
-  const VER = '1.0.2';
+  const VER = '1.0.3';
   const CS_URL = 'https://thejsoo.sellmate.co.kr/cs/new_cs_frame.asp';
   const ALIVE_MS = 45000;
   if (/\.sellmate\.co\.kr$/.test(location.hostname)) { sellmateSide(); return; }
@@ -94,7 +94,7 @@
         const r = x.res;
         h += '<div class="k" style="font-size:11px;margin:4px 0">"' + esc(x.q) + '"로 찾은 주문 ' + r.orders.length + '건' + (r.orders.length > 1 ? ' · 눌러서 다른 주문 보기' : '') + '</div>';
         h += r.orders.map((o, i) => '<div data-jtpick="' + i + '" style="cursor:pointer;padding:6px 8px;margin-top:4px;border-radius:8px;border:1px solid ' + (i === r.pick ? '#1D1D1D' : '#EEEBE7') + ';background:' + (i === r.pick ? '#F8F7F5' : '#fff') + '">' +
-          '<div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:12px">' + esc(o.date) + (o.cs ? ' <span class="tag">CS</span>' : '') + '</b><span class="k" style="font-size:11px">' + esc(o.shop) + '</span></div>' +
+          '<div style="display:flex;justify-content:space-between;gap:6px"><b style="font-size:12px">' + esc(o.date) + (o.cs ? ' <span class="tag">CS</span>' : '') + '</b><span class="k" style="font-size:11px">' + esc(o.shop) + ' · <u>셀메이트에서 보기 ↗</u></span></div>' +
           '<div class="k" style="font-size:12px">' + esc(o.buyer) + (o.last4 ? ' (' + esc(o.last4) + ')' : '') + ' · ' + esc(won(o.total)) + (o.qty ? ' · ' + o.qty + '개' : '') + (o.state ? ' · ' + esc(o.state) : '') + '</div></div>').join('');
         if (r.items && r.items.length) {
           h += '<div style="margin-top:8px"><b style="font-size:12px">상품</b>' + r.items.map(it => '<div style="font-size:12px;line-height:1.5;margin-top:3px">' + esc(it.name) + (it.qty > 1 ? ' ×' + it.qty : '') +
@@ -121,7 +121,12 @@
       const q = box.querySelector('#jtQ'); if (qFocus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
       box.querySelector('#jtF').onsubmit = e => { e.preventDefault(); x.q = q.value.trim(); x.pick = 0; x.res = null; x.draft = ''; send('search'); };
       const op = box.querySelector('#jtOpen'); if (op) op.onclick = () => { const w = window.open(CS_URL, 'jt_sellmate'); try { w && w.focus(); } catch (e) {} };
-      box.querySelectorAll('[data-jtpick]').forEach(el => el.onclick = () => { const i = +el.getAttribute('data-jtpick'); if (i === x.pick || x.loading) return; x.pick = i; send('search'); });
+      box.querySelectorAll('[data-jtpick]').forEach(el => el.onclick = () => {
+        const i = +el.getAttribute('data-jtpick');
+        // 셀메이트 탭을 앞으로 띄우고 그 주문을 열어 둬요
+        const w = window.open(CS_URL + '#jt=' + encodeURIComponent(x.q) + '&p=' + i + '&t=' + Date.now(), 'jt_sellmate'); try { w && w.focus(); } catch (e) {}
+        if (i === x.pick || x.loading) return; x.pick = i; send('search');
+      });
       const dr = box.querySelector('#jtDraft'); if (dr) dr.oninput = () => { x.draft = dr.value; };
       const kd = box.querySelector('#jtKind'); if (kd) kd.onchange = () => { x.kind = kd.value; };
       box.querySelectorAll('input[name=jtDone]').forEach(r => r.onchange = () => { x.done = r.value === '1'; });
@@ -296,6 +301,20 @@
       }
       run(req);
     });
+    // 톡 화면에서 주문을 누르면 이 탭이 주소(#jt=검색어&p=순번)로 열려요 → 그 주문을 찾아서 열어 둬요
+    let lastHash = '';
+    async function fromHash() {
+      const m = location.hash.match(/jt=([^&]*)&p=(\d+)/);
+      if (!m || location.hash === lastHash) return;
+      lastHash = location.hash;
+      for (let k = 0; k < 60 && busy; k++) await sleep(500);
+      busy = true;
+      try { await open({ text: decodeURIComponent(m[1]), pick: +m[2] }); } catch (e) {}
+      busy = false;
+      if (queued) { const q = queued; queued = null; if (Date.now() - q.at < 60000) run(q); }
+    }
+    W2.addEventListener('hashchange', fromHash);
+    setTimeout(fromHash, 800);
     const beat = () => { try { GM_setValue('jt_alive', Date.now()); GM_setValue('jt_ver', VER); } catch (e) {} };
     beat(); setInterval(beat, 15000);
     console.log('[더제이수 톡] 셀메이트 CS관리 연결 대기 중 v' + VER);
