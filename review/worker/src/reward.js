@@ -50,8 +50,10 @@ async function judge(env, r, premiumCats, cache) {
   if (!(delivered > 0)) return { decision: 'wait', amount, why: '배송완료 전' };
   const left = Math.ceil((delivered + WAIT_DAYS * DAY - Date.now()) / DAY);
   if (left > 0) return { decision: 'wait', amount, why: `반품 기간 (${left}일 남음)` };
-  if (!cache.has(r.product_no)) cache.set(r.product_no, await productCategories(env, r.product_no));
-  const premium = cache.get(r.product_no).some(c => premiumCats.includes(c));
+  if (premiumCats.length && !cache.has(r.product_no)) cache.set(r.product_no, await productCategories(env, r.product_no));
+  // 프리미엄 판단: 설정한 상품분류 번호가 있으면 그걸로, 없으면 상품명에 'Premium'이 들어간 상품
+  const premium = premiumCats.length ? cache.get(r.product_no).some(c => premiumCats.includes(c)) : /premium/i.test(r.product_name || '');
+  if (!cache.sample) cache.sample = { keys: Object.keys(it).sort().join(','), status: it.order_status, delivered: it.delivered_date, product_price: it.product_price, option_price: it.option_price, additional_discount_price: it.additional_discount_price, coupon_discount_price: it.coupon_discount_price, app_item_discount_amount: it.app_item_discount_amount };
   const rate = discountRate(it);
   const max = premium ? PREMIUM_MAX : OTHER_MAX;
   const label = `${premium ? '프리미엄' : '일반'} 할인 ${Math.round(rate * 100)}%`;
@@ -92,6 +94,7 @@ export async function runRewards(env, { dry = false, notify = true } = {}) {
   }
   const sum = out.pay.reduce((a, x) => a + x.amount, 0);
   const res = { mode: pay ? 'auto' : 'preview', checked: rows.length, pay: out.pay, wait: out.wait.length, skip: out.skip, fail: out.fail, sum };
+  if (dry) res.sample_item = cache.sample || null;
   if (notify && (out.pay.length || out.skip.length || out.fail.length)) {
     const L = [];
     L.push(pay ? `💰 *[리뷰 적립금] 오늘 ${out.pay.length}건 지급 · ${won(sum)}*` : `💰 *[리뷰 적립금] 지급 예정 ${out.pay.length}건 · ${won(sum)}* (시험 기간: 실제 지급 안 함)`);

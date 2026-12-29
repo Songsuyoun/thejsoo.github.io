@@ -210,6 +210,16 @@ async function mainView() {
           try { const r = await api('/api/admin/sync-naver', { method: 'POST' }); toast('새 구매평 ' + r.added + '건'); drawNaver(); drawStats(); load(true); } catch (x) { toast(x.message); }
           e.target.disabled = false;
         } }) : null,
+        c.connected ? el('button', { text: '적립금 판단 보기', title: '지급 예정·제외 목록을 대표님 슬랙으로 보내요 (실제 지급 안 함)', style: 'height:28px;margin-left:6px', onclick: async e => {
+          e.target.disabled = true;
+          try { const r = await api('/api/admin/reward-preview?slack=1', { method: 'POST' }); toast('지급 예정 ' + r.pay.length + '건 · ' + r.sum.toLocaleString() + '원 / 제외 ' + r.skip.length + ' / 대기 ' + r.wait + (r.fail.length ? ' / 확인 못 함 ' + r.fail.length : '')); load(true); } catch (x) { toast(x.message); }
+          e.target.disabled = false;
+        } }) : null,
+        el('button', { text: '주간 리포트 보기', title: '지난주 리포트를 대표님 슬랙으로 보내요', style: 'height:28px;margin-left:6px', onclick: async e => {
+          e.target.disabled = true;
+          try { await api('/api/admin/weekly-report?slack=1', { method: 'POST' }); toast('슬랙으로 보냈어요'); } catch (x) { toast(x.message); }
+          e.target.disabled = false;
+        } }),
         el('button', { text: c.connected ? '카페24 다시 연결' : '카페24 연결하기', title: '권한이 바뀌었을 때 다시 연결해요', style: 'height:28px;margin-left:6px', onclick: async e => { e.target.disabled = true; try { const r = await api('/api/admin/cafe24/connect', { method: 'POST' }); location.href = r.url; } catch (x) { toast(x.message); e.target.disabled = false; } } })].filter(Boolean));
     } catch (e) {}
   }
