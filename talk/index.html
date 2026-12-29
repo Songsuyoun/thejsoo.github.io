@@ -397,7 +397,7 @@
           <button class="backbtn" id="backBtn" aria-label="목록으로"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
           <div class="who"><b id="cName"></b><span id="cInfo"></span></div>
           <div class="sp"></div>
-          <button class="btn" id="handoverBtn" title="AI가 접수 내용을 요약해요 · 쓸 때마다 비용이 나가요 · 실제로 넘길 때만 눌러 주세요"><span class="long">CS </span>인수인계<span class="long"> 복사</span><em class="paid">AI 유료</em></button>
+          <button class="btn" id="handoverBtn" title="AI가 접수 내용을 요약해요 · 쓸 때마다 비용이 나가요 · 실제로 넘길 때만 눌러 주세요"><span class="long">CS </span>인수인계<em class="paid">AI 유료</em></button>
           <button class="btn dark" id="closeBtn">상담 종료</button>
         </div>
         <div class="msgs" id="msgs"></div>
@@ -547,9 +547,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261229d"></script>
-<script src="config.js?v=20261229d"></script>
-<script src="store.js?v=20261229d"></script>
+<script src="firebase-config.js?v=20261229e"></script>
+<script src="config.js?v=20261229e"></script>
+<script src="store.js?v=20261229e"></script>
 <script>
 (function () {
   'use strict';
@@ -981,6 +981,36 @@
   $('backBtn').onclick = function () { $('app').classList.remove('show-conv'); };
   $('closeBtn').onclick = function () { if (state.sel && confirm('이 상담을 종료할까요?')) { S.close(state.sel); toast('상담을 종료했어요'); } };
   $('reopenBtn').onclick = function () { if (state.sel) { S.reopen(state.sel); state.tab = 'open'; select(state.sel); } };
+  // 인수인계 미리보기 창: 고쳐서 슬랙 #cs-인수인계로 보내거나 복사
+  function openHandover(text, note) {
+    var old = $('hoModal'); if (old) old.parentNode.removeChild(old);
+    var d = document.createElement('div'); d.id = 'hoModal';
+    d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(20,18,16,.45);display:flex;align-items:center;justify-content:center';
+    d.innerHTML = '<div style="background:#fff;border-radius:14px;width:min(560px,92vw);padding:18px 18px 14px;box-shadow:0 12px 40px rgba(0,0,0,.25)">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:15px">CS 인수인계' + (note ? ' <span style="font-size:11px;color:#9A4F12;font-weight:600">' + U.esc(note.replace(/[()\s]/g, '')) + '</span>' : '') + '</b>' +
+      '<span style="font-size:12px;color:#8A8178">맨 아래 \'요청\'에 부탁할 내용을 적어 주세요</span></div>' +
+      '<textarea id="hoText" style="width:100%;box-sizing:border-box;height:260px;border:1px solid #E2DFDB;border-radius:10px;padding:10px;font:inherit;font-size:13px;line-height:1.6;resize:vertical"></textarea>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">' +
+      '<button class="btn" id="hoCancel">취소</button><button class="btn" id="hoCopy">복사만 하기</button>' +
+      '<button class="btn" id="hoSend" style="background:#1D1D1D;color:#fff;border-color:#1D1D1D">슬랙 #cs-인수인계로 보내기</button></div></div>';
+    document.body.appendChild(d);
+    var ta = $('hoText'); ta.value = text; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    var close = function () { if (d.parentNode) d.parentNode.removeChild(d); };
+    $('hoCancel').onclick = close;
+    d.onclick = function (e) { if (e.target === d) close(); };
+    $('hoCopy').onclick = function () {
+      navigator.clipboard.writeText(ta.value).then(function () { toast('복사했어요'); close(); }, function () { prompt('복사해서 쓰세요', ta.value); });
+    };
+    $('hoSend').onclick = function () {
+      if (/• 요청:\s*$/.test(ta.value.trim() + ' ') && !confirm("'요청'이 비어 있어요. 그대로 보낼까요?")) return;
+      var b = $('hoSend'); b.disabled = true; b.textContent = '보내는 중…';
+      aiCall({ action: 'handoverSend', text: ta.value }).then(function (j) {
+        if (j && j.ok) { toast('슬랙 #cs-인수인계로 보냈어요'); close(); return; }
+        b.disabled = false; b.textContent = '슬랙 #cs-인수인계로 보내기';
+        alert('슬랙으로 보내지 못했어요\n' + ((j && j.error) || '') + '\n\n[복사만 하기]로 복사해서 직접 붙여넣어 주세요.');
+      }, function () { b.disabled = false; b.textContent = '슬랙 #cs-인수인계로 보내기'; alert('슬랙으로 보내지 못했어요 (서버 연결 오류)\n[복사만 하기]로 복사해서 직접 붙여넣어 주세요.'); });
+    };
+  }
   // CS 인수인계: 고객·주문·상품·담당·접수 내용을 정리해서 복사 (접수 내용은 AI가 요약, 안 되면 마지막 문의로)
   var handoverBusy = false;
   $('handoverBtn').onclick = function () {
@@ -1000,10 +1030,7 @@
       '• 담당: ' + whoLabel(c.assignee, c.assigneeReal) + '\n' +
       '• 문의 유형: ' + (c.categoryLabel || '') + (c.detail ? ' · ' + c.detail : '') + '\n';
     var tail = '• 요청: ';
-    var copy = function (body, note) {
-      var t = head + body + tail;
-      navigator.clipboard.writeText(t).then(function () { toast('복사했어요' + (note || '') + ' · 슬랙 #cs-인수인계에 붙여넣고 \'요청\'만 적어 주세요'); }, function () { prompt('복사해서 쓰세요', t); });
-    };
+    var copy = function (body, note) { openHandover(head + body + tail, note); };
     var plain = '• 접수 내용: ' + (last ? last.text.replace(/\s+/g, ' ').slice(0, 200) : '-') + '\n';
     if (!window.JSOO_CAFE24_BRIDGE) return copy(plain);
     handoverBusy = true; $('handoverBtn').disabled = true; toast('AI가 접수 내용을 정리하고 있어요…');

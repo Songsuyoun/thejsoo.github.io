@@ -116,6 +116,7 @@ function doPost(e) {
     else if (req.action === 'aiDraft') out = aiDraft_(req, req.idToken, staff);
     else if (req.action === 'aiLeft') out = { ok: true, left: aiLeft_(staff), limit: aiLimit_() };
     else if (req.action === 'aiHandover') out = aiHandover_(req, req.idToken);
+    else if (req.action === 'handoverSend') out = handoverSend_(req, staff);
     else {
       if (!prop_('CAFE24_REFRESH_TOKEN')) throw new Error('카페24가 아직 연결되지 않았어요');
       if (req.action === 'orders') out = { ok: true, orders: findOrders_(req) };
@@ -559,6 +560,19 @@ function fsGet_(path, idToken) {
   return JSON.parse(res.getContentText());
 }
 function fsDoc_(path, idToken) { var j = fsGet_(path, idToken); return j && j.fields ? fsVal_({ mapValue: { fields: j.fields } }) : null; }
+
+// CS 인수인계를 슬랙 #cs-인수인계 방으로 보내요
+// 스크립트 속성 SLACK_HANDOVER_WEBHOOK = #cs-인수인계 방 웹훅 주소 (공개 코드에 넣지 않아요)
+function handoverSend_(req, staff) {
+  var u = prop_('SLACK_HANDOVER_WEBHOOK');
+  if (!u) return { ok: false, need: 'webhook', error: '슬랙 인수인계 방이 아직 연결되지 않았어요 (대표님께 문의)' };
+  var text = String(req.text || '').trim().slice(0, 3500);
+  if (!text) throw new Error('보낼 내용이 없어요');
+  var res = UrlFetchApp.fetch(u, { method: 'post', contentType: 'application/json; charset=utf-8', muteHttpExceptions: true,
+    payload: JSON.stringify({ text: text + '\n_보낸 사람: ' + String(staff || '').replace(/@.*/, '') + ' · 더제이수 톡_' }) });
+  if (res.getResponseCode() !== 200) return { ok: false, error: '슬랙 전송 실패 (' + res.getResponseCode() + ')' };
+  return { ok: true };
+}
 
 // CS 인수인계용 접수 내용 요약 (1~2줄). AI 초안 횟수와 따로, 짧게만 써요
 function aiHandover_(req, idToken) {
