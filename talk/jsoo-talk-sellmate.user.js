@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         더제이수 톡 · 셀메이트 연결
 // @namespace    thejsoo
-// @version      1.0.5
+// @version      1.0.6
 // @description  더제이수 톡 직원 상담 화면에 셀메이트 주문·CS메모를 띄우고, 상담 내용을 셀메이트 CS메모로 저장합니다 (저장은 직원이 버튼을 눌러야만 해요)
 // @match        https://songsuyoun.github.io/thejsoo.github.io/talk/*
 // @match        https://*.sellmate.co.kr/*
@@ -17,7 +17,7 @@
 
 (function () {
   'use strict';
-  const VER = '1.0.5';
+  const VER = '1.0.6';
   const CS_URL = 'https://thejsoo.sellmate.co.kr/cs/new_cs_frame.asp';
   const ALIVE_MS = 45000;
   if (/\.sellmate\.co\.kr$/.test(location.hostname)) { sellmateSide(); return; }
@@ -102,7 +102,7 @@
         }
         h += '<div style="margin-top:8px"><b style="font-size:12px">이 주문의 CS메모</b>';
         const memos = (r.memos || []);
-        h += memos.length ? memos.slice(0, 8).map(m => '<div style="font-size:12px;line-height:1.5;margin-top:4px;padding:6px 8px;background:#F8F7F5;border-radius:8px">' + (m.imp ? '<b style="font-size:11px;color:#B0533C">★ 중요</b> ' : '') + '<span class="k" style="font-size:11px">' + esc(m.date) + ' · ' + esc(m.kind) + ' · ' + esc(m.worker) + '</span><br>' + esc(m.memo).replace(/\n/g, '<br>') + '</div>').join('') : '<div class="k" style="font-size:12px">남긴 메모가 없어요</div>';
+        h += memos.length ? memos.slice(0, 8).map(m => '<div style="font-size:12px;line-height:1.5;margin-top:4px;padding:6px 8px;background:#F8F7F5;border-radius:8px' + (m.editUrl ? ';cursor:pointer" data-jtedit="' + esc(m.editUrl) + '" title="눌러서 셀메이트에서 이 메모 수정' : '') + '">' + (m.editUrl ? '<span style="float:right;font-size:11px;color:#8A6D3B"><u>수정</u></span>' : '') + (m.imp ? '<b style="font-size:11px;color:#B0533C">★ 중요</b> ' : '') + '<span class="k" style="font-size:11px">' + esc(m.date) + ' · ' + esc(m.kind) + ' · ' + esc(m.worker) + '</span><br>' + esc(m.memo).replace(/\n/g, '<br>') + '</div>').join('') : '<div class="k" style="font-size:12px">남긴 메모가 없어요</div>';
         h += '</div>';
         // 메모 남기기
         const kinds = (r.kinds && r.kinds.length ? r.kinds : ['선택안함', '미처리', '반품', '교환']);
@@ -127,6 +127,14 @@
         // 셀메이트 탭을 앞으로 띄우고 그 주문을 열어 둬요
         const w = window.open(CS_URL + '#jt=' + encodeURIComponent(x.q) + '&p=' + i + '&t=' + Date.now(), 'jt_sellmate'); try { w && w.focus(); } catch (e) {}
         if (i === x.pick || x.loading) return; x.pick = i; send('search');
+      });
+      // 메모 수정: 셀메이트 수정 창을 그대로 열고, 창을 닫으면 메모 목록을 새로 불러와요
+      box.querySelectorAll('[data-jtedit]').forEach(el => el.onclick = () => {
+        const pw = window.open(el.getAttribute('data-jtedit'), 'jt_csedit', 'width=770,height=700,left=200,top=200,scrollbars=yes,resizable=yes');
+        if (!pw) { x.saveMsg = '⚠ 팝업이 막혔어요. 주소창 오른쪽의 팝업 차단 표시를 눌러 허용해 주세요'; draw(); return; }
+        try { pw.focus(); } catch (e) {}
+        const cid = conv && conv.convId;
+        const t = setInterval(() => { let closed = true; try { closed = pw.closed; } catch (e) {} if (!closed) return; clearInterval(t); if (conv && conv.convId === cid && !x.loading) send('search'); }, 1000);
       });
       const dr = box.querySelector('#jtDraft'); if (dr) dr.oninput = () => { x.draft = dr.value; };
       const kd = box.querySelector('#jtKind'); if (kd) kd.onchange = () => { x.kind = kd.value; };
@@ -182,7 +190,22 @@
       const sent = [...tr.querySelectorAll('label.order_status')].find(l => /상품발송/.test(l.textContent));
       return { orderNo: (txt[L - 6] || '').split(' ')[0], name, qty: num(txt[L - 3]) || 1, amount: num(txt[L - 2]), shipped: !!(sent && sent.querySelector('input:checked')) };
     }
-    function parseMemo(r) { const c = [...r.cells].map(x => (x.innerText || '').trim()); return { date: c[0].replace(/\s+/g, ' '), kind: c[1].replace(/\s+/g, ' '), worker: c[2].replace(/\s+/g, ' '), memo: c[3], imp: !!r.querySelector('img[src*="ico_important"]') }; }
+    function parseMemo(r) {
+      const c = [...r.cells].map(x => (x.innerText || '').trim());
+      const m = { date: c[0].replace(/\s+/g, ' '), kind: c[1].replace(/\s+/g, ' '), worker: c[2].replace(/\s+/g, ' '), memo: c[3], imp: !!r.querySelector('img[src*="ico_important"]') };
+      // 셀메이트 '메모 글자 누르면 수정' 창 주소 (셀메이트 modCsContent 와 같은 주소)
+      try {
+        const a = [...r.querySelectorAll('[onclick]')].find(e => /modCsContent\(/.test(e.getAttribute('onclick')));
+        const g = a && a.getAttribute('onclick').match(/modCsContent\(\s*(\d+)\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*(?:,\s*(\d+))?/);
+        if (g) {
+          const d = r.ownerDocument, w = d.defaultView;
+          const ids = [...d.querySelectorAll('.mid_chkbox')].map(x => x.value).join(',');
+          m.editUrl = location.origin + '/Imp/Views/newcs_cs_edit.html?cs_idx=' + g[1] + '&order_idx=' + ids + '&cs_kind_idx=' + g[3] + '&cs_channel_name=' + g[4] +
+            (g[5] === '1' ? '&pin_tab=1&pin_cnt=' + ((w.wrappedJSObject || w).cs_pin_cnt || 0) : '');
+        }
+      } catch (e) {}
+      return m;
+    }
     function kindsOf(d) { const sel = d.querySelector('select[name=cs_kind]'); return sel ? [...sel.options].map(o => o.text.trim()) : []; }
     function hookNet(w) {
       if (w.__jtNet) return w.__jtNet;
