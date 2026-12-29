@@ -152,20 +152,24 @@
       frame.addEventListener('load', sendPage);
       document.body.appendChild(frame);
   }
+  // 상담창이 화면에 보이는지 안쪽에 알려요 → 닫혀 있을 때 온 답변은 '안 읽음'으로 남아 숫자·알림톡이 가요
+  function sendVis() { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ jsooTalkVis: frame.classList.contains('open') }, '*'); }
   function open() {
     if (!frame) makeFrame(); else sendPage();
     frame.classList.add('open');
     btn.style.display = 'none';
+    sendVis();
   }
   function close() {
     if (frame) frame.classList.remove('open');
     btn.style.display = 'flex';
+    sendVis();
   }
   btn.addEventListener('click', open);
   // 쇼핑몰 화면의 다른 버튼(예: '1:1 문의')에서도 상담창을 열 수 있게: window.JsooTalk.open()
   window.JsooTalk = { open: open, close: close };
   window.addEventListener('message', function (e) {
-    if (e.data && e.data.jsooTalk === 'ready' && frame && e.source === frame.contentWindow) sendPage();
+    if (e.data && e.data.jsooTalk === 'ready' && frame && e.source === frame.contentWindow) { sendPage(); sendVis(); }
     if (e.data && e.data.jsooTalk === 'close' && frame && e.source === frame.contentWindow) close();
     if (e.data && e.data.jsooTalk === 'unread' && frame && e.source === frame.contentWindow) setUnread(e.data.n);
     if (e.data && e.data.jsooTalk === 'has' && frame && e.source === frame.contentWindow) { try { localStorage.setItem(HAS_KEY, '1'); } catch (er) {} }

@@ -364,9 +364,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261228a"></script>
-<script src="config.js?v=20261228a"></script>
-<script src="store.js?v=20261228a"></script>
+<script src="firebase-config.js?v=20261229a"></script>
+<script src="config.js?v=20261229a"></script>
+<script src="store.js?v=20261229a"></script>
 <script>
 (function () {
   'use strict';
@@ -454,6 +454,15 @@
     bindItems($('listItems'));
   }
   var SEEN_KEY = 'jsoo_talk_seen';
+  // 쇼핑몰에서 상담창이 열려 있는지 (버튼 코드가 알려줌). 알려 준 적이 없으면(예전 버튼 코드·단독 화면) 열린 걸로 봐요
+  var visKnown = false, panelOpen = true;
+  function panelShown() { return window.parent === window || !visKnown || panelOpen; }
+  window.addEventListener('message', function (e) {
+    if (e.source !== window.parent || !e.data || typeof e.data.jsooTalkVis !== 'boolean') return;
+    var was = panelShown(); visKnown = true; panelOpen = e.data.jsooTalkVis;
+    if (panelOpen && !was) { if (convId) render(); lastSeenTouch = 0; touchSeen(); }
+    try { postUnread(); } catch (er) {}
+  });
   function countUnreadStaff(c) {
     var seen = +(localStorage.getItem(SEEN_KEY + c.id) || 0);
     return c.messages.filter(function (m) { return m.from === 'staff' && m.at > seen; }).length;
@@ -567,7 +576,7 @@
       if (!c) { convId = null; flow = { step: 'cat' }; return render(); }
       c.messages.forEach(function (m) { out += bubble(m); });
       if (c.typing && S.now() - c.typing.at < 6000) out += '<div class="by">' + U.esc(CFG.brand + ' · ' + c.typing.who) + '님이 답변을 작성하고 있어요…</div>';
-      try { localStorage.setItem(SEEN_KEY + c.id, S.now()); } catch (e) {}
+      if (panelShown()) { try { localStorage.setItem(SEEN_KEY + c.id, S.now()); } catch (e) {} }
       $('input').placeholder = '메시지를 입력해 주세요';
       $('input').disabled = false;
       $('attachBtn').disabled = false;
@@ -1079,7 +1088,7 @@
   /* 고객이 상담창을 보고 있으면 1분마다 표시 (보는 중엔 알림톡을 안 보내요) */
   var lastSeenTouch = 0;
   function touchSeen() {
-    if (!convId || $('chat').classList.contains('hidden') || document.visibilityState !== 'visible') return;
+    if (!convId || $('chat').classList.contains('hidden') || document.visibilityState !== 'visible' || !panelShown()) return;
     if (S.now() - lastSeenTouch < 40000) return;
     lastSeenTouch = S.now(); S.touchSeen(convId);
   }
