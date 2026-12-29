@@ -343,7 +343,7 @@ function detail(o) {
   return '<tr class="det"><td colspan="8"><div class="guide' + (g[0] ? ' red' : '') + '">' + g[1] + '</div><div class="big">' +
     o.all.map(function (r) { var c = stateOf(o, r); return '<div style="flex:' + r.qty + '"><span class="tl"><i class="' + c + '">' + (c === 'p' && r.received ? '<u style="width:' + r.received / r.qty * 100 + '%"></u>' : '') + '</i></span><b>' + r.no + '회차</b> ' + r.received + '/' + r.qty + '장</div>'; }).join('') +
     '</div><table class="d"><thead><tr><th>회차</th><th>발주일</th><th>입고일</th><th class="n">발주수량</th><th class="n">입고수량</th><th>상태</th></tr></thead><tbody>' +
-    o.all.map(function (r) { var c = stateOf(o, r), v = dateOf(r); return '<tr><td>' + r.no + '회차</td><td>' + mmdd(r.order_date) + '</td><td data-d="' + esc(rKey(r)) + '">' + (c === 'd' ? '완료' : mmdd(v) || '미정') + '</td><td class="n">' + r.qty + '</td><td class="n">' + r.received + '</td><td><span class="st ' + c + '">' + ST[c] + '</span></td></tr>'; }).join('') + '</tbody></table></td></tr>';
+    o.all.map(function (r) { var c = stateOf(o, r), v = dateOf(r); return '<tr><td>' + r.no + '회차</td><td>' + mmdd(r.order_date) + '</td><td data-d="' + esc(rKey(r)) + '">' + (c === 'd' ? '완료' : mmdd(v) || '미정') + '</td><td class="n">' + (c === 'd' ? r.qty : qtyInput(r)) + '</td><td class="n">' + r.received + '</td><td><span class="st ' + c + '">' + ST[c] + '</span></td></tr>'; }).join('') + '</tbody></table></td></tr>';
 }
 function openRow(e, tr) {
   if (e.target.closest('input,label,.pn')) return;
@@ -402,7 +402,8 @@ function render() {
         '<td class="n" data-l="재고">' + (st === null ? '-' : st < 0 ? '<span class="wait">대기 ' + -st + '</span>' : st) + '</td><td class="say' + (s[1] ? ' red' : '') + '" title="' + esc(s[2]) + '">' + esc(s[0]) + '</td><td><button class="tl" aria-expanded="' + !!opened[ok] + '" aria-label="회차 상세" title="' + o.all.length + '개 회차 중 ' + done.length + '개 입고완료">' + strip(o) + '</button></td><td class="rc"><div class="rds">';
       if (done.length) h += '<span class="done" title="' + done.map(function (r) { return r.no + '회차 ' + mmdd(r.order_date) + ' 발주 ' + r.qty + '장'; }).join('&#10;') + '">✓ ' + (done.length > 1 ? done[0].no + '~' + done[done.length - 1].no : done[0].no) + '회차</span>';
       o.open.forEach(function (r) {
-        h += '<span class="rd" title="' + mmdd(r.order_date) + ' 발주 ' + r.qty + '장 중 ' + r.received + '장 입고"><span class="no">' + r.no + '회차 ' + mmdd(r.order_date) + ' 발주</span>' + (o.open.length > 1 || r.received ? '<b>' + r.remaining + '장</b>' : '') + dateInput(r) + '</span>';
+        var dispQty = qtyEdits[rKey(r)] !== undefined ? qtyEdits[rKey(r)] : r.qty;
+        h += '<span class="rd" title="' + mmdd(r.order_date) + ' 발주 ' + dispQty + '장 중 ' + r.received + '장 입고"><span class="no">' + r.no + '회차 ' + mmdd(r.order_date) + ' 발주</span>' + qtyInput(r) + dateInput(r) + '</span>';
       });
       h += '</div></td></tr>';
       if (opened[ok]) h += detail(o);
