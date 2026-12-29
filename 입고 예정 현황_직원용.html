@@ -436,10 +436,21 @@ function readExcel(inp) {
 }
 function sendExcel() {
   $('upBtn').disabled = true; $('upBtn').textContent = '올리는 중…';
-  fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'updateRounds', options: pendingUpload }) })
-    .then(function (r) { return r.json(); })
-    .then(function (d) { if (!d.success) throw new Error(d.message); $('upBox').innerHTML = ''; toast('선주문을 업데이트했습니다.'); loadData(); })
-    .catch(function (e) { toast('업데이트하지 못했습니다. ' + (e.message || ''), true); $('upBtn').disabled = false; $('upBtn').textContent = '다시 시도'; });
+  var body = JSON.stringify({ action: 'updateRounds', options: pendingUpload });
+  // GAS POST는 302 리다이렉트를 반환하고, fetch는 POST→GET으로 바꿔 CORS 문제 발생 가능.
+  // XMLHttpRequest는 리다이렉트를 내부 처리하므로 더 안정적.
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', GAS_URL);
+  xhr.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+  xhr.onload = function () {
+    try {
+      var d = JSON.parse(xhr.responseText);
+      if (!d.success) throw new Error(d.message);
+      $('upBox').innerHTML = ''; toast('선주문을 업데이트했습니다.'); loadData();
+    } catch (e) { toast('업데이트하지 못했습니다. ' + (e.message || ''), true); $('upBtn').disabled = false; $('upBtn').textContent = '다시 시도'; }
+  };
+  xhr.onerror = function () { toast('업데이트하지 못했습니다. 인터넷 연결을 확인해 주세요.', true); $('upBtn').disabled = false; $('upBtn').textContent = '다시 시도'; };
+  xhr.send(body);
 }
 
 // ---------- 이프유 카톡 ----------
