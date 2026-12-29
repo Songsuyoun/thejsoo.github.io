@@ -115,6 +115,7 @@ function doPost(e) {
     else if (req.action === 'solapiCheck') out = solapiCheck_();
     else if (req.action === 'aiDraft') out = aiDraft_(req, req.idToken, staff);
     else if (req.action === 'aiLeft') out = { ok: true, left: aiLeft_(staff), limit: aiLimit_() };
+    else if (req.action === 'aiHandover') out = aiHandover_(req, req.idToken);
     else {
       if (!prop_('CAFE24_REFRESH_TOKEN')) throw new Error('카페24가 아직 연결되지 않았어요');
       if (req.action === 'orders') out = { ok: true, orders: findOrders_(req) };
@@ -558,6 +559,35 @@ function fsGet_(path, idToken) {
   return JSON.parse(res.getContentText());
 }
 function fsDoc_(path, idToken) { var j = fsGet_(path, idToken); return j && j.fields ? fsVal_({ mapValue: { fields: j.fields } }) : null; }
+
+// CS 인수인계용 접수 내용 요약 (1~2줄). AI 초안 횟수와 따로, 짧게만 써요
+function aiHandover_(req, idToken) {
+  var cid = String(req.convId || '');
+  if (!/^[A-Za-z0-9]{10,40}$/.test(cid)) throw new Error('상담 번호가 이상해요');
+  if (!prop_('ANTHROPIC_API_KEY')) throw new Error('AI 키가 아직 설정되지 않았어요');
+  var c = fsDoc_('conversations/' + cid, idToken);
+  if (!c) throw new Error('상담을 찾지 못했어요');
+  var ms = (fsGet_('conversations/' + cid + '/messages?pageSize=300', idToken) || {}).documents || [];
+  ms = ms.map(function (d) { return fsVal_({ mapValue: { fields: d.fields || {} } }); })
+    .sort(function (a, b) { return (a.at || 0) - (b.at || 0); }).slice(-40);
+  var convo = ms.filter(function (m) { return m.from === 'customer' || m.from === 'staff'; }).map(function (m) {
+    return (m.from === 'customer' ? '고객' : '직원') + ': ' + String(m.text || (m.image ? '(사진 첨부)' : '')).slice(0, 600);
+  }).join('\n');
+  var user = '문의 유형: ' + (c.categoryLabel || '') + (c.detail ? ' / ' + c.detail : '') + '\n\n[대화]\n' + convo +
+    '\n\n위 상담을 다른 CS 직원에게 넘길 인수인계용으로 요약해 줘. 형식:\n' +
+    '접수: (고객이 무엇을 요청했는지 한 문장, 사진 첨부 여부 포함)\n진행: (직원이 지금까지 안내·처리한 것 한 문장, 없으면 "아직 답변 전")\n' +
+    '다른 말 없이 이 두 줄만. 고객 이름·전화번호는 쓰지 마.';
+  var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-api-key': prop_('ANTHROPIC_API_KEY'), 'anthropic-version': '2023-06-01' },
+    payload: JSON.stringify({ model: prop_('AI_MODEL') || AI_MODEL, max_tokens: 250, messages: [{ role: 'user', content: user }] })
+  });
+  var j = JSON.parse(res.getContentText() || '{}');
+  if (res.getResponseCode() !== 200) throw new Error('AI 응답 오류 ' + res.getResponseCode());
+  var text = (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('').trim();
+  if (!text) throw new Error('AI가 빈 답을 줬어요');
+  return { ok: true, text: text };
+}
 
 function aiDraft_(req, idToken, email) {
   var cid = String(req.convId || '');

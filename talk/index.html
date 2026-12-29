@@ -543,9 +543,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261229b"></script>
-<script src="config.js?v=20261229b"></script>
-<script src="store.js?v=20261229b"></script>
+<script src="firebase-config.js?v=20261229c"></script>
+<script src="config.js?v=20261229c"></script>
+<script src="store.js?v=20261229c"></script>
 <script>
 (function () {
   'use strict';
@@ -977,13 +977,38 @@
   $('backBtn').onclick = function () { $('app').classList.remove('show-conv'); };
   $('closeBtn').onclick = function () { if (state.sel && confirm('이 상담을 종료할까요?')) { S.close(state.sel); toast('상담을 종료했어요'); } };
   $('reopenBtn').onclick = function () { if (state.sel) { S.reopen(state.sel); state.tab = 'open'; select(state.sel); } };
+  // CS 인수인계: 고객·주문·상품·담당·접수 내용을 정리해서 복사 (접수 내용은 AI가 요약, 안 되면 마지막 문의로)
+  var handoverBusy = false;
   $('handoverBtn').onclick = function () {
-    var c = S.conversation(state.sel); if (!c) return;
-    var last = c.messages.filter(function (m) { return m.from === 'customer'; }).slice(-1)[0];
-    var t = '[CS 인수인계] ' + c.customer.name + ' (' + (c.customer.phone || '') + ')\n유형: ' + c.categoryLabel + (c.detail ? ' · ' + c.detail : '') +
-      (c.order ? '\n주문: ' + (c.order.no || '') + ' ' + c.order.name + ' ' + (c.order.option || '') : '') + '\n담당: ' + whoLabel(c.assignee, c.assigneeReal) + '\n마지막 문의: ' + (last ? last.text : '') + '\n요청: ';
-    navigator.clipboard.writeText(t).then(function () { toast('복사했어요 · 슬랙 #cs-인수인계에 붙여넣어 주세요'); }, function () { prompt('복사해서 쓰세요', t); });
+    var c = S.conversation(state.sel); if (!c || handoverBusy) return;
+    var cu = c.customer || {}, o = c.order || {};
+    var r = c24[c.id], co = r && r.orders && r.orders.length === 1 ? r.orders[0] : null;   // 주문을 안 골랐어도 카페24에서 1건만 찾았으면 그 주문
+    var orderNo = o.no || (co && co.no) || '';
+    var items = [];
+    if (o.items && o.items.length) items = o.items.filter(function (it) { return it.picked; }).map(function (it) { return it.name + (it.option ? ' (' + it.option + ')' : ''); });
+    else if (o.name) items = [o.name + (o.option ? ' (' + o.option + ')' : '')];
+    else if (co) items = (co.items || []).map(function (it) { return it.name + (it.option ? ' (' + it.option + ')' : ''); });
+    var last = c.messages.filter(function (m) { return m.from === 'customer' && m.text; }).slice(-1)[0];
+    var head = '[CS 인수인계]\n' +
+      '• 고객: ' + (cu.name || '') + ' / ' + (cu.phone || '-') + (cu.member ? ' (회원)' : ' (비회원)') + '\n' +
+      '• 주문번호: ' + (orderNo || '-') + '\n' +
+      '• 상품: ' + (items.length ? items.join(', ') : '-') + '\n' +
+      '• 담당: ' + whoLabel(c.assignee, c.assigneeReal) + '\n' +
+      '• 문의 유형: ' + (c.categoryLabel || '') + (c.detail ? ' · ' + c.detail : '') + '\n';
+    var tail = '• 요청: ';
+    var copy = function (body, note) {
+      var t = head + body + tail;
+      navigator.clipboard.writeText(t).then(function () { toast('복사했어요' + (note || '') + ' · 슬랙 #cs-인수인계에 붙여넣고 \'요청\'만 적어 주세요'); }, function () { prompt('복사해서 쓰세요', t); });
+    };
+    var plain = '• 접수 내용: ' + (last ? last.text.replace(/\s+/g, ' ').slice(0, 200) : '-') + '\n';
+    if (!window.JSOO_CAFE24_BRIDGE) return copy(plain);
+    handoverBusy = true; $('handoverBtn').disabled = true; toast('AI가 접수 내용을 정리하고 있어요…');
+    aiCall({ action: 'aiHandover', convId: c.id }).then(function (j) {
+      if (j && j.ok && j.text) copy(j.text.split('\n').filter(function (l) { return l.trim(); }).map(function (l) { return '• ' + l.replace(/^[•\-\s]+/, '').replace(/^접수:/, '접수 내용:').replace(/^진행:/, '진행 상황:'); }).join('\n') + '\n', ' (AI 요약)');
+      else copy(plain);
+    }, function () { copy(plain); }).then(function () { handoverBusy = false; $('handoverBtn').disabled = false; });
   };
+
 
   /* 사진 크게 보기 */
   function openLightbox(src) {
