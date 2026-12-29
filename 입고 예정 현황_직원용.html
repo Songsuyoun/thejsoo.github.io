@@ -296,9 +296,11 @@ function dateInput(r) {
   return '<input class="date r' + (ed ? ' edit' : '') + '" placeholder="월/일" inputmode="numeric" aria-label="' + r.no + '회차 입고예정일" value="' + mmdd(v) + '" data-k="' + esc(key) + '" onchange="edit(this)" onfocus="this.select()">' +
     (v && v < today ? ' <span class="tag red">지남</span>' : '') + (r.prev_date && !ed && r.prev_date !== r.expected_date ? ' <span class="tag" title="이전에 넣은 날짜">전 ' + mmdd(r.prev_date) + '</span>' : '');
 }
+// qtyEdits는 남은수량 기준으로 저장 (화면에 보이는 값 = 남은수량)
+function remainOf(r) { var k = rKey(r); return qtyEdits[k] !== undefined ? qtyEdits[k] : r.remaining; }
 function qtyInput(r) {
-  var key = rKey(r), qed = qtyEdits[key] !== undefined, v = qed ? qtyEdits[key] : r.qty;
-  return '<input class="date q' + (qed ? ' edit' : '') + (r.qty_manual === 'Y' ? ' manual' : '') + '" style="width:42px" inputmode="numeric" aria-label="' + r.no + '회차 발주수량" value="' + v + '" data-k="' + esc(key) + '" onchange="editQty(this)" onfocus="this.select()">' +
+  var key = rKey(r), qed = qtyEdits[key] !== undefined, v = remainOf(r);
+  return '<input class="date q' + (qed ? ' edit' : '') + (r.qty_manual === 'Y' ? ' manual' : '') + '" style="width:42px" inputmode="numeric" aria-label="' + r.no + '회차 남은수량" value="' + v + '" data-k="' + esc(key) + '" onchange="editQty(this)" onfocus="this.select()">' +
     (r.qty_manual === 'Y' && !qed ? ' <span class="tag">수정</span>' : '');
 }
 function editQty(el) {
@@ -307,23 +309,17 @@ function editQty(el) {
   var key = el.dataset.k, r = rounds.filter(function (x) { return rKey(x) === key; })[0];
   if (!r) return;
   var oKey = optKey(r);
-  // 같은 상품 옵션의 모든 회차 (미입고만)
   var siblings = rounds.filter(function (x) { return optKey(x) === oKey && x.remaining > 0; });
-  // 원래 총수량 (미입고 회차들의 원래 발주수량 합)
-  var origTotal = 0; siblings.forEach(function (s) { origTotal += s.qty; });
-  // 현재 편집된 수량 반영한 총
-  var diff = v - (qtyEdits[key] !== undefined ? qtyEdits[key] : r.qty);
+  var diff = v - remainOf(r);
   qtyEdits[key] = v;
-  // 차이만큼 마지막 미입고 회차에서 보정 (자기 자신 제외)
+  // 차이만큼 마지막 미입고 회차에서 보정 (총 남은수량 유지)
   if (diff !== 0 && siblings.length > 1) {
-    // 마지막 미입고 회차부터 역순으로 보정
     for (var i = siblings.length - 1; i >= 0; i--) {
       var sib = siblings[i], sibKey = rKey(sib);
       if (sibKey === key) continue;
-      var sibQty = qtyEdits[sibKey] !== undefined ? qtyEdits[sibKey] : sib.qty;
-      var newSibQty = sibQty - diff;
-      if (newSibQty < 0) newSibQty = 0;
-      qtyEdits[sibKey] = newSibQty;
+      var newRemain = remainOf(sib) - diff;
+      if (newRemain < 0) newRemain = 0;
+      qtyEdits[sibKey] = newRemain;
       break;
     }
   }
@@ -331,8 +327,7 @@ function editQty(el) {
   document.querySelectorAll('input.q').forEach(function (inp) {
     var k = inp.dataset.k, rd = rounds.filter(function (x) { return rKey(x) === k; })[0];
     if (!rd || optKey(rd) !== oKey) return;
-    var cur = qtyEdits[k] !== undefined ? qtyEdits[k] : rd.qty;
-    inp.value = cur;
+    inp.value = remainOf(rd);
     inp.classList.toggle('edit', qtyEdits[k] !== undefined);
   });
   bar();
@@ -454,7 +449,7 @@ function save() {
     if (!qtyKeys.length) return saveDateNext();
     var part = qtyKeys.splice(0, 8);
     $('saveCount').textContent = '수량 저장 중…';
-    var ups = part.map(function (k) { var p = k.split('|'); return { internal_name: p[0], color: p[1], size: p[2], order_date: p[3], qty: qtyEdits[k] }; });
+    var ups = part.map(function (k) { var p = k.split('|'); var rd = rounds.filter(function (x) { return rKey(x) === k; })[0]; return { internal_name: p[0], color: p[1], size: p[2], order_date: p[3], qty: qtyEdits[k] + (rd ? rd.received : 0) }; });
     jsonp('action=saveQty&updates=' + encodeURIComponent(JSON.stringify(ups)), function (d) {
       if (d && d.success) part.forEach(function (k) { delete qtyEdits[k]; });
       else fails.push(d ? d.message : '수량 저장 실패');
