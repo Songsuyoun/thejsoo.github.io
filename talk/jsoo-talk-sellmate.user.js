@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         더제이수 톡 · 셀메이트 연결
 // @namespace    thejsoo
-// @version      1.0.4
+// @version      1.0.5
 // @description  더제이수 톡 직원 상담 화면에 셀메이트 주문·CS메모를 띄우고, 상담 내용을 셀메이트 CS메모로 저장합니다 (저장은 직원이 버튼을 눌러야만 해요)
 // @match        https://songsuyoun.github.io/thejsoo.github.io/talk/*
 // @match        https://*.sellmate.co.kr/*
@@ -17,7 +17,7 @@
 
 (function () {
   'use strict';
-  const VER = '1.0.4';
+  const VER = '1.0.5';
   const CS_URL = 'https://thejsoo.sellmate.co.kr/cs/new_cs_frame.asp';
   const ALIVE_MS = 45000;
   if (/\.sellmate\.co\.kr$/.test(location.hostname)) { sellmateSide(); return; }
@@ -102,7 +102,7 @@
         }
         h += '<div style="margin-top:8px"><b style="font-size:12px">이 주문의 CS메모</b>';
         const memos = (r.memos || []);
-        h += memos.length ? memos.slice(0, 8).map(m => '<div style="font-size:12px;line-height:1.5;margin-top:4px;padding:6px 8px;background:#F8F7F5;border-radius:8px"><span class="k" style="font-size:11px">' + esc(m.date) + ' · ' + esc(m.kind) + ' · ' + esc(m.worker) + '</span><br>' + esc(m.memo).replace(/\n/g, '<br>') + '</div>').join('') : '<div class="k" style="font-size:12px">남긴 메모가 없어요</div>';
+        h += memos.length ? memos.slice(0, 8).map(m => '<div style="font-size:12px;line-height:1.5;margin-top:4px;padding:6px 8px;background:#F8F7F5;border-radius:8px">' + (m.imp ? '<b style="font-size:11px;color:#B0533C">★ 중요</b> ' : '') + '<span class="k" style="font-size:11px">' + esc(m.date) + ' · ' + esc(m.kind) + ' · ' + esc(m.worker) + '</span><br>' + esc(m.memo).replace(/\n/g, '<br>') + '</div>').join('') : '<div class="k" style="font-size:12px">남긴 메모가 없어요</div>';
         h += '</div>';
         // 메모 남기기
         const kinds = (r.kinds && r.kinds.length ? r.kinds : ['선택안함', '미처리', '반품', '교환']);
@@ -182,7 +182,7 @@
       const sent = [...tr.querySelectorAll('label.order_status')].find(l => /상품발송/.test(l.textContent));
       return { orderNo: (txt[L - 6] || '').split(' ')[0], name, qty: num(txt[L - 3]) || 1, amount: num(txt[L - 2]), shipped: !!(sent && sent.querySelector('input:checked')) };
     }
-    function parseMemo(r) { const c = [...r.cells].map(x => (x.innerText || '').trim()); return { date: c[0].replace(/\s+/g, ' '), kind: c[1].replace(/\s+/g, ' '), worker: c[2].replace(/\s+/g, ' '), memo: c[3] }; }
+    function parseMemo(r) { const c = [...r.cells].map(x => (x.innerText || '').trim()); return { date: c[0].replace(/\s+/g, ' '), kind: c[1].replace(/\s+/g, ' '), worker: c[2].replace(/\s+/g, ' '), memo: c[3], imp: !!r.querySelector('img[src*="ico_important"]') }; }
     function kindsOf(d) { const sel = d.querySelector('select[name=cs_kind]'); return sel ? [...sel.options].map(o => o.text.trim()) : []; }
     function hookNet(w) {
       if (w.__jtNet) return w.__jtNet;
