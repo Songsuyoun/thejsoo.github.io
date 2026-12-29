@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS reviews (
   status TEXT NOT NULL DEFAULT 'show', -- show / hide / pending
   queen_month TEXT,                  -- 리뷰퀸 선정 월 'YYYY-MM'
   pin INTEGER,                       -- 상품 화면 '맨 위에 고정' 순서 (NULL = 고정 안 함)
-  reward_note TEXT,                  -- 적립금 자동 판단 결과 (지급 예정·대기·제외 이유)
+  reward_note TEXT,
+  video_count INTEGER NOT NULL DEFAULT 0,   -- 영상 수 (추천순 정렬용, photo_count 에 포함)                  -- 적립금 자동 판단 결과 (지급 예정·대기·제외 이유)
   sink INTEGER NOT NULL DEFAULT 0,   -- 1이면 목록 맨 아래로 (직원이 내림, 낮은 별점순 정렬은 그대로)
   photo_count INTEGER NOT NULL DEFAULT 0,
   cafe24_article_no INTEGER,         -- 카페24 게시판에서 가져온 글 번호 (네이버페이 구매평)
@@ -64,7 +65,7 @@ CREATE INDEX IF NOT EXISTS idx_rv_member ON reviews(member_id);
 CREATE INDEX IF NOT EXISTS idx_rv_reward ON reviews(reward_status);
 CREATE INDEX IF NOT EXISTS idx_rv_created ON reviews(created_at);
 CREATE INDEX IF NOT EXISTS idx_rv_recent ON reviews(status, sink, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_rv_best ON reviews(status, sink, (queen_month IS NULL), (photo_count = 0), likes DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_rv_best ON reviews(status, sink, rating DESC, likes DESC, video_count DESC, (photo_count - video_count) DESC, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_rv_rating ON reviews(status, sink, rating DESC, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ph_review_seq ON photos(review_id, seq);
 
@@ -73,3 +74,4 @@ CREATE TABLE IF NOT EXISTS api_cache (k TEXT PRIMARY KEY, body TEXT NOT NULL, ex
 
 -- pin 칸이 없는 기존 DB에는 한 번만: ALTER TABLE reviews ADD COLUMN pin INTEGER;
 -- reward_note 칸이 없는 기존 DB에는 한 번만: ALTER TABLE reviews ADD COLUMN reward_note TEXT;
+-- video_count 칸이 없는 기존 DB에는 한 번만: ALTER TABLE reviews ADD COLUMN video_count INTEGER NOT NULL DEFAULT 0;

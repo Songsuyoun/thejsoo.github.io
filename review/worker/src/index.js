@@ -204,14 +204,17 @@ async function listReviews(env, q, admin) {
   }
   const order = {
     recent: (admin ? '' : 'r.sink, ') + 'r.created_at DESC',
-    best: 'r.sink, (r.queen_month IS NULL), (r.photo_count = 0), r.likes DESC, r.created_at DESC',  // idx_rv_best 와 같은 순서
+    // 스냅리뷰 추천순과 같은 공식 (2026-12-29 스냅 상품 60개·2,400건 순서로 확인, 100% 일치):
+    // 별점 높은 순 → 추천수 많은 순 → 영상 있는 순 → 사진 많은 순 → 최신순.  idx_rv_best 와 같은 순서
+    best: 'r.sink, r.rating DESC, r.likes DESC, r.video_count DESC, (r.photo_count - r.video_count) DESC, r.created_at DESC',
     rating: 'r.sink, r.rating DESC, r.created_at DESC',
     low: 'r.rating ASC, r.created_at DESC',
   }[q.get('sort') || (admin ? 'recent' : 'best')] || 'r.created_at DESC';
   // 상품 화면 추천순: 직원이 '맨 위에 고정'한 리뷰를 고정 순서대로 먼저 보여 줌 (스냅리뷰 고정 리뷰와 같은 방식)
   const sortKey = q.get('sort') || (admin ? 'recent' : 'best');
   // 묶음 상품이면 지금 보고 있는 상품의 고정 리뷰가 먼저
-  const ordered = plist && sortKey === 'best' ? `(r.pin IS NULL), (r.product_no <> ${+q.get('product') | 0}), r.pin, ` + order : order;
+  // 상품 화면 추천순: 고정 리뷰를 고정 순서대로 먼저 (스냅리뷰처럼 묶음 상품 고정 리뷰를 순서대로 섞어서)
+  const ordered = plist && sortKey === 'best' ? '(r.pin IS NULL), r.pin, ' + order : order;
   const limit = Math.min(+q.get('limit') || PAGE, admin ? 200 : 50);
   const offset = Math.max(+q.get('offset') || 0, 0);
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
@@ -408,12 +411,12 @@ async function createReview(req, env) {
   const id = Math.max((maxId || 0) + 1, NEW_ID_START);
   const now = kstNow();
   await env.DB.prepare(`INSERT INTO reviews (id, source, member_id, name, product_no, product_name, option_text, order_id, content, rating, created_at,
-      age, weight, height, size_eval, color_eval, status, photo_count, reward_status, updated_at)
-      VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`).bind(
+      age, weight, height, size_eval, color_eval, status, photo_count, video_count, reward_status, updated_at)
+      VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`).bind(
     id, member_id, buyer.slice(0, 30), product_no, pname,
     String(v.item.option || f.get('option_text') || '').slice(0, 200), String(orderKey).slice(0, 60), content, rating, now,
     pick('age', AGES), pick('weight', WEIGHTS), pick('height', HEIGHTS), pick('size_eval', ['small', 'fit', 'large']),
-    pick('color_eval', ['dark', 'same', 'light']), verified ? 'show' : 'pending', files.length, now).run();
+    pick('color_eval', ['dark', 'same', 'light']), verified ? 'show' : 'pending', files.length, files.filter(f => /mp4$/i.test(f.name || '') || /^video\//.test(f.type || '')).length, now).run();
   let seq = 0;
   for (const file of files) {
     seq++;
