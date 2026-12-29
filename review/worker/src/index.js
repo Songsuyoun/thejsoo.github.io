@@ -2,7 +2,7 @@
 // 창고: D1(리뷰 글) = env.DB, R2(사진) = env.PHOTOS
 // 비밀값: ADMIN_TOKEN (직원 관리 화면 비밀번호), ALLOWED_ORIGINS (쉼표 구분)
 
-import { runRewards, weeklyReport } from './reward.js';
+import { runRewards, weeklyReport, orderSample } from './reward.js';
 import { connectUrl, callback, syncNaver, status as cafe24Status, productName, findPurchases, NEW_ID_START, productCategories, productInfo } from './cafe24.js';
 
 const PAGE = 10;
@@ -164,6 +164,7 @@ async function route(req, env, url) {
     if (m === 'GET' && p === '/api/admin/stats') return adminStats(env);
     // 직원·대표 시험용: 적립금 판단 미리보기 (실제 지급 안 함), 주간 리포트 미리보기
     if (m === 'POST' && p === '/api/admin/reward-preview') return json(await runRewards(env, { dry: true, notify: url.searchParams.get('slack') === '1' }));
+    if (m === 'GET' && p === '/api/admin/cafe24/order-sample') return json(await orderSample(env));
     if (m === 'POST' && p === '/api/admin/weekly-report') return json(await weeklyReport(env, { notify: url.searchParams.get('slack') === '1' }));
     if (m === 'GET' && p === '/api/admin/cafe24') return json(await cafe24Status(env));
     if (m === 'POST' && p === '/api/admin/cafe24/connect') return json({ url: await connectUrl(env, url) });

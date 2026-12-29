@@ -28,7 +28,7 @@ export function rewardAmount(r) {
 export function discountRate(it) {
   const qty = Number(it.quantity) || 1;
   const base = (Number(it.product_price) + Number(it.option_price || 0)) * qty;
-  const dc = Number(it.additional_discount_price || 0) + Number(it.coupon_discount_price || 0) + Number(it.app_item_discount_amount || 0);
+  const dc = Number(it.additional_discount_price || 0) + Number(it.coupon_discount_price || 0) + Number(it.app_item_discount_amount || 0) + Number(it.market_discount_amount || 0);
   return base > 0 ? Math.max(0, dc / base) : 0;
 }
 
@@ -141,4 +141,17 @@ export async function weeklyReport(env, { notify = true } = {}) {
 async function slack(env, text) {
   if (!env.SLACK_WEBHOOK) return;
   await fetch(env.SLACK_WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ text }) });
+}
+
+// 개발 확인용: 최근 주문 품목의 항목 이름과 금액 칸만 돌려줌 (고객 정보 제외)
+export async function orderSample(env) {
+  const end = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const start = new Date(Date.now() + 9 * 3600e3 - 20 * DAY).toISOString().slice(0, 10);
+  const d = await c24get(env, `/admin/orders?start_date=${start}&end_date=${end}&limit=20&embed=items&order_status=N40,N50`);
+  const out = [];
+  for (const o of d.orders || []) for (const it of o.items || []) {
+    const pick = {}; for (const k of Object.keys(it)) if (/price|discount|amount|status|date|quantity|claim|product_no|order_item_code/i.test(k)) pick[k] = it[k];
+    out.push(pick); if (out.length >= 4) break;
+  }
+  return { keys: out[0] ? Object.keys(out[0]).sort() : [], items: out, rate: out.map(discountRate) };
 }
