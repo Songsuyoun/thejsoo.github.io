@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         더제이수 톡 · 셀메이트 연결
 // @namespace    thejsoo
-// @version      1.0.3
+// @version      1.0.4
 // @description  더제이수 톡 직원 상담 화면에 셀메이트 주문·CS메모를 띄우고, 상담 내용을 셀메이트 CS메모로 저장합니다 (저장은 직원이 버튼을 눌러야만 해요)
 // @match        https://songsuyoun.github.io/thejsoo.github.io/talk/*
 // @match        https://*.sellmate.co.kr/*
@@ -17,7 +17,7 @@
 
 (function () {
   'use strict';
-  const VER = '1.0.3';
+  const VER = '1.0.4';
   const CS_URL = 'https://thejsoo.sellmate.co.kr/cs/new_cs_frame.asp';
   const ALIVE_MS = 45000;
   if (/\.sellmate\.co\.kr$/.test(location.hostname)) { sellmateSide(); return; }
@@ -67,7 +67,7 @@
       if (type === 'save') {
         x.saving = false;
         x.saveMsg = res.ok && res.saved ? '✔ 셀메이트 CS메모에 저장했어요' : '⚠ ' + (res.msg || '저장됐는지 확인이 안 돼요. 셀메이트에서 직접 확인해 주세요');
-        if (res.ok && res.saved) x.draft = '';
+        if (res.ok && res.saved) { x.draft = ''; x.imp = false; }
         if (res.memos) x.res = Object.assign({}, x.res || {}, { memos: res.memos });
       } else {
         x.loading = false;
@@ -111,7 +111,8 @@
           '<div class="k" style="font-size:11px;margin:2px 0 4px">위에서 고른 주문(' + esc((r.orders[r.pick] || {}).date || '') + ' · ' + esc((r.orders[r.pick] || {}).buyer || '') + ')에 저장돼요</div>' +
           '<textarea id="jtDraft" rows="4" style="width:100%;box-sizing:border-box;border:1px solid #E2DFDB;border-radius:8px;padding:8px;font:inherit;font-size:12px;resize:vertical">' + esc(x.draft) + '</textarea>' +
           '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap;font-size:12px">CS종류 <select id="jtKind" style="height:28px;border:1px solid #E2DFDB;border-radius:6px">' + kinds.map(k => '<option' + (k === x.kind ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select>' +
-          '<label><input type="radio" name="jtDone" value="1"' + (x.done ? ' checked' : '') + '> 완료</label><label><input type="radio" name="jtDone" value="0"' + (!x.done ? ' checked' : '') + '> 미처리</label></div>' +
+          '<label><input type="radio" name="jtDone" value="1"' + (x.done ? ' checked' : '') + '> 완료</label><label><input type="radio" name="jtDone" value="0"' + (!x.done ? ' checked' : '') + '> 미처리</label>' +
+          '<label style="color:#B0533C;font-weight:700"><input type="checkbox" id="jtImp"' + (x.imp ? ' checked' : '') + '> ★ 중요</label></div>' +
           '<button class="btn" id="jtSave" style="min-height:32px;margin-top:6px;width:100%"' + (x.saving ? ' disabled' : '') + '>' + (x.saving ? '셀메이트에 저장 중…' : '셀메이트에 저장') + '</button>' +
           (x.saveMsg ? '<div style="font-size:12px;margin-top:4px">' + esc(x.saveMsg) + '</div>' : '') + '</div>';
       }
@@ -130,6 +131,7 @@
       const dr = box.querySelector('#jtDraft'); if (dr) dr.oninput = () => { x.draft = dr.value; };
       const kd = box.querySelector('#jtKind'); if (kd) kd.onchange = () => { x.kind = kd.value; };
       box.querySelectorAll('input[name=jtDone]').forEach(r => r.onchange = () => { x.done = r.value === '1'; });
+      const im = box.querySelector('#jtImp'); if (im) im.onchange = () => { x.imp = im.checked; };
       const sv = box.querySelector('#jtSave');
       if (sv) sv.onclick = () => {
         if (x.saving) return;
@@ -137,7 +139,7 @@
         if (memo.replace(/^\[톡상담[^\]]*\][^\n]*/, '').trim().length < 2) { x.saveMsg = '⚠ 남길 내용을 적어 주세요'; draw(); return; }
         const o = x.res.orders[x.pick] || {};
         x.draft = dr.value;
-        send('save', { memo, kind: x.kind, done: x.done, orderKey: [o.date, o.buyer, o.total].join('|') });
+        send('save', { memo, kind: x.kind, done: x.done, important: !!x.imp, orderKey: [o.date, o.buyer, o.total].join('|') });
       };
     }
 
@@ -249,6 +251,11 @@
       const sel = d.querySelector('select[name=cs_kind]');
       if (sel) { const opt = [...sel.options].find(x => x.text.trim() === req.kind); if (opt && sel.value !== opt.value) { sel.value = opt.value; sel.dispatchEvent(new Event('change', { bubbles: true })); } }
       const radio = d.querySelector('input[name=status][value="' + (req.done ? '100' : '1') + '"]'); if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
+      // 중요 표시: 셀메이트 CS메모 '중요' 체크칸
+      const imp = d.getElementById('cs_important');
+      if (req.important && !imp) return { ok: false, msg: '셀메이트 중요 체크칸을 찾지 못해서 저장하지 않았어요. 셀메이트에서 직접 남겨 주세요' };
+      if (imp && imp.checked !== !!req.important) imp.click();
+      if (imp && imp.checked !== !!req.important) { imp.checked = !!req.important; imp.dispatchEvent(new Event('change', { bubbles: true })); }
       // 저장 직전에 한 번 더: 다른 프로그램(채널톡 CS 도우미 등)이 그 사이에 셀메이트 화면을 바꿨으면 저장하지 않음
       const nowRows = orderRows(d), nowSel = nowRows[r.pick] ? parseOrder(nowRows[r.pick], r.pick) : {};
       if (d.searchForm.search_text.value !== req.text || [nowSel.date, nowSel.buyer, nowSel.total].join('|') !== req.orderKey || ta.value !== clean || !ta.isConnected) {
