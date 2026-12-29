@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         더제이수 톡 · 셀메이트 연결
 // @namespace    thejsoo
-// @version      1.1.0
+// @version      1.2.0
 // @description  더제이수 톡 직원 상담 화면에 셀메이트 주문·CS메모를 띄우고, 상담 내용을 셀메이트 CS메모로 저장합니다 (저장은 직원이 버튼을 눌러야만 해요)
 // @match        https://songsuyoun.github.io/thejsoo.github.io/talk/*
 // @match        https://*.sellmate.co.kr/*
@@ -17,7 +17,7 @@
 
 (function () {
   'use strict';
-  const VER = '1.1.0';
+  const VER = '1.2.0';
   const CS_URL = 'https://thejsoo.sellmate.co.kr/cs/new_cs_frame.asp';
   const ALIVE_MS = 45000;
   if (/\.sellmate\.co\.kr$/.test(location.hostname)) { sellmateSide(); return; }
@@ -54,7 +54,7 @@
         if (!pending || pending.rid !== myRid) return;
         const y = st[pending.convId]; pending = null;
         const msg = alive() ? '셀메이트가 응답하지 않아요. 셀메이트 CS관리 탭을 새로고침(F5) 해 주세요' : '셀메이트 CS관리 탭이 열려 있지 않아요. 아래 [셀메이트 CS관리 열기]를 눌러 주세요';
-        if (y) { if (type === 'save') { y.saving = false; y.saveMsg = '⚠ ' + msg + ' (저장 여부는 셀메이트에서 직접 확인해 주세요)'; } else { y.loading = false; y.err = msg; } }
+        if (y) { if (type === 'save') { y.saving = false; y.saveMsg = '⚠ ' + msg + ' (저장 여부는 셀메이트에서 직접 확인해 주세요)'; popup('셀메이트 저장이 확인되지 않았어요', msg + '\n저장됐는지 셀메이트에서 직접 확인해 주세요.'); } else { y.loading = false; y.err = msg; } }
         draw();
       }, type === 'save' ? 60000 : 25000);
       draw();
@@ -67,6 +67,7 @@
       if (type === 'save') {
         x.saving = false;
         x.saveMsg = res.ok && res.saved ? '✔ 셀메이트 CS메모에 저장했어요' : '⚠ ' + (res.msg || '저장됐는지 확인이 안 돼요. 셀메이트에서 직접 확인해 주세요');
+        if (!(res.ok && res.saved)) popup('셀메이트에 저장되지 않았어요', res.msg || '저장됐는지 확인이 안 돼요. 셀메이트에서 직접 확인해 주세요.');
         if (res.ok && res.saved) { x.draft = ''; x.imp = false; }
         if (res.memos) x.res = Object.assign({}, x.res || {}, { memos: res.memos });
       } else {
@@ -75,10 +76,60 @@
       }
       draw();
     });
-    GM_addValueChangeListener('jt_alive', () => { const b = document.getElementById('smBox'); if (b && b.querySelector('.jt-dot')) b.querySelector('.jt-dot').outerHTML = dot(); });
+    GM_addValueChangeListener('jt_alive', () => { const b = document.getElementById('smBox'); if (b && b.querySelector('.jt-dot')) b.querySelector('.jt-dot').outerHTML = dot(); topBar(); });
 
     function dot() {
       return alive() ? '<span class="jt-dot" style="font-size:11px;color:#2E7D4F">● 셀메이트 연결</span>' : '<span class="jt-dot" style="font-size:11px;color:#B0533C">● 셀메이트 끊김</span>';
+    }
+
+    // 팝업 (저장 실패 등)
+    function popup(title, msg) {
+      const old = document.getElementById('jtPop'); if (old) old.remove();
+      const d = document.createElement('div'); d.id = 'jtPop';
+      d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(20,18,16,.45);display:flex;align-items:center;justify-content:center';
+      d.innerHTML = '<div style="background:#fff;border-radius:14px;width:min(360px,90vw);padding:20px 20px 16px;box-shadow:0 12px 40px rgba(0,0,0,.25);font-family:inherit">' +
+        '<div style="font-size:15px;font-weight:700;color:#B3261E;margin-bottom:8px">⚠ ' + esc(title) + '</div>' +
+        '<div style="font-size:13px;line-height:1.6;color:#3D3935;white-space:pre-line">' + esc(msg) + '</div>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">' +
+        '<button id="jtPopOpen" style="border:1px solid #E2DFDB;background:#fff;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer">셀메이트 열기</button>' +
+        '<button id="jtPopOk" style="border:0;background:#1D1D1D;color:#fff;border-radius:8px;padding:7px 16px;font-size:13px;cursor:pointer">확인</button></div></div>';
+      document.body.appendChild(d);
+      d.querySelector('#jtPopOk').onclick = () => d.remove();
+      d.querySelector('#jtPopOpen').onclick = () => { const w = window.open(CS_URL, 'jt_sellmate'); try { w && w.focus(); } catch (e) {} d.remove(); };
+      d.onclick = e => { if (e.target === d) d.remove(); };
+    }
+    // 위쪽 메뉴의 셀메이트 연결 표시 + [갱신]
+    let refreshing = 0;
+    function topBar() {
+      let t = document.getElementById('jtTop');
+      const anchor = document.getElementById('notiBtn');
+      if (!t) {
+        if (!anchor || !anchor.parentNode) return;
+        t = document.createElement('span'); t.id = 'jtTop';
+        t.style.cssText = 'display:inline-flex;align-items:center;gap:6px;border:1px solid #5A5651;border-radius:14px;padding:3px 4px 3px 11px;font-size:12px;color:#D6D3CF;margin-right:6px;white-space:nowrap';
+        t.innerHTML = '<span id="jtTopS"></span><button id="jtTopR" type="button" style="border:0;background:#3A3632;color:#fff;border-radius:10px;font-size:11.5px;padding:3px 9px;cursor:pointer">셀메이트 갱신</button>';
+        anchor.parentNode.insertBefore(t, anchor);
+        t.querySelector('#jtTopR').onclick = refreshLink;
+      }
+      const sEl = t.querySelector('#jtTopS');
+      if (Date.now() < refreshing) sEl.innerHTML = '<span style="color:#E8C77A">● 셀메이트 갱신 중…</span>';
+      else sEl.innerHTML = alive() ? '<span style="color:#7FD39A">● 셀메이트 연결</span>' : '<span style="color:#F08C7A">● 셀메이트 끊김</span>';
+    }
+    function refreshLink() {
+      if (!alive()) {   // 셀메이트 탭이 없거나 멈춤 → 바로 열어요 (버튼 누른 순간이라 새 탭이 막히지 않아요)
+        const w = window.open(CS_URL, 'jt_sellmate'); try { w && w.focus(); } catch (e) {}
+      } else GM_setValue('jt_cmd', { type: 'reload', at: Date.now() });   // 열려 있는 셀메이트 탭을 새로고침
+      GM_setValue('jt_alive', 0);
+      refreshing = Date.now() + 15000; topBar();
+      const t0 = Date.now();
+      const iv = setInterval(() => {
+        if (alive() || Date.now() - t0 > 15000) {
+          clearInterval(iv); refreshing = 0; topBar();
+          if (alive() && conv) { const x = st[conv.convId]; if (x) { x.res = null; x.err = ''; x.loading = false; } pending = null; send('search'); }
+          else if (!alive()) popup('셀메이트에 연결되지 않았어요', '셀메이트 CS관리 탭에서 로그인돼 있는지 확인해 주세요.\n로그인 후 다시 [셀메이트 갱신]을 눌러 주세요.');
+          draw();
+        }
+      }, 1000);
     }
 
     function injectCss() {
@@ -213,6 +264,7 @@
         if (memo.replace(/^\[톡상담[^\]]*\][^\n]*/, '').trim().length < 2) { x.saveMsg = '⚠ 남길 내용을 적어 주세요'; draw(); return; }
         const o = x.res.orders[x.pick] || {};
         x.draft = dr.value;
+        if (!alive()) { popup('셀메이트 연결이 끊겨서 저장하지 않았어요', '위쪽 [셀메이트 갱신]을 누르거나 셀메이트 CS관리 탭을 열어 연결한 뒤 다시 저장해 주세요.\n적어 둔 메모는 그대로 남아 있어요.'); draw(); return; }
         send('save', { memo, kind: x.kind, done: x.done, important: !!x.imp, orderKey: [o.date, o.buyer, o.total].join('|') });
       };
     }
@@ -228,7 +280,7 @@
     document.addEventListener('jt:conv', e => { try { onConv(JSON.parse(e.detail)); } catch (err) {} });
     document.addEventListener('jt:redraw', () => draw());   // 직원 화면이 오른쪽 칸을 다시 그렸을 때
     onConv(readConv());
-    setInterval(() => { const b = document.getElementById('smBox'); if (b && !b.querySelector('#jtF')) draw(); }, 1000);
+    setInterval(() => { const b = document.getElementById('smBox'); if (b && !b.querySelector('#jtF')) draw(); topBar(); }, 1000);
     console.log('[더제이수 톡] 셀메이트 연결 v' + VER);
   }
 
@@ -421,6 +473,7 @@
     }
     W2.addEventListener('hashchange', fromHash);
     setTimeout(fromHash, 800);
+    GM_addValueChangeListener('jt_cmd', (k, o, cmd) => { if (cmd && cmd.type === 'reload' && Date.now() - cmd.at < 10000) location.reload(); });
     const beat = () => { try { GM_setValue('jt_alive', Date.now()); GM_setValue('jt_ver', VER); } catch (e) {} };
     beat(); setInterval(beat, 15000);
     console.log('[더제이수 톡] 셀메이트 CS관리 연결 대기 중 v' + VER);
