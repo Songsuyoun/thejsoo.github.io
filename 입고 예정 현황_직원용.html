@@ -25,6 +25,7 @@
   .tabs { display:flex; gap:6px; flex-wrap:wrap; }
   .tab b { font-weight:700; margin-left:2px; }
   .tab.on { background:var(--text); color:#fff; border-color:var(--text); }
+  .tab.hot:not(.on) { color:var(--red); font-weight:700; border-color:var(--red); background:var(--redbg); }
   .tab.hot:not(.on) b { color:var(--red); }
   .bar1 select,.bar1 > input { padding:4px 8px; border:1px solid var(--line); border-radius:5px; background:var(--card); font-size:12px; }
   .bar1 > input { flex:1; min-width:120px; }
@@ -352,7 +353,7 @@ function plusNote(s) { return /님프|아워슬로우|룸잉/.test(s || '') ? '�
 
 function render() {
   var all = options(), f = { all: all, hot: all.filter(function (o) { return o.hot; }), nodate: all.filter(function (o) { return o.nodate; }), past: all.filter(function (o) { return o.past; }) };
-  $('tabs').innerHTML = [['all', '전체'], ['hot', '먼저 넣어야 할 상품'], ['nodate', '입고일 미입력'], ['past', '입고일 지남']].map(function (t) {
+  $('tabs').innerHTML = [['all', '전체'], ['hot', '⚠ 날짜 확인 필요'], ['nodate', '입고일 미입력'], ['past', '입고일 지남']].map(function (t) {
     return '<button class="tab ' + (t[0] !== 'all' && f[t[0]].length ? 'hot ' : '') + (tab === t[0] ? 'on' : '') + '" onclick="tab=\'' + t[0] + '\';render()">' + t[1] + ' <b>' + f[t[0]].length + '</b></button>';
   }).join('');
   $('wrap').classList.toggle('cards', view === 'card');
