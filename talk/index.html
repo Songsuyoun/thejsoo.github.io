@@ -1037,7 +1037,8 @@
   function handoverPlain(c) {
     var cust = c.messages.filter(function (m) { return m.from === 'customer'; });
     var picks = /^(배송 문의|취소·변경|교환·반품|상품 문의|입고 일정|기타 문의|배송 조회|기타|교환|반품|불량·오배송|주문 취소|옵션\(사이즈·색상\) 변경|배송지 변경|주문한 상품 입고일|네, 이 상품이에요|다른 상품이에요|목록에 없어요)$/;
-    var said = cust.filter(function (m) { return m.text && !picks.test(m.text.trim()) && (!c.detail || c.detail.split(/\s*[·/]\s*/).indexOf(m.text.trim()) < 0); })
+    var flowLine = [c.categoryLabel, c.detail].filter(Boolean).join(' · ');
+    var said = cust.filter(function (m) { var x = (m.text || '').trim(); return x && !picks.test(x) && x !== flowLine && !(c.categoryLabel && x.indexOf(c.categoryLabel + ' · ') === 0 && x.length < 40) && (!c.detail || c.detail.split(/\s*[·/]\s*/).indexOf(x) < 0); })
       .map(function (m) { return m.text.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
     var photos = cust.filter(function (m) { return m.image; }).length;
     var staff = c.messages.filter(function (m) { return m.from === 'staff' && m.text; }).slice(-1)[0];
