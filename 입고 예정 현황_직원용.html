@@ -126,6 +126,12 @@
     .t .sup { padding:0; } .t .sup td { width:100%; padding:4px 10px; border:0; }
   }
   .ask-btn { font-size:11px !important; padding:3px 10px !important; background:#2e6b34 !important; color:#fff !important; border-color:#2e6b34 !important; float:right; }
+  .side-panel { position:fixed; top:0; right:-360px; width:340px; height:100vh; background:var(--card); border-left:1px solid var(--line); box-shadow:-4px 0 16px rgba(0,0,0,.1); z-index:999; padding:16px; overflow-y:auto; transition:right .25s ease; }
+  .side-panel.open { right:0; }
+  .side-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .side-head b { font-size:15px; }
+  .side-msg { background:var(--beige); border:1px solid var(--line); border-radius:6px; padding:12px 14px; font-size:13px; line-height:1.7; white-space:pre-wrap; word-break:break-all; font-family:inherit; margin-bottom:12px; }
+  .side-copy { width:100%; padding:10px !important; font-size:14px !important; }
   .ask-block { margin-bottom:14px; }
   .ask-head { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
   .ask-head b { font-size:14px; }
@@ -171,6 +177,7 @@
   <div id="list"><div class="empty">불러오는 중…</div></div>
 </div>
 
+<div class="side-panel" id="sidePanel"></div>
 <div class="savebar" id="savebar"><span id="saveCount"></span><button class="btn dark" id="saveBtn" onclick="save()">저장</button><button class="btn" onclick="cancelEdits()">취소</button></div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -274,7 +281,12 @@ function copySupplierAsk(sup) {
   var lines = ['안녕하세요, 더제이수입니다.', '아래 상품 입고 일정 확인 부탁드립니다.', ''];
   order.forEach(function (pname) { lines.push('■ ' + pname); byProduct[pname].forEach(function (r) { lines.push('  ' + mmdd(r.order_date) + '발주 ' + r.color + (r.size ? ' ' + r.size : '') + ' ' + r.remaining + '장'); }); });
   lines.push('', '입고 예정일 알려주시면 감사하겠습니다!');
-  navigator.clipboard.writeText(lines.join('\n')).then(function () { toast(sup + ' 입고 문의 복사 완료!'); }).catch(function () { toast('복사 실패', true); });
+  var msg = lines.join('\n');
+  var panel = $('sidePanel');
+  panel.innerHTML = '<div class="side-head"><b>' + esc(sup) + ' 입고 문의</b><button class="btn" onclick="$(\'sidePanel\').classList.remove(\'open\')">✕</button></div>' +
+    '<pre class="side-msg">' + esc(msg) + '</pre>' +
+    '<button class="btn dark side-copy" onclick="navigator.clipboard.writeText(document.querySelector(\'.side-msg\').textContent).then(function(){toast(\'' + esc(sup) + ' 복사 완료!\');$(\'sidePanel\').classList.remove(\'open\')}).catch(function(){toast(\'복사 실패\',true)})">복사</button>';
+  panel.classList.add('open');
 }
 
 // ---------- 날짜 ----------
