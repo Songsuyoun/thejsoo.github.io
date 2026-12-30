@@ -75,3 +75,7 @@ CREATE TABLE IF NOT EXISTS api_cache (k TEXT PRIMARY KEY, body TEXT NOT NULL, ex
 -- pin 칸이 없는 기존 DB에는 한 번만: ALTER TABLE reviews ADD COLUMN pin INTEGER;
 -- reward_note 칸이 없는 기존 DB에는 한 번만: ALTER TABLE reviews ADD COLUMN reward_note TEXT;
 -- video_count 칸이 없는 기존 DB에는 한 번만: ALTER TABLE reviews ADD COLUMN video_count INTEGER NOT NULL DEFAULT 0;
+
+-- 직원 계정 (대표가 관리자 화면에서 등록) / 로그인 입장권
+CREATE TABLE IF NOT EXISTS staff (name TEXT PRIMARY KEY, pw TEXT NOT NULL, salt TEXT NOT NULL, created_at TEXT, last_login TEXT);
+CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, exp INTEGER NOT NULL);

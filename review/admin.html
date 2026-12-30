@@ -61,6 +61,8 @@ const API = localStorage.getItem('jsoo-review-api') || 'https://jsoo-review.so04
 const app = document.getElementById('app');
 let token = sessionStorage.getItem('jsoo-review-token') || '';
 let who = localStorage.getItem('jsoo-review-who') || '';
+let me = JSON.parse(sessionStorage.getItem('jsoo-review-me') || 'null');  // { name, role: 'owner' | 'staff' }
+const isOwner = () => me && me.role === 'owner';
 const st = { status: 'pending', reward: '', q: '', sort: 'recent', photo: '', queen: '', offset: 0, total: 0 };
 
 function el(tag, attrs = {}, kids = []) {
@@ -77,7 +79,7 @@ function toast(m) { const t = document.getElementById('toast'); t.textContent = 
 async function api(path, opt = {}) {
   const r = await fetch(API + path, { ...opt, headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
   const d = await r.json().catch(() => ({}));
-  if (r.status === 401) { sessionStorage.removeItem('jsoo-review-token'); token = ''; loginView(d.error); throw new Error(d.error); }
+  if (r.status === 401) { sessionStorage.removeItem('jsoo-review-token'); sessionStorage.removeItem('jsoo-review-me'); token = ''; me = null; loginView(d.error); throw new Error(d.error); }
   if (!r.ok) throw new Error(d.error || '오류가 났어요');
   return d;
 }
@@ -86,8 +88,8 @@ const img = u => /^https?:/.test(u) ? u : API + u;
 function loginView(msg) {
   app.innerHTML = '';
   document.getElementById('logout').style.display = 'none';
-  const pw = el('input', { type: 'password', placeholder: '관리자 비밀번호', autocomplete: 'current-password' });
-  const nm = el('input', { type: 'text', placeholder: '내 이름 (기록용)', value: who });
+  const pw = el('input', { type: 'password', placeholder: '비밀번호', autocomplete: 'current-password' });
+  const nm = el('input', { type: 'text', placeholder: '이름 (대표님이 등록해 준 이름)', value: who, autocomplete: 'username' });
   const info = el('p', { class: 'muted', text: msg || '' });
   const btn = el('button', { class: 'primary', text: '들어가기' });
   let busy = false;
@@ -95,12 +97,16 @@ function loginView(msg) {
     if (busy) return;
     if (!pw.value.trim()) { info.textContent = '비밀번호를 입력해 주세요.'; pw.focus(); return; }
     busy = true; btn.disabled = true; btn.textContent = '확인 중…'; info.textContent = '';
-    token = pw.value.trim(); who = nm.value.trim();
+    who = nm.value.trim();
     localStorage.setItem('jsoo-review-who', who);
     try {
-      // 가벼운 확인용 호출 (통계 계산 없이 비밀번호만 확인)
-      await api('/api/admin/cafe24');
+      const r = await fetch(API + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: who, password: pw.value.trim() }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || '들어가지 못했어요');
+      token = d.token; me = { name: d.name, role: d.role }; who = d.name;
       sessionStorage.setItem('jsoo-review-token', token);
+      sessionStorage.setItem('jsoo-review-me', JSON.stringify(me));
+      pw.value = '';
       await mainView();
     } catch (e) {
       if (document.body.contains(btn)) { info.textContent = e.message || '들어가지 못했어요. 다시 눌러 주세요.'; btn.disabled = false; btn.textContent = '들어가기'; }
@@ -108,15 +114,19 @@ function loginView(msg) {
   };
   btn.onclick = go;
   pw.addEventListener('keydown', e => e.key === 'Enter' && go());
-  app.append(el('div', { class: 'card login' }, [el('b', { text: '리뷰 관리 로그인' }), nm, pw, btn, info]));
+  app.append(el('div', { class: 'card login' }, [el('b', { text: '리뷰 관리 로그인' }), nm, pw, btn,
+    el('p', { class: 'muted', text: '직원: 대표님이 등록해 준 이름과 비밀번호를 넣어 주세요. 대표님은 비밀번호만 넣어도 돼요.' }), info]));
 }
 
 document.getElementById('logout').addEventListener('click', e => {
-  e.preventDefault(); sessionStorage.removeItem('jsoo-review-token'); token = '';
+  e.preventDefault(); if (token) fetch(API + '/api/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token } }).catch(() => {});
+  sessionStorage.removeItem('jsoo-review-token'); sessionStorage.removeItem('jsoo-review-me'); token = ''; me = null;
   e.target.style.display = 'none'; loginView('로그아웃했어요.');
 });
 async function mainView() {
-  document.getElementById('logout').style.display = '';
+  if (!me) { me = await api('/api/admin/me'); sessionStorage.setItem('jsoo-review-me', JSON.stringify(me)); }
+  who = me.name;
+  const lo = document.getElementById('logout'); lo.style.display = ''; lo.textContent = me.name + (isOwner() ? ' (대표)' : '') + ' · 로그아웃';
   app.innerHTML = '';
   const stats = el('div', { class: 'stats' });
   const list = el('div', { class: 'list' });
@@ -128,7 +138,8 @@ async function mainView() {
   app.append(stats, el('div', { class: 'filters' }, [q, sort, photo,
     el('button', { text: '검색', onclick: () => { st.q = q.value.trim(); load(true); } }),
     el('span', { class: 'muted', text: '리뷰퀸 선정 월' }), queenMonth,
-    el('button', { text: '상품 묶음 관리', title: '자켓·슬랙스·세트처럼 리뷰를 함께 보여줄 상품 묶기', onclick: groupsView })]), list, more);
+    el('button', { text: '상품 묶음 관리', title: '자켓·슬랙스·세트처럼 리뷰를 함께 보여줄 상품 묶기', onclick: groupsView }),
+    isOwner() ? el('button', { text: '👤 직원 계정', title: '직원 이름·비밀번호 등록 (대표님만 보여요)', onclick: staffView }) : null]), list, more);
 
   const cards = [
     ['pending', '확인 기다림', s => s.pending, { status: 'pending', reward: '', queen: '' }],
@@ -233,7 +244,7 @@ async function mainView() {
           try { await api('/api/admin/weekly-report?slack=1', { method: 'POST' }); toast('슬랙으로 보냈어요'); } catch (x) { toast(x.message); }
           e.target.disabled = false;
         } }),
-        el('button', { text: c.connected ? '카페24 다시 연결' : '카페24 연결하기', title: '권한이 바뀌었을 때 다시 연결해요', style: 'height:28px;margin-left:6px', onclick: async e => { e.target.disabled = true; try { const r = await api('/api/admin/cafe24/connect', { method: 'POST' }); location.href = r.url; } catch (x) { toast(x.message); e.target.disabled = false; } } })].filter(Boolean));
+        !isOwner() ? null : el('button', { text: c.connected ? '카페24 다시 연결' : '카페24 연결하기', title: '권한이 바뀌었을 때 다시 연결해요', style: 'height:28px;margin-left:6px', onclick: async e => { e.target.disabled = true; try { const r = await api('/api/admin/cafe24/connect', { method: 'POST' }); location.href = r.url; } catch (x) { toast(x.message); e.target.disabled = false; } } })].filter(Boolean));
     } catch (e) {}
   }
   await drawStats();
@@ -283,6 +294,38 @@ async function groupsView() {
   app.append(el('div', { class: 'filters' }, [el('button', { text: '← 리뷰 목록으로', onclick: mainView }), el('b', { text: '상품 묶음 관리' })]),
     el('div', { class: 'filters' }, [q, el('button', { text: '검색', onclick: search })]), pickBox, results, groups);
   drawPick(); drawGroups().catch(e => toast(e.message));
+}
+
+// 대표님만: 직원 계정 등록·비밀번호 바꾸기·삭제
+async function staffView() {
+  app.innerHTML = '';
+  const list = el('div', { class: 'list' });
+  const nm = el('input', { type: 'text', placeholder: '직원 이름 (예: 아영)', autocomplete: 'off' });
+  const pw = el('input', { type: 'password', placeholder: '비밀번호 (6자 이상)', autocomplete: 'new-password' });
+  const pw2 = el('input', { type: 'password', placeholder: '비밀번호 한 번 더', autocomplete: 'new-password' });
+  const draw = d => {
+    list.innerHTML = '';
+    if (!d.items.length) list.append(el('p', { class: 'muted', text: '등록된 직원이 없어요.' }));
+    d.items.forEach(s => list.append(el('div', { class: 'card', style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, [
+      el('b', { text: s.name }),
+      el('span', { class: 'muted', text: '등록 ' + (s.created_at || '').slice(0, 10) + ' · 마지막 로그인 ' + (s.last_login ? s.last_login.slice(0, 16) : '없음') }),
+      el('span', { style: 'flex:1' }),
+      el('button', { text: '비밀번호 바꾸기', onclick: () => { nm.value = s.name; pw.focus(); toast('새 비밀번호를 넣고 저장을 눌러 주세요'); } }),
+      el('button', { text: '삭제', onclick: async () => {
+        if (!confirm(s.name + ' 계정을 삭제할까요? 바로 로그인할 수 없게 돼요.')) return;
+        try { draw(await api('/api/admin/staff/' + encodeURIComponent(s.name), { method: 'DELETE' })); toast('삭제했어요'); } catch (e) { toast(e.message); }
+      } })])));
+  };
+  const save = async () => {
+    if (!nm.value.trim()) return toast('이름을 넣어 주세요');
+    if (pw.value.length < 6) return toast('비밀번호는 6자 이상으로 해 주세요');
+    if (pw.value !== pw2.value) return toast('비밀번호 두 칸이 서로 달라요');
+    try { draw(await api('/api/admin/staff', { method: 'POST', body: JSON.stringify({ name: nm.value.trim(), password: pw.value }) })); toast(nm.value.trim() + ' 계정을 저장했어요'); nm.value = pw.value = pw2.value = ''; } catch (e) { toast(e.message); }
+  };
+  app.append(el('div', { class: 'filters' }, [el('button', { text: '← 리뷰 목록으로', onclick: mainView }), el('b', { text: '직원 계정' })]),
+    el('p', { class: 'muted', text: '직원은 여기 등록한 이름과 비밀번호로 들어와요. 리뷰 숨김·고정·적립금 표시·리뷰퀸 선정은 할 수 있고, 카페24 연결·적립금 실제 지급·직원 계정 관리는 대표님만 할 수 있어요. 같은 이름으로 다시 저장하면 비밀번호가 바뀌고, 그 직원은 다시 로그인해야 해요.' }),
+    el('div', { class: 'card', style: 'display:flex;gap:8px;flex-wrap:wrap' }, [nm, pw, pw2, el('button', { class: 'primary', text: '저장', onclick: save })]), list);
+  try { draw(await api('/api/admin/staff')); } catch (e) { list.append(el('p', { class: 'muted', text: e.message })); }
 }
 
 function zoom(p) {

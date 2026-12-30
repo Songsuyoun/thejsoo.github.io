@@ -91,7 +91,7 @@ async function cachedRoute(req, env, url, ctx) {
   const isGet = req.method === 'GET';
   const cacheable = isGet && (CACHE_PUBLIC.has(p) || /^\/api\/reviews\/\d+$/.test(p) || (p.startsWith('/api/admin/') && ['/api/admin/reviews', '/api/admin/stats', '/api/admin/groups'].includes(p)));
   if (cacheable) {
-    if (p.startsWith('/api/admin/')) checkAdmin(req, env);
+    if (p.startsWith('/api/admin/')) await checkAdmin(req, env);
     const sp = new URLSearchParams(url.search); sp.sort();
     const key = p + '?' + sp.toString();
     const hit = await env.DB.prepare('SELECT body FROM api_cache WHERE k = ? AND exp > ?').bind(key, Date.now()).first('body');
@@ -158,8 +158,19 @@ async function route(req, env, url) {
   if (m === 'POST' && mine) return mine[2] === 'edit' ? editMyReview(req, env, +mine[1]) : deleteMyReview(req, env, +mine[1]);
   if (m === 'GET' && p === '/api/review-pending') return reviewPending(env, url.searchParams);
   if (m === 'GET' && p === '/cafe24/callback') return callback(env, url);
+  // 직원 로그인 (대표 비밀번호 또는 대표가 등록한 직원 이름·비밀번호)
+  if (m === 'POST' && p === '/api/login') return login(req, env);
+  if (m === 'POST' && p === '/api/logout') return logout(req, env);
   if (p.startsWith('/api/admin/')) {
-    checkAdmin(req, env);
+    const me = await checkAdmin(req, env);
+    // 대표만: 실제 적립금 시험 지급, 카페24 연결, 직원 계정 관리
+    const ownerOnly = ['/api/admin/points-test', '/api/admin/points-check', '/api/admin/cafe24/connect', '/api/admin/cafe24/order-sample'].includes(p) || p.startsWith('/api/admin/staff');
+    if (ownerOnly && me.role !== 'owner') throw err(403, '대표님 계정에서만 할 수 있어요');
+    if (m === 'GET' && p === '/api/admin/me') return json(me);
+    if (m === 'GET' && p === '/api/admin/staff') return listStaff(env);
+    if (m === 'POST' && p === '/api/admin/staff') return saveStaff(req, env);
+    const sd = p.match(/^\/api\/admin\/staff\/(.+)$/);
+    if (sd && m === 'DELETE') return deleteStaff(env, decodeURIComponent(sd[1]));
     if (m === 'GET' && p === '/api/admin/reviews') return listReviews(env, url.searchParams, true);
     if (m === 'GET' && p === '/api/admin/stats') return adminStats(env);
     // 직원·대표 시험용: 적립금 판단 미리보기 (실제 지급 안 함), 주간 리포트 미리보기
@@ -174,7 +185,7 @@ async function route(req, env, url) {
     if (m === 'GET' && p === '/api/admin/groups') return listGroups(env, url.searchParams);
     if (m === 'POST' && p === '/api/admin/groups') return saveGroup(req, env);
     const ug = p.match(/^\/api\/admin\/groups\/(\d+)$/);
-    if (ug && m === 'DELETE') return ungroup(env, +ug[1], url.searchParams.get('who') || '');
+    if (ug && m === 'DELETE') return ungroup(env, +ug[1], whoOf(env));
     if (m === 'GET' && p === '/api/admin/products') return findProducts(env, url.searchParams.get('q') || '');
     const one = p.match(/^\/api\/admin\/reviews\/(\d+)$/);
     if (one && m === 'POST') return adminUpdate(req, env, +one[1]);
@@ -495,9 +506,86 @@ async function reviewCheck(env, q) {
 }
 
 // ---------- 직원용 ----------
-function checkAdmin(req, env) {
+// 로그인하면 받은 입장권(token)으로 누구인지 확인. 대표 비밀번호를 그대로 보내도 대표로 인정 (자동 작업용)
+async function checkAdmin(req, env) {
+  if (env.__me) return env.__me;
   const t = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!env.ADMIN_TOKEN || !t || !safeEqual(t, env.ADMIN_TOKEN)) throw err(401, '관리자 비밀번호가 맞지 않아요');
+  if (!t) throw err(401, '로그인해 주세요');
+  if (env.ADMIN_TOKEN && safeEqual(t, env.ADMIN_TOKEN)) return (env.__me = { name: '대표', role: 'owner' });
+  const s = await env.DB.prepare('SELECT name, role FROM sessions WHERE token = ? AND exp > ?').bind(await sha256(t), Date.now()).first();
+  if (!s) throw err(401, '로그인이 끝났어요. 다시 로그인해 주세요');
+  if (s.role === 'staff' && !(await env.DB.prepare('SELECT 1 x FROM staff WHERE name = ?').bind(s.name).first())) throw err(401, '삭제된 직원 계정이에요');
+  return (env.__me = { name: s.name, role: s.role });
+}
+function whoOf(env) { return env.__me ? env.__me.name.slice(0, 20) : ''; }
+
+async function sha256(t) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function pwHash(pw, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 20000 }, key, 256);
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function randHex(n) { return [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join(''); }
+
+async function login(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const name = String(b.name || '').trim().slice(0, 20), pw = String(b.password || '');
+  if (!pw) throw err(400, '비밀번호를 입력해 주세요');
+  // 15분에 10번 넘게 틀리면 잠깐 막기
+  const since = new Date(Date.now() + 9 * 3600e3 - 15 * 60e3).toISOString().slice(0, 19).replace('T', ' ');
+  const fails = await env.DB.prepare("SELECT COUNT(*) n FROM (SELECT 1 FROM admin_log WHERE action = 'login_fail' AND at >= ? LIMIT 11)").bind(since).first('n');
+  if (fails > 10) throw err(429, '비밀번호를 여러 번 틀렸어요. 15분 뒤에 다시 해 주세요');
+  let me = null;
+  if (env.ADMIN_TOKEN && safeEqual(pw, env.ADMIN_TOKEN)) me = { name: name || '대표', role: 'owner' };
+  else if (name) {
+    const s = await env.DB.prepare('SELECT pw, salt FROM staff WHERE name = ?').bind(name).first();
+    if (s && safeEqual(await pwHash(pw, s.salt), s.pw)) me = { name, role: 'staff' };
+  }
+  if (!me) {
+    await env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, 0, ?, ?)').bind(kstNow(), name, 'login_fail', '로그인 실패').run();
+    throw err(401, name ? '이름이나 비밀번호가 맞지 않아요' : '직원은 이름도 입력해 주세요');
+  }
+  const token = randHex(32);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE exp < ?').bind(Date.now()),
+    env.DB.prepare('INSERT INTO sessions (token, name, role, exp) VALUES (?, ?, ?, ?)').bind(await sha256(token), me.name, me.role, Date.now() + 30 * 864e5),
+    me.role === 'staff' ? env.DB.prepare('UPDATE staff SET last_login = ? WHERE name = ?').bind(kstNow(), me.name) : env.DB.prepare('SELECT 1'),
+  ]);
+  return json({ token, ...me });
+}
+async function logout(req, env) {
+  const t = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (t) await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(await sha256(t)).run();
+  return json({ ok: true });
+}
+async function listStaff(env) {
+  const rows = (await env.DB.prepare('SELECT name, created_at, last_login FROM staff ORDER BY created_at').all()).results;
+  return json({ items: rows });
+}
+async function saveStaff(req, env) {
+  const b = await req.json();
+  const name = String(b.name || '').trim(), pw = String(b.password || '');
+  if (!name || name.length > 20) throw err(400, '이름을 1~20자로 입력해 주세요');
+  if (name === '대표') throw err(400, '다른 이름을 써 주세요');
+  if (pw.length < 6) throw err(400, '비밀번호는 6자 이상으로 해 주세요');
+  const salt = randHex(16);
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO staff (name, pw, salt, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET pw = excluded.pw, salt = excluded.salt').bind(name, await pwHash(pw, salt), salt, kstNow()),
+    env.DB.prepare("DELETE FROM sessions WHERE name = ? AND role = 'staff'").bind(name),  // 비밀번호 바꾸면 기존 로그인 끊기
+    env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, 0, ?, ?)').bind(kstNow(), whoOf(env), 'staff', '직원 계정 저장: ' + name),
+  ]);
+  return listStaff(env);
+}
+async function deleteStaff(env, name) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM staff WHERE name = ?').bind(name),
+    env.DB.prepare("DELETE FROM sessions WHERE name = ? AND role = 'staff'").bind(name),
+    env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, 0, ?, ?)').bind(kstNow(), whoOf(env), 'staff', '직원 계정 삭제: ' + name),
+  ]);
+  return listStaff(env);
 }
 
 async function adminStats(env) {
@@ -536,7 +624,7 @@ async function adminUpdate(req, env, id) {
   sets.push('updated_at = ?'); args.push(kstNow());
   await env.DB.prepare(`UPDATE reviews SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id).run();
   await env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, ?, ?, ?)')
-    .bind(kstNow(), String(b.who || '').slice(0, 20), id, 'update', log.join(' ')).run();
+    .bind(kstNow(), whoOf(env), id, 'update', log.join(' ')).run();
   const r = await env.DB.prepare('SELECT * FROM reviews WHERE id = ?').bind(id).first();
   const ph = await photosFor(env, [id]);
   return json(shape(r, ph[id] || [], true));
@@ -546,7 +634,7 @@ async function adminUpdate(req, env, id) {
 async function adminDelete(req, env, id) {
   await env.DB.prepare("UPDATE reviews SET status = 'hide', updated_at = ? WHERE id = ?").bind(kstNow(), id).run();
   await env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, ?, ?, ?)')
-    .bind(kstNow(), new URL(req.url).searchParams.get('who') || '', id, 'delete', '숨김 처리').run();
+    .bind(kstNow(), whoOf(env), id, 'delete', '숨김 처리').run();
   return json({ ok: true });
 }
 
@@ -666,7 +754,7 @@ async function saveGroup(req, env) {
   for (const o of old) if (o !== gid) stmts.push(env.DB.prepare('UPDATE product_groups SET group_id = ? WHERE group_id = ?').bind(gid, o));
   for (const n of nos) stmts.push(env.DB.prepare('INSERT INTO product_groups (product_no, group_id, name) VALUES (?, ?, ?) ON CONFLICT(product_no) DO UPDATE SET group_id = excluded.group_id').bind(n, gid, b.name || null));
   if (b.name !== undefined) stmts.push(env.DB.prepare('UPDATE product_groups SET name = ? WHERE group_id = ?').bind(b.name || null, gid));
-  stmts.push(env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, 0, ?, ?)').bind(kstNow(), String(b.who || '').slice(0, 20), 'group', '묶음 ' + gid + ': ' + nos.join(',')));
+  stmts.push(env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, 0, ?, ?)').bind(kstNow(), whoOf(env), 'group', '묶음 ' + gid + ': ' + nos.join(',')));
   await env.DB.batch(stmts);
   return json({ ok: true, group_id: gid });
 }
