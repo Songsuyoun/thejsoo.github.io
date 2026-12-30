@@ -453,7 +453,7 @@ function render() {
   var last = '', h = '<table class="t"><thead><tr><th>상품' + (noDateTotal ? ' <button class="btn ask-btn" onclick="event.stopPropagation();toggle(\'askBox\',document.querySelector(\'[onclick*=askBox]\')); window.scrollTo(0,0)">입고 문의 카톡</button>' : '') + '</th><th>옵션</th><th class="n">발주</th><th class="n">입고</th><th class="n">남음</th><th class="n">재고</th><th>고객 화면</th><th>진행</th><th>회차별 입고일</th></tr></thead>';
   order.forEach(function (k) {
     var p = prods[k];
-    if (p.s !== last) { var note = plusNote(p.s), noDateCount = rounds.filter(function (r) { return r.supplier === p.s && r.remaining > 0 && !r.expected_date; }).length; h += '<tbody><tr class="sup"><td colspan="' + (note ? 7 : (noDateCount ? 8 : 9)) + '">' + esc(p.s) + '</td>' + (noDateCount ? '<td><button class="btn ask-btn" onclick="event.stopPropagation();copySupplierAsk(\'' + esc(p.s).replace(/'/g, "\\'") + '\')">입고 문의 카톡</button></td>' : '') + (note ? '<td class="plus1">' + note + '</td>' : '') + '</tr></tbody>'; last = p.s; }
+    if (p.s !== last) { var note = plusNote(p.s), noDateCount = rounds.filter(function (r) { return r.supplier === p.s && r.remaining > 0 && !r.expected_date; }).length; h += '<tbody><tr class="sup"><td colspan="' + (note ? 7 : 8) + '">' + esc(p.s) + '</td>' + (note ? '<td class="plus1">' + note + '</td>' : '') + '<td style="text-align:right">' + (noDateCount ? '<button class="btn ask-btn" onclick="event.stopPropagation();copySupplierAsk(\'' + esc(p.s).replace(/'/g, "\\'") + '\')">입고 문의 카톡</button>' : '') + '</td></tr></tbody>'; last = p.s; }
     var n = p.opts.reduce(function (a, o) { return a + o.open.length; }, 0);
     h += '<tbody class="prod" data-p="' + esc(p.r.internal_name) + '">';
     p.opts.forEach(function (o, x) {
