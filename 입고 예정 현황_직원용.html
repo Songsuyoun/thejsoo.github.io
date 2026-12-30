@@ -414,8 +414,7 @@ function openRow(e, tr) {
 }
 function openAll() { var on = !Object.keys(opened).length; opened = {}; if (on) options().forEach(function (o) { opened[optKey(o.r)] = 1; }); render(); }
 
-// 하루 더해서 넣어야 하는 거래처: 날짜 칸 위에 빨간 안내
-function plusNote(s) { return /님프|아워슬로우|룸잉/.test(s || '') ? '거래처가 알려준 날짜에 1일 더해서 입력하세요 (공휴일 제외)' : ''; }
+function plusNote(s) { return ''; }
 
 function render() {
   var all = options(), f = { all: all, nodate: all.filter(function (o) { return o.nodate; }), past: all.filter(function (o) { return o.past; }) };
