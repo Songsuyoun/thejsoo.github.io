@@ -169,7 +169,7 @@
 <script src="sbs810l-parser.js?v=20261223"></script>
 <script>
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbz1kR_wFxI3Hd3o9KwLvvti9IQcstZjaLzNgSkIJ9l3BA4S7VFGqfaKdr1Z1natPj0wZA/exec';
-var rounds = [], info = {}, today = '', edits = {}, qtyEdits = {}, opened = {}, tab = 'all', view = 'card', pendingUpload = null;
+var rounds = [], info = {}, today = '', edits = {}, qtyEdits = {}, opened = {}, tab = 'all', view = 'list', pendingUpload = null;
 function $(id) { return document.getElementById(id); }
 function toggle(id, btn) { $(id).hidden = !$(id).hidden; btn.classList.toggle('on', !$(id).hidden); }
 function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
