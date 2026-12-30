@@ -125,6 +125,7 @@
     .t tr.det td { width:100%; padding:4px 0 10px; } .t tr.det { background:#faf6f0; } .big { flex-wrap:wrap; } .t .d tr { display:table-row; } .t table.d td { display:table-cell; padding:4px 6px !important; width:auto; } .t .d thead { display:table-header-group; } .t .d tbody { display:table-row-group; } table.d { display:table; width:100%; }
     .t .sup { padding:0; } .t .sup td { width:100%; padding:4px 10px; border:0; }
   }
+  .ask-btn { font-size:11px !important; padding:2px 8px !important; }
   .ask-block { margin-bottom:14px; }
   .ask-head { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
   .ask-head b { font-size:14px; }
@@ -265,6 +266,16 @@ function buildAskMessages() {
 function copyAsk(id) {
   var el = $(id); if (!el) return;
   navigator.clipboard.writeText(el.textContent).then(function () { toast('복사했습니다. 카톡에 붙여넣기 하세요.'); }).catch(function () { toast('복사 실패', true); });
+}
+function copySupplierAsk(sup) {
+  var items = rounds.filter(function (r) { return r.supplier === sup && r.remaining > 0 && !r.expected_date; });
+  if (!items.length) return toast('입고일 없는 상품이 없습니다.');
+  var byProduct = {}, order = [];
+  items.forEach(function (r) { var k = r.internal_name; if (!byProduct[k]) { byProduct[k] = []; order.push(k); } byProduct[k].push(r); });
+  var lines = ['안녕하세요, 더제이수입니다.', '아래 상품 입고 일정 확인 부탁드립니다.', ''];
+  order.forEach(function (pname) { lines.push('■ ' + pname); byProduct[pname].forEach(function (r) { lines.push('  ' + mmdd(r.order_date) + '발주 ' + r.color + (r.size ? ' ' + r.size : '') + ' ' + r.remaining + '장'); }); });
+  lines.push('', '입고 예정일 알려주시면 감사하겠습니다!');
+  navigator.clipboard.writeText(lines.join('\n')).then(function () { toast(sup + ' 입고 문의 복사 완료!'); }).catch(function () { toast('복사 실패', true); });
 }
 
 // ---------- 날짜 ----------
@@ -442,7 +453,7 @@ function render() {
   var last = '', h = '<table class="t"><thead><tr><th>상품</th><th>옵션</th><th class="n">발주</th><th class="n">입고</th><th class="n">남음</th><th class="n">재고</th><th>고객 화면</th><th>진행</th><th>회차별 입고일</th></tr></thead>';
   order.forEach(function (k) {
     var p = prods[k];
-    if (p.s !== last) { var note = plusNote(p.s); h += '<tbody><tr class="sup"><td colspan="' + (note ? 8 : 9) + '">' + esc(p.s) + '</td>' + (note ? '<td class="plus1">' + note + '</td>' : '') + '</tr></tbody>'; last = p.s; }
+    if (p.s !== last) { var note = plusNote(p.s), noDateCount = rounds.filter(function (r) { return r.supplier === p.s && r.remaining > 0 && !r.expected_date; }).length; h += '<tbody><tr class="sup"><td colspan="' + (note ? 7 : (noDateCount ? 8 : 9)) + '">' + esc(p.s) + '</td>' + (noDateCount ? '<td><button class="btn ask-btn" onclick="event.stopPropagation();copySupplierAsk(\'' + esc(p.s).replace(/'/g, "\\'") + '\')">입고 문의 카톡</button></td>' : '') + (note ? '<td class="plus1">' + note + '</td>' : '') + '</tr></tbody>'; last = p.s; }
     var n = p.opts.reduce(function (a, o) { return a + o.open.length; }, 0);
     h += '<tbody class="prod" data-p="' + esc(p.r.internal_name) + '">';
     p.opts.forEach(function (o, x) {
