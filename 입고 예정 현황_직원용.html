@@ -248,7 +248,7 @@ function buildAskMessages() {
     lines.push('');
     order.forEach(function (pname) {
       var rs = byProduct[pname];
-      lines.push('■ ' + rs[0].product_name.replace(/^\[the J\.Soo( Premium)?\]\s*/, ''));
+      lines.push('■ ' + pname);
       rs.forEach(function (r) {
         var opt = r.color + (r.size ? ' ' + r.size : '');
         lines.push('  ' + mmdd(r.order_date) + '발주 ' + opt + ' ' + r.remaining + '장');
