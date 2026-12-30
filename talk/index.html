@@ -236,7 +236,7 @@
     .chead .who span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .chead .sp{display:none}
     .chead .btn{min-height:36px;padding:0 10px;font-size:12px;white-space:nowrap}
-    #handoverBtn .long{display:none}
+    #handoverBtn .long,#handoverFreeBtn .long{display:none}
     .msgs{padding:14px 12px}
     .m{max-width:85%}
     .composer{padding:8px 10px 10px}
@@ -397,7 +397,7 @@
           <button class="backbtn" id="backBtn" aria-label="목록으로"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
           <div class="who"><b id="cName"></b><span id="cInfo"></span></div>
           <div class="sp"></div>
-          <button class="btn" id="handoverBtn" title="AI가 접수 내용을 요약해요 · 쓸 때마다 비용이 나가요 · 실제로 넘길 때만 눌러 주세요"><span class="long">CS </span>인수인계<em class="paid">AI 유료</em></button>
+          <button class="btn" id="handoverFreeBtn" title="고객 정보·주문·고객이 남긴 말을 그대로 정리해요 (무료)"><span class="long">CS </span>인수인계</button><button class="btn" id="handoverBtn" title="AI가 접수 내용·진행 상황을 요약해요 · 쓸 때마다 비용이 나가요 · 꼭 필요할 때만 써 주세요">AI 인수인계<em class="paid">유료</em></button>
           <button class="btn dark" id="closeBtn">상담 종료</button>
         </div>
         <div class="msgs" id="msgs"></div>
@@ -547,9 +547,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261229f"></script>
-<script src="config.js?v=20261229f"></script>
-<script src="store.js?v=20261229f"></script>
+<script src="firebase-config.js?v=20261230a"></script>
+<script src="config.js?v=20261230a"></script>
+<script src="store.js?v=20261230a"></script>
 <script>
 (function () {
   'use strict';
@@ -1013,8 +1013,8 @@
   }
   // CS 인수인계: 고객·주문·상품·담당·접수 내용을 정리해서 복사 (접수 내용은 AI가 요약, 안 되면 마지막 문의로)
   var handoverBusy = false;
-  $('handoverBtn').onclick = function () {
-    var c = S.conversation(state.sel); if (!c || handoverBusy) return;
+  function hoTime(t) { var d = new Date(t || 0); return isNaN(d) || !t ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function handoverHead(c) {
     var cu = c.customer || {}, o = c.order || {};
     var r = c24[c.id], co = r && r.orders && r.orders.length === 1 ? r.orders[0] : null;   // 주문을 안 골랐어도 카페24에서 1건만 찾았으면 그 주문
     var orderNo = o.no || (co && co.no) || '';
@@ -1022,24 +1022,45 @@
     if (o.items && o.items.length) items = o.items.filter(function (it) { return it.picked; }).map(function (it) { return it.name + (it.option ? ' (' + it.option + ')' : ''); });
     else if (o.name) items = [o.name + (o.option ? ' (' + o.option + ')' : '')];
     else if (co) items = (co.items || []).map(function (it) { return it.name + (it.option ? ' (' + it.option + ')' : ''); });
-    var last = c.messages.filter(function (m) { return m.from === 'customer' && m.text; }).slice(-1)[0];
-    var head = '[CS 인수인계]\n' +
-      '• 고객: ' + (cu.name || '') + ' / ' + (cu.phone || '-') + (cu.member ? ' (회원)' : ' (비회원)') + '\n' +
-      '• 주문번호: ' + (orderNo || '-') + '\n' +
-      '• 상품: ' + (items.length ? items.join(', ') : '-') + '\n' +
-      '• 담당: ' + whoLabel(c.assignee, c.assigneeReal) + '\n' +
-      '• 문의 유형: ' + (c.categoryLabel || '') + (c.detail ? ' · ' + c.detail : '') + '\n';
-    var tail = '• 요청: ';
+    var st = o.status || (co && co.items && co.items[0] && (co.items[0].statusText || co.items[0].status)) || '';
+    var page = c.page && (c.page.title || c.page.name);
+    return '[CS 인수인계]\n' +
+      '• 고객: ' + (cu.name || '') + ' / ' + (cu.phone || '-') + (cu.member ? ' (회원' + (cu.memberId ? ' · ' + cu.memberId : '') + ')' : ' (비회원)') + '\n' +
+      '• 주문번호: ' + (orderNo || '-') + (o.date || (co && co.date) ? ' (' + (o.date || co.date) + ' 주문)' : '') + '\n' +
+      '• 상품: ' + (items.length ? items.join(', ') : '-') + (st ? ' [' + st + ']' : '') + '\n' +
+      (page && !items.length ? '• 고객이 보던 상품: ' + page + '\n' : '') +
+      '• 담당: ' + (whoLabel(c.assignee, c.assigneeReal) || '미배정') + '\n' +
+      '• 문의 유형: ' + (c.categoryLabel || '') + (c.detail ? ' · ' + c.detail : '') + '\n' +
+      '• 접수 시각: ' + hoTime(c.createdAt) + '\n';
+  }
+  // 무료: 대화에서 그대로 뽑아요 (고객이 남긴 말·사진 수·마지막 직원 답변)
+  function handoverPlain(c) {
+    var cust = c.messages.filter(function (m) { return m.from === 'customer'; });
+    var picks = /^(배송 문의|취소·변경|교환·반품|상품 문의|입고 일정|기타 문의|배송 조회|기타|교환|반품|불량·오배송|주문 취소|옵션\(사이즈·색상\) 변경|배송지 변경|주문한 상품 입고일|네, 이 상품이에요|다른 상품이에요|목록에 없어요)$/;
+    var said = cust.filter(function (m) { return m.text && !picks.test(m.text.trim()) && (!c.detail || c.detail.split(/\s*[·/]\s*/).indexOf(m.text.trim()) < 0); })
+      .map(function (m) { return m.text.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    var photos = cust.filter(function (m) { return m.image; }).length;
+    var staff = c.messages.filter(function (m) { return m.from === 'staff' && m.text; }).slice(-1)[0];
+    var t = '• 고객이 남긴 말:\n' + (said.length ? said.slice(-5).map(function (x) { return '   - ' + x.slice(0, 200); }).join('\n') : '   - (없음)') + '\n';
+    if (photos) t += '• 사진 첨부: ' + photos + '장 (상담 화면에서 확인)\n';
+    t += '• 마지막 직원 답변: ' + (staff ? staff.text.replace(/\s+/g, ' ').slice(0, 200) + ' (' + hoTime(staff.at) + ')' : '아직 답변 전') + '\n';
+    return t;
+  }
+  $('handoverFreeBtn').onclick = function () {
+    var c = S.conversation(state.sel); if (!c) return;
+    openHandover(handoverHead(c) + handoverPlain(c) + '• 요청: ', '');
+  };
+  $('handoverBtn').onclick = function () {
+    var c = S.conversation(state.sel); if (!c || handoverBusy) return;
+    var head = handoverHead(c), tail = '• 요청: ';
     var copy = function (body, note) { openHandover(head + body + tail, note); };
-    var plain = '• 접수 내용: ' + (last ? last.text.replace(/\s+/g, ' ').slice(0, 200) : '-') + '\n';
-    if (!window.JSOO_CAFE24_BRIDGE) return copy(plain);
+    if (!window.JSOO_CAFE24_BRIDGE) return copy(handoverPlain(c));
     handoverBusy = true; $('handoverBtn').disabled = true; toast('AI가 접수 내용을 정리하고 있어요…');
     aiCall({ action: 'aiHandover', convId: c.id }).then(function (j) {
       if (j && j.ok && j.text) copy(j.text.split('\n').filter(function (l) { return l.trim(); }).map(function (l) { return '• ' + l.replace(/^[•\-\s]+/, '').replace(/^접수:/, '접수 내용:').replace(/^진행:/, '진행 상황:'); }).join('\n') + '\n', ' (AI 요약)');
-      else copy(plain);
-    }, function () { copy(plain); }).then(function () { handoverBusy = false; $('handoverBtn').disabled = false; });
+      else { toast('AI 요약이 안 돼서 무료 인수인계로 보여 드려요'); copy(handoverPlain(c)); }
+    }, function () { toast('AI 요약이 안 돼서 무료 인수인계로 보여 드려요'); copy(handoverPlain(c)); }).then(function () { handoverBusy = false; $('handoverBtn').disabled = false; });
   };
-
 
   /* 사진 크게 보기 */
   function openLightbox(src) {
