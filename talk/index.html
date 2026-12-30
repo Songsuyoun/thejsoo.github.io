@@ -547,9 +547,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script src="firebase-config.js?v=20261230a"></script>
-<script src="config.js?v=20261230a"></script>
-<script src="store.js?v=20261230a"></script>
+<script src="firebase-config.js?v=20261230b"></script>
+<script src="config.js?v=20261230b"></script>
+<script src="store.js?v=20261230b"></script>
 <script>
 (function () {
   'use strict';
@@ -1042,9 +1042,10 @@
       .map(function (m) { return m.text.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
     var photos = cust.filter(function (m) { return m.image; }).length;
     var staff = c.messages.filter(function (m) { return m.from === 'staff' && m.text; }).slice(-1)[0];
-    var t = '• 고객이 남긴 말:\n' + (said.length ? said.slice(-5).map(function (x) { return '   - ' + x.slice(0, 200); }).join('\n') : '   - (없음)') + '\n';
-    if (photos) t += '• 사진 첨부: ' + photos + '장 (상담 화면에서 확인)\n';
-    t += '• 마지막 직원 답변: ' + (staff ? staff.text.replace(/\s+/g, ' ').slice(0, 200) + ' (' + hoTime(staff.at) + ')' : '아직 답변 전') + '\n';
+    var recv = said.slice(-5).join(' / ');
+    if (recv.length > 300) recv = recv.slice(0, 300) + '…';
+    var t = '• 접수 내용: ' + (recv || '(고객이 남긴 글 없음)') + (photos ? ' (사진 ' + photos + '장 첨부)' : '') + '\n';
+    t += '• 진행 상황: ' + (staff ? '직원 마지막 답변 — ' + staff.text.replace(/\s+/g, ' ').slice(0, 200) + ' (' + hoTime(staff.at) + ')' : '아직 답변 전') + '\n';
     return t;
   }
   $('handoverFreeBtn').onclick = function () {
