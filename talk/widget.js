@@ -69,7 +69,17 @@
       });
       var opt = txt(box.querySelector('.option, .optionStr, .product_option')).replace(/^\[?옵션\]?\s*:?\s*/, '');
       var img = box.querySelector('img'); img = img ? img.src : '';
-      out.push({ no: no, date: date[0] ? date[1] + '-' + date[2] + '-' + date[3] : '', name: names[0] || ('주문번호 ' + no), more: Math.max(0, names.length - 1), option: opt.slice(0, 80), status: (all.match(STAT) || [''])[0], img: /^https?:/.test(img) ? img : '', items: [] });
+      // 주문 상태: '취소·교환·반품 신청' 버튼 글자를 상태로 잘못 읽지 않게, 버튼이 아닌 칸에서 상태 글자만 있는 곳을 찾아요
+      var stat = '';
+      Array.prototype.some.call(box.querySelectorAll('*'), function (x) {
+        if (x.children.length > 1 || x.closest('a, button, .btnNormal, .btnBasic, [class*="btn"]')) return false;
+        var t = txt(x); if (t.length > 12) return false;
+        var mm = t.match(/^\[?(입금전|입금 전|결제완료|상품준비중|배송준비중|배송대기|배송중|배송완료|구매확정|(?:주문)?취소(?:완료|신청|처리중|요청)?|교환(?:완료|신청|처리중|요청)?|반품(?:완료|신청|처리중|요청)?|환불(?:완료|신청)?)\]?$/);
+        if (mm) { stat = mm[1]; return true; }
+        return false;
+      });
+      if (!stat) stat = (all.match(/(입금전|입금 전|결제완료|상품준비중|배송준비중|배송대기|배송중|배송완료|구매확정|취소완료|교환완료|반품완료|환불완료)/) || [''])[0];
+      out.push({ no: no, date: date[0] ? date[1] + '-' + date[2] + '-' + date[3] : '', name: names[0] || ('주문번호 ' + no), more: Math.max(0, names.length - 1), option: opt.slice(0, 80), status: stat, img: /^https?:/.test(img) ? img : '', items: [] });
     });
     // 주문 안의 상품 전부: 화면 순서대로 읽으며 상품 링크를 바로 앞 주문번호에 붙여요 (PC 표·모바일 묶음 둘 다)
     var byNo = {}; out.forEach(function (o) { byNo[o.no] = o; });
