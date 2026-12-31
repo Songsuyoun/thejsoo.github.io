@@ -97,13 +97,28 @@ export async function runRewards(env, { dry = false, notify = true } = {}) {
   const res = { mode: pay ? 'auto' : 'preview', checked: rows.length, pay: out.pay, wait: out.wait.length, skip: out.skip, fail: out.fail, sum };
   if (dry) res.sample_item = cache.sample || null;
   if (notify && (out.pay.length || out.skip.length || out.fail.length)) {
-    const L = [];
-    L.push(pay ? `💰 *[리뷰 적립금] 오늘 ${out.pay.length}건 지급 · ${won(sum)}*` : `💰 *[리뷰 적립금] 지급 예정 ${out.pay.length}건 · ${won(sum)}* (시험 기간: 실제 지급 안 함)`);
-    for (const x of out.pay.slice(0, 30)) L.push(`• ${x.product} / ${x.name} / ${won(x.amount)} (${x.why})`);
-    if (out.skip.length) { L.push(`\n🚫 *지급 제외 ${out.skip.length}건*`); for (const x of out.skip.slice(0, 20)) L.push(`• ${x.product} / ${x.name} — ${x.why}`); }
-    if (out.wait.length) L.push(`\n⏳ 반품 기간·배송 대기 ${out.wait.length}건 (나중에 다시 확인)`);
-    if (out.fail.length) L.push(`\n⚠️ 확인 못 함 ${out.fail.length}건 — ${out.fail[0].why}`);
-    L.push('관리자 화면 → 적립금 대기 목록에서 확인할 수 있어요');
+    // 슬랙 메시지: 한눈에 보이게 (상품명 앞 브랜드 표기는 뺌)
+    const pn = t => String(t || '').replace(/^\s*\[[^\]]*\]\s*/, '').replace(/\s*\(\d+\s*colou?r\)\s*$/i, '');
+    const kind = a => (a >= 3000 ? '포토+50자' : a >= 1000 ? '포토' : '글');
+    const d = new Date(Date.now() + 9 * 3600e3);
+    const day = `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${'일월화수목금토'[d.getUTCDay()]})`;
+    const L = [pay ? `💰 *리뷰 적립금 지급 완료* · ${day}` : `💰 *리뷰 적립금 지급 예정* · ${day}`];
+    if (!pay) L.push('_시험 기간이라 실제 지급은 하지 않아요_');
+    L.push('', `✅ *${pay ? '지급' : '지급 예정'} ${out.pay.length}건 · ${won(sum)}*`);
+    if (!out.pay.length) L.push('• 없음');
+    for (const x of out.pay.slice(0, 30)) L.push(`• ${pn(x.product)} · ${x.name} · ${won(x.amount)} (${kind(x.amount)})`);
+    if (out.pay.length > 30) L.push(`• 외 ${out.pay.length - 30}건`);
+    if (out.skip.length) {
+      L.push('', `🚫 *지급 제외 ${out.skip.length}건*`);
+      for (const x of out.skip.slice(0, 20)) L.push(`• ${pn(x.product)} · ${x.name} — ${x.why}`);
+    }
+    if (out.fail.length) L.push('', `⚠️ *확인 못 함 ${out.fail.length}건* — ${out.fail[0].why}`);
+    if (out.wait.length) {
+      const ret = out.wait.filter(x => /반품 기간/.test(x.why)).length;
+      const parts = [ret ? `반품 기간 ${ret}건` : '', out.wait.length - ret ? `배송 전 ${out.wait.length - ret}건` : ''].filter(Boolean).join(' · ');
+      L.push('', `⏳ 대기 ${out.wait.length}건 (${parts}) — 기간이 지나면 자동으로 다시 확인해요`);
+    }
+    L.push('', '👉 <https://songsuyoun.github.io/thejsoo.github.io/review/admin.html|리뷰 관리자 페이지> → 적립금 대기 목록');
     await slack(env, L.join('\n'), env.SLACK_WEBHOOK_STAFF);  // 직원 채널 (#리뷰-적립금), 없으면 대표 DM
   }
   return res;
