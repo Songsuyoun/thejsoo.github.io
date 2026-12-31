@@ -160,14 +160,62 @@
   }
 
   // ============================================================
+  // 카페24 페이지 품절 옵션 감지
+  // ============================================================
+  function getSoldoutOptionsFromPage() {
+    var soldout = [];
+    try {
+      // 방법1: 카페24 옵션 select의 품절 항목 (텍스트에 "품절" 포함)
+      var selects = document.querySelectorAll('.xans-product-action select option, select[id*="option"] option');
+      for (var i = 0; i < selects.length; i++) {
+        var text = selects[i].textContent || '';
+        if (text.indexOf('품절') !== -1 || text.indexOf('일시품절') !== -1) {
+          // "아이보리 - [품절]" 또는 "S - [품절]" 형태에서 옵션명 추출
+          var clean = text.replace(/\s*[-\[]*\s*(품절|일시품절|SOLD\s*OUT)\s*[\]]*\s*/gi, '').trim();
+          if (clean) soldout.push(clean);
+        }
+      }
+      // 방법2: 카페24 옵션 버튼형 (chip/swatch) 품절 표시
+      var chips = document.querySelectorAll('[class*="soldout"] span, [class*="sold_out"] span, .ec-product-disabled span');
+      for (var j = 0; j < chips.length; j++) {
+        var chipText = (chips[j].textContent || '').trim();
+        if (chipText) soldout.push(chipText);
+      }
+    } catch(e) {}
+    return soldout;
+  }
+
+  function isOptionSoldoutOnPage(o, soldoutList) {
+    if (!soldoutList.length) return false;
+    var color = (o.color || '').trim();
+    var size = (o.size || '').trim();
+    for (var i = 0; i < soldoutList.length; i++) {
+      var s = soldoutList[i];
+      // 색상 매칭 또는 사이즈 매칭
+      if (color && s === color) return true;
+      if (size && s === size) return true;
+      // "색상 - 사이즈" 조합 매칭
+      if (color && size && (s === color + ' - ' + size || s === color + ', ' + size)) return true;
+      // 색상+사이즈 조합이 포함된 경우
+      if (color && s.indexOf(color) !== -1 && (!size || s.indexOf(size) !== -1)) return true;
+    }
+    return false;
+  }
+
+  // ============================================================
   // 위젯 렌더링
   // ============================================================
   function renderWidget(container, data) {
+    // 카페24 페이지에서 품절인 옵션 목록 수집
+    var soldoutOnPage = getSoldoutOptionsFromPage();
+
     var opts = (data.options || []).filter(function(o) {
       if (o.status === 'soldout') return false;
       // 내부 옵션 숨김 (_가 포함된 옵션명)
       var optName = (o.color || '') + (o.size || '');
       if (optName.indexOf('_') !== -1) return false;
+      // 카페24 페이지에서 품절이면 숨김
+      if (isOptionSoldoutOnPage(o, soldoutOnPage)) return false;
       return true;
     });
     if (opts.length === 0) { container.style.display = 'none'; return; }
