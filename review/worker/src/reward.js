@@ -104,7 +104,7 @@ export async function runRewards(env, { dry = false, notify = true } = {}) {
     if (out.wait.length) L.push(`\n⏳ 반품 기간·배송 대기 ${out.wait.length}건 (나중에 다시 확인)`);
     if (out.fail.length) L.push(`\n⚠️ 확인 못 함 ${out.fail.length}건 — ${out.fail[0].why}`);
     L.push('관리자 화면 → 적립금 대기 목록에서 확인할 수 있어요');
-    await slack(env, L.join('\n'));
+    await slack(env, L.join('\n'), env.SLACK_WEBHOOK_STAFF);  // 직원 채널 (#리뷰-적립금), 없으면 대표 DM
   }
   return res;
 }
@@ -139,9 +139,10 @@ export async function weeklyReport(env, { notify = true } = {}) {
   return { from, to, text };
 }
 
-async function slack(env, text) {
-  if (!env.SLACK_WEBHOOK) return;
-  await fetch(env.SLACK_WEBHOOK, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ text }) });
+async function slack(env, text, hook) {
+  hook = hook || env.SLACK_WEBHOOK;
+  if (!hook) return;
+  await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ text }) });
 }
 
 // 개발 확인용: 최근 주문 품목의 항목 이름과 금액 칸만 돌려줌 (고객 정보 제외)
