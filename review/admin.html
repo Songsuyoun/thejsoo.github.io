@@ -139,6 +139,7 @@ async function mainView() {
     el('button', { text: '검색', onclick: () => { st.q = q.value.trim(); load(true); } }),
     el('span', { class: 'muted', text: '리뷰퀸 선정 월' }), queenMonth,
     el('button', { text: '상품 묶음 관리', title: '자켓·슬랙스·세트처럼 리뷰를 함께 보여줄 상품 묶기', onclick: groupsView }),
+    isOwner() ? el('button', { text: '👑 리뷰퀸 지급', title: '선정 월의 리뷰퀸에게 50,000원씩 카페24 적립금 지급 (대표님만)', onclick: () => queenPayView(queenMonth.value) }) : null,
     isOwner() ? el('button', { text: '👤 직원 계정', title: '직원 이름·비밀번호 등록 (대표님만 보여요)', onclick: staffView }) : null]), list, more);
 
   const cards = [
@@ -294,6 +295,24 @@ async function groupsView() {
   app.append(el('div', { class: 'filters' }, [el('button', { text: '← 리뷰 목록으로', onclick: mainView }), el('b', { text: '상품 묶음 관리' })]),
     el('div', { class: 'filters' }, [q, el('button', { text: '검색', onclick: search })]), pickBox, results, groups);
   drawPick(); drawGroups().catch(e => toast(e.message));
+}
+
+// 대표님만: 리뷰퀸 적립금 지급 (선정 월에 '리뷰퀸 선정'한 리뷰 대상)
+async function queenPayView(month) {
+  let d;
+  try { d = await api('/api/admin/queen-candidates?month=' + encodeURIComponent(month)); } catch (e) { return toast(e.message); }
+  const todo = d.chosen.filter(r => r.reward_status !== 'paid');
+  if (!d.chosen.length) return toast(month + ' 리뷰퀸으로 선정된 리뷰가 없어요. 먼저 리뷰에서 👑 선정을 눌러 주세요');
+  if (!todo.length) return toast(month + ' 리뷰퀸은 모두 지급됐어요');
+  const mm = +month.slice(5);
+  const msg = `${mm}월 리뷰퀸 ${todo.length}명에게 50,000원씩, 총 ${(todo.length * 50000).toLocaleString()}원을 카페24 적립금으로 지급할까요?\n\n` +
+    todo.map(r => `#${r.id} ${r.name} · ${r.product_name || ''}`).join('\n') + `\n\n사유: (the J.Soo) ${mm}월 리뷰퀸 당첨자`;
+  if (!confirm(msg)) return;
+  try {
+    const r = await api('/api/admin/queen-pay', { method: 'POST', body: JSON.stringify({ month, ids: todo.map(x => x.id) }) });
+    const ok = r.items.filter(x => x.ok && !x.skipped).length, bad = r.items.filter(x => !x.ok);
+    toast(`지급 ${ok}명` + (bad.length ? ` · 실패 ${bad.length}명 (${bad.map(x => '#' + x.id + ' ' + x.why).join(', ')})` : ''));
+  } catch (e) { toast(e.message); }
 }
 
 // 대표님만: 직원 계정 등록·비밀번호 바꾸기·삭제

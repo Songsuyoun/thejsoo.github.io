@@ -66,8 +66,9 @@ export async function runRewards(env, { dry = false, notify = true } = {}) {
   const mode = (await setting(env, 'reward_mode')) || 'preview';
   const pay = mode === 'auto' && !dry;
   const premiumCats = String((await setting(env, 'reward_premium_cats')) || '').split(',').map(Number).filter(Boolean);
+  // 리뷰퀸으로 뽑힌 리뷰는 리뷰퀸 지급(50,000원)으로 따로 처리 → 일반 적립금 판단에서 뺌
   const rows = (await env.DB.prepare(`SELECT id, member_id, name, product_no, product_name, order_id, content, photo_count, is_naver, created_at
-      FROM reviews INDEXED BY idx_rv_reward WHERE reward_status = 'pending' AND status = 'show' AND source = 'new' ORDER BY id LIMIT 200`).all()).results;
+      FROM reviews INDEXED BY idx_rv_reward WHERE reward_status = 'pending' AND status = 'show' AND source = 'new' AND queen_month IS NULL ORDER BY id LIMIT 200`).all()).results;
   const cache = new Map();
   const out = { pay: [], wait: [], skip: [], fail: [] };
   for (const r of rows) {

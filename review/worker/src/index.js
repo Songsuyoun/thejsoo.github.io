@@ -3,6 +3,7 @@
 // 비밀값: ADMIN_TOKEN (직원 관리 화면 비밀번호), ALLOWED_ORIGINS (쉼표 구분)
 
 import { runRewards, weeklyReport, orderSample, pointsTest, pointsCheck } from './reward.js';
+import { c24post } from './cafe24.js';
 import { connectUrl, callback, syncNaver, status as cafe24Status, productName, findPurchases, NEW_ID_START, productCategories, productInfo } from './cafe24.js';
 
 const PAGE = 10;
@@ -164,9 +165,12 @@ async function route(req, env, url) {
   if (p.startsWith('/api/admin/')) {
     const me = await checkAdmin(req, env);
     // 대표만: 실제 적립금 시험 지급, 카페24 연결, 직원 계정 관리
-    const ownerOnly = ['/api/admin/points-test', '/api/admin/points-check', '/api/admin/cafe24/connect', '/api/admin/cafe24/order-sample'].includes(p) || p.startsWith('/api/admin/staff');
+    const ownerOnly = ['/api/admin/queen-pay', '/api/admin/points-test', '/api/admin/points-check', '/api/admin/cafe24/connect', '/api/admin/cafe24/order-sample'].includes(p) || p.startsWith('/api/admin/staff');
     if (ownerOnly && me.role !== 'owner') throw err(403, '대표님 계정에서만 할 수 있어요');
     if (m === 'GET' && p === '/api/admin/me') return json(me);
+    // 리뷰퀸: 후보 목록 / 적립금 지급 (지급은 대표만)
+    if (m === 'GET' && p === '/api/admin/queen-candidates') return queenCandidates(env, url.searchParams.get('month'));
+    if (m === 'POST' && p === '/api/admin/queen-pay') return queenPay(req, env);
     if (m === 'GET' && p === '/api/admin/staff') return listStaff(env);
     if (m === 'POST' && p === '/api/admin/staff') return saveStaff(req, env);
     const sd = p.match(/^\/api\/admin\/staff\/(.+)$/);
@@ -216,8 +220,8 @@ async function listReviews(env, q, admin) {
   const order = {
     recent: (admin ? '' : 'r.sink, ') + 'r.created_at DESC',
     // 스냅리뷰 추천순과 같은 공식 (2026-12-29 스냅 상품 60개·2,400건 순서로 확인, 100% 일치):
-    // 별점 높은 순 → 추천수 많은 순 → 영상 있는 순 → 사진 많은 순 → 최신순.  idx_rv_best 와 같은 순서
-    best: 'r.sink, r.rating DESC, r.likes DESC, r.video_count DESC, (r.photo_count - r.video_count) DESC, r.created_at DESC',
+    // 별점 높은 순 → 추천수 많은 순 → 영상 있는 순 → 사진 많은 순 → 최신순 → (같은 시각이면) 리뷰 번호 큰 순.  idx_rv_best 와 같은 순서
+    best: 'r.sink, r.rating DESC, r.likes DESC, r.video_count DESC, (r.photo_count - r.video_count) DESC, r.created_at DESC, r.id DESC',
     rating: 'r.sink, r.rating DESC, r.created_at DESC',
     low: 'r.rating ASC, r.created_at DESC',
   }[q.get('sort') || (admin ? 'recent' : 'best')] || 'r.created_at DESC';
@@ -636,6 +640,63 @@ async function adminDelete(req, env, id) {
   await env.DB.prepare('INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, ?, ?, ?)')
     .bind(kstNow(), whoOf(env), id, 'delete', '숨김 처리').run();
   return json({ ok: true });
+}
+
+// ---------- 리뷰퀸 ----------
+function prevMonth() { const d = new Date(Date.now() + 9 * 3600e3); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); }
+function nextMonthStart(m) { const [y, mo] = m.split('-').map(Number); return mo === 12 ? `${y + 1}-01-01` : `${y}-${String(mo + 1).padStart(2, '0')}-01`; }
+
+// 후보: 그 달에 쓴 사진 리뷰 · 노출 중 · 회원(네이버페이 제외) · 별점 4 이상 · 예전 리뷰퀸 당첨 회원 제외
+// (착용샷·얼굴 여부는 사진을 보고 사람이/Claude가 고름)
+async function queenCandidates(env, month) {
+  month = /^\d{4}-\d{2}$/.test(month || '') ? month : prevMonth();
+  const rows = (await env.DB.prepare(`SELECT r.* FROM reviews r INDEXED BY idx_rv_created
+      WHERE r.created_at >= ? AND r.created_at < ? AND r.status = 'show' AND r.is_naver = 0 AND r.photo_count > 0
+        AND r.rating >= 4 AND r.member_id IS NOT NULL AND r.member_id <> ''
+        AND r.member_id NOT IN (SELECT member_id FROM reviews INDEXED BY idx_rv_queen WHERE queen_month IS NOT NULL AND member_id IS NOT NULL)
+      ORDER BY r.photo_count DESC, r.created_at DESC LIMIT 300`).bind(month + '-01', nextMonthStart(month)).all()).results;
+  const past = await env.DB.prepare('SELECT COUNT(DISTINCT member_id) n FROM reviews INDEXED BY idx_rv_queen WHERE queen_month IS NOT NULL').first('n');
+  const chosen = (await env.DB.prepare(`SELECT r.* FROM reviews r INDEXED BY idx_rv_queen WHERE r.queen_month = ?`).bind(month).all()).results;
+  const ph = await photosFor(env, [...rows, ...chosen].map(r => r.id));
+  const one = r => ({ ...shape(r, ph[r.id] || [], true), order_id: r.order_id, created_at: r.created_at, reward: r.reward, reward_status: r.reward_status, reward_note: r.reward_note });
+  return json({ month, past_winners: past, items: rows.map(one), chosen: chosen.map(one) });
+}
+
+// 지급: 그 달 리뷰퀸으로 선정된 리뷰(queen_month)에 50,000원. 이미 지급한 리뷰는 건너뜀
+async function queenPay(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const month = /^\d{4}-\d{2}$/.test(b.month || '') ? b.month : null;
+  if (!month) throw err(400, '리뷰퀸 월을 골라 주세요');
+  const amount = Math.round(+b.amount || 50000);
+  if (!(amount > 0 && amount <= 100000)) throw err(400, '금액이 이상해요');
+  const ids = (b.ids || []).map(Number).filter(Boolean);
+  if (!ids.length || ids.length > 5) throw err(400, '지급할 리뷰를 1~5개 골라 주세요');
+  const rows = (await env.DB.prepare(`SELECT id, member_id, order_id, queen_month, reward_status, reward_note FROM reviews WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results;
+  const mm = +month.slice(5);
+  const reason = String(b.reason || `(the J.Soo) ${mm}월 리뷰퀸 당첨자`).slice(0, 100);
+  const out = [];
+  for (const id of ids) {
+    const r = rows.find(x => x.id === id);
+    if (!r) { out.push({ id, ok: false, why: '없는 리뷰' }); continue; }
+    if (r.queen_month !== month) { out.push({ id, ok: false, why: month + ' 리뷰퀸으로 선정되지 않음' }); continue; }
+    if (!r.member_id) { out.push({ id, ok: false, why: '회원 아이디 없음' }); continue; }
+    if (r.reward_status === 'paid') { out.push({ id, ok: true, why: '이미 지급됨', skipped: true }); continue; }  // 스냅 시절 지급분 포함
+    // 같은 회원·같은 달 중복 지급 막기
+    const dup = await env.DB.prepare("SELECT 1 x FROM admin_log WHERE action = 'queen_paid' AND detail LIKE ? LIMIT 1").bind(`${month} ${r.member_id} %`).first();
+    if (dup) { out.push({ id, ok: true, why: '이미 지급됨', skipped: true }); continue; }
+    if (b.dry) { out.push({ id, ok: true, why: '지급 예정 ' + amount }); continue; }
+    try {
+      const request = { member_id: r.member_id, amount: String(amount), type: 'increase', reason };
+      await c24post(env, '/admin/points', { shop_no: 1, request });
+    } catch (e) { out.push({ id, ok: false, why: '카페24 지급 실패: ' + e.message }); continue; }
+    await env.DB.batch([
+      env.DB.prepare("UPDATE reviews SET reward = ?, reward_status = 'paid', reward_note = ?, updated_at = ? WHERE id = ?").bind(amount, `리뷰퀸 지급 · ${reason}`, kstNow(), id),
+      env.DB.prepare("INSERT INTO admin_log (at, who, review_id, action, detail) VALUES (?, ?, ?, 'queen_paid', ?)").bind(kstNow(), whoOf(env), id, `${month} ${r.member_id} ${amount}`),
+    ]);
+    out.push({ id, ok: true, why: '지급 완료 ' + amount });
+  }
+  if (!b.dry) await clearCache(env).catch(() => {});
+  return json({ month, amount, reason, items: out });
 }
 
 // ---------- 공통 ----------
