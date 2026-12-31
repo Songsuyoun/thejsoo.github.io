@@ -693,7 +693,7 @@ async function queenPay(req, env) {
   const ids = (b.ids || []).map(Number).filter(Boolean);
   if (!ids.length || ids.length > 5) throw err(400, '지급할 리뷰를 1~5개 골라 주세요');
   const rows = (await env.DB.prepare(`SELECT id, member_id, order_id, queen_month, reward_status, reward_note FROM reviews WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results;
-  const mm = +month.slice(5);
+  const mm = +month.slice(5) % 12 + 1;  // 시상한 달 (11월 리뷰 → 12월 리뷰퀸)
   const reason = String(b.reason || `(the J.Soo) ${mm}월 리뷰퀸 당첨자`).slice(0, 100);
   const out = [];
   for (const id of ids) {

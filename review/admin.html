@@ -309,7 +309,7 @@ async function queenPayView(month) {
   const todo = d.chosen.filter(r => r.reward_status !== 'paid');
   if (!d.chosen.length) return toast(month + ' 리뷰퀸으로 선정된 리뷰가 없어요. 먼저 리뷰에서 👑 선정을 눌러 주세요');
   if (!todo.length) return toast(month + ' 리뷰퀸은 모두 지급됐어요');
-  const mm = +month.slice(5);
+  const mm = +month.slice(5) % 12 + 1;  // 시상한 달
   const msg = `${mm}월 리뷰퀸 ${todo.length}명에게 50,000원씩, 총 ${(todo.length * 50000).toLocaleString()}원을 카페24 적립금으로 지급할까요?\n\n` +
     todo.map(r => `#${r.id} ${r.name} · ${r.product_name || ''}`).join('\n') + `\n\n사유: (the J.Soo) ${mm}월 리뷰퀸 당첨자`;
   if (!confirm(msg)) return;
