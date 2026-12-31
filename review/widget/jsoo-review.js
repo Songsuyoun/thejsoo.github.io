@@ -66,10 +66,16 @@
       h('span', { class: 'jr-stars-off', text: '★★★★★' }),
       h('span', { class: 'jr-stars-on', style: 'width:' + pct.toFixed(1) + '%', text: '★★★★★' })]);
   }
+  // 리뷰퀸은 다음 달 1일에 시상하므로 '시상한 달'로 보여줌 (11월 리뷰 → 12월 리뷰퀸)
+  function awardMonth(m) {
+    var y = +m.slice(0, 4), mo = +m.slice(5, 7) + 1;
+    if (mo > 12) { mo = 1; y++; }
+    return y + '-' + (mo < 10 ? '0' : '') + mo;
+  }
   function queenLabel(m) {
     var now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7);
     var prev = new Date(Date.now() + 9 * 3600e3); prev.setUTCDate(1); prev.setUTCMonth(prev.getUTCMonth() - 1);
-    return (m === now || m === prev.toISOString().slice(0, 7)) ? '이달의 리뷰퀸' : '리뷰퀸 ' + m.replace('-', '.');
+    return (m === now || m === prev.toISOString().slice(0, 7)) ? '이달의 리뷰퀸' : '리뷰퀸 ' + awardMonth(m).replace('-', '.');
   }
   function fmt(n) { return Number(n || 0).toLocaleString('ko-KR'); }
   function moreBtn(onClick) {
@@ -89,7 +95,7 @@
     if (r.age) info.push(['연령대', r.age]);
     if (r.weight) info.push(['몸무게', r.weight]);
     if (r.height) info.push(['키', r.height]);
-    if (r.option) info.push(['구매', r.option]);
+    if (r.option) info.push(['옵션', r.option]);
     var evals = [];
     if (r.size_eval) evals.push(h('span', { class: 'jr-eval' }, ['사이즈 ', h('b', { text: SIZE_TXT[r.size_eval] })]));
     if (r.color_eval) evals.push(h('span', { class: 'jr-eval' }, ['색상 ', h('b', { text: COLOR_TXT[r.color_eval] })]));
@@ -238,7 +244,7 @@
 
   // ---------- 목록 (필터 + more) ----------
   function reviewList(root, base, opt) {
-    var state = { sort: opt.sort || 'best', photo: '', age: '', height: '', weight: '', offset: 0 };
+    var state = { sort: opt.sort || 'best', photo: '', age: '', height: '', weight: '', color: '', size: '', offset: 0 };
     var list = h('div', { class: 'jr-list' });
     var moreWrap = h('div');
     var empty = h('p', { class: 'jr-empty', text: '아직 리뷰가 없어요.' });
@@ -263,11 +269,23 @@
       })),
     ]);
     chips.all.classList.add('on'); sortBtns[state.sort].classList.add('on');
+    // 상품 상세: 그 상품 리뷰에 있는 컬러·사이즈만 선택 상자로 붙임 (옵션이 하나뿐이면 숨김)
+    if (opt.options) opt.options.then(function (o) {
+      if (!o) return;
+      var box = bar.querySelector('.jr-chips');
+      [['컬러', 'color', o.colors], ['사이즈', 'size', o.sizes]].forEach(function (x) {
+        if (!x[2] || x[2].length < 2) return;
+        var s = h('select', { class: 'jr-chip jr-select', 'aria-label': x[0], onchange: function () {
+          state[x[1]] = s.value; s.classList.toggle('on', !!s.value); load(true);
+        } }, [h('option', { value: '', text: x[0] })].concat(x[2].map(function (v) { return h('option', { value: v.v, text: v.v + ' (' + fmt(v.n) + ')' }); })));
+        box.appendChild(s);
+      });
+    }).catch(function () {});
     root.appendChild(bar); root.appendChild(list); root.appendChild(moreWrap);
     function load(reset) {
       if (reset) { state.offset = 0; list.innerHTML = ''; }
       moreWrap.innerHTML = '';
-      var p = Object.assign({}, base, { sort: state.sort, photo: state.photo, age: state.age, height: state.height, weight: state.weight, offset: state.offset, limit: state.offset ? (opt.moreSize || 10) : (opt.firstSize || 10) });
+      var p = Object.assign({}, base, { sort: state.sort, photo: state.photo, age: state.age, height: state.height, weight: state.weight, color: state.color, size: state.size, offset: state.offset, limit: state.offset ? (opt.moreSize || 10) : (opt.firstSize || 10) });
       return get('/api/reviews', p).then(function (d) {
         if (!d.items.length && !state.offset) list.appendChild(empty);
         d.items.forEach(function (r) { list.appendChild(reviewRow(r, opt)); });
@@ -294,7 +312,8 @@
     var sum = h('div', { class: 'jr-sum' });
     root.appendChild(head); root.appendChild(writePanel); root.appendChild(sum);
     if (location.hash === '#review-write') setTimeout(openWrite, 300);  // 마이페이지 '리뷰 쓰기'에서 들어온 경우
-    get('/api/summary', { product: pno }).then(function (s) {
+    var sumP = get('/api/summary', { product: pno });
+    sumP.then(function (s) {
       head.querySelector('.jr-count').textContent = fmt(s.count);
       var tab = document.querySelector('[data-jsoo-review-count]');
       if (tab) tab.textContent = fmt(s.count);
@@ -322,7 +341,7 @@
         grid.length ? h('div', { class: 'jr-grid-wrap' }, [h('div', { class: 'jr-grid-head' }, [h('span', { text: '포토 리뷰 ' + fmt(s.photo_count) }),
           h('button', { type: 'button', class: 'jr-link', text: '사진 전체보기', onclick: function () { photoWall(pno); } })]), h('div', { class: 'jr-grid' }, grid)]) : h('div'));
     }).catch(function () { sum.remove(); });
-    reviewList(root, { product: pno }, { firstSize: 6, moreSize: 6 });  // 상품 상세: 처음 6개, 더보기 누를 때마다 6개씩
+    reviewList(root, { product: pno }, { firstSize: 6, moreSize: 6, options: sumP.then(function (s) { return s.options; }) });  // 상품 상세: 처음 6개, 더보기 누를 때마다 6개씩
   }
 
   // 사진 모아보기 (상품 또는 전체)
@@ -390,7 +409,7 @@
       if (!d.items.length) { queenBox.remove(); return; }
       var heroImg = d.items[0].photos[0];
       if (heroImg && !fixedHero) root.querySelector('.jr-hero-img').appendChild(h('img', { src: img(heroImg.url), alt: '' }));
-      queenBox.append(h('div', { class: 'jr-head' }, [h('h2', { class: 'jr-title', text: "This Month's Queen" }), h('span', { class: 'jr-sub', text: d.month.replace('-', '년 ') + '월 · 이달의 리뷰퀸' })]),
+      queenBox.append(h('div', { class: 'jr-head' }, [h('h2', { class: 'jr-title', text: "This Month's Queen" }), h('span', { class: 'jr-sub', text: awardMonth(d.month).replace('-', '년 ').replace('년 0', '년 ') + '월 · 이달의 리뷰퀸' })]),
         h('div', { class: 'jr-qgrid' }, d.items.map(function (r) {
           return h('button', { type: 'button', class: 'jr-qcard', onclick: function () { lightbox(r, 0); } }, [
             r.photos[0] ? h('img', { src: img(r.photos[0].url), alt: '', loading: 'lazy' }) : h('div', { class: 'jr-noimg' }),

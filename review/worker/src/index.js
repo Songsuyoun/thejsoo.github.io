@@ -4,6 +4,7 @@
 
 import { runRewards, weeklyReport, orderSample, pointsTest, pointsCheck } from './reward.js';
 import { c24post } from './cafe24.js';
+import { parseOption } from './options.js';
 import { connectUrl, callback, syncNaver, status as cafe24Status, productName, findPurchases, NEW_ID_START, productCategories, productInfo } from './cafe24.js';
 
 const PAGE = 10;
@@ -209,6 +210,9 @@ async function listReviews(env, q, admin) {
   if (plist) where.push(IN_LIST('r.product_no', plist));
   if (q.get('photo') === '1') where.push('r.photo_count > 0');
   for (const k of ['age', 'height', 'weight']) if (q.get(k)) { where.push(`r.${k} = ?`); args.push(q.get(k)); }
+  // 상품 화면 '컬러'·'사이즈' 선택 상자
+  if (q.get('color')) { where.push('r.opt_color = ?'); args.push(q.get('color')); }
+  if (q.get('size')) { where.push('r.opt_size = ?'); args.push(q.get('size')); }
   if (q.get('rating')) { where.push('r.rating = ?'); args.push(+q.get('rating')); }
   if (admin) {
     if (q.get('reward')) { where.push('r.reward_status = ?'); args.push(q.get('reward')); }
@@ -271,6 +275,20 @@ async function summary(env, q) {
       FROM reviews ${w}`).bind(...a).first();
   const sizeN = (s.s_small || 0) + (s.s_fit || 0) + (s.s_large || 0);
   const pct = (x, n) => (n ? Math.round((x || 0) * 100 / n) : null);
+  // 상품 화면: 리뷰에 실제로 있는 컬러·사이즈와 리뷰 수 (선택 상자 목록)
+  let options = null;
+  if (plist) {
+    const o = (await env.DB.prepare(`SELECT opt_color c, opt_size s, COUNT(*) n FROM reviews INDEXED BY idx_rv_product ${w} AND (opt_color IS NOT NULL OR opt_size IS NOT NULL) GROUP BY opt_color, opt_size`).bind(...a).all()).results;
+    const add = (m, k, n) => { if (k) m.set(k, (m.get(k) || 0) + n); };
+    const cm = new Map(), sm = new Map();
+    for (const x of o) { add(cm, x.c, x.n); add(sm, x.s, x.n); }
+    const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', 'Free'];
+    const so = v => { const i = SIZE_ORDER.indexOf(v); return i >= 0 ? i : 100 + (+v || 0); };
+    options = {
+      colors: [...cm].sort((x, y) => y[1] - x[1]).map(([v, n]) => ({ v, n })),
+      sizes: [...sm].sort((x, y) => so(x[0]) - so(y[0])).map(([v, n]) => ({ v, n })),
+    };
+  }
   const recent = await env.DB.prepare(`SELECT p.r2_key, p.kind, p.review_id FROM ${plist ? 'reviews r INDEXED BY idx_rv_product' : 'reviews r'} JOIN photos p ON p.review_id = r.id
       ${plist ? "WHERE r.status = 'show' AND " + IN_LIST('r.product_no', plist) : "WHERE r.status = 'show'"} AND r.photo_count > 0 AND p.seq = 1 ORDER BY r.sink, r.created_at DESC LIMIT 6`).bind(...a).all();
   return json({
@@ -280,6 +298,7 @@ async function summary(env, q) {
     color_same_pct: s.c_n ? pct(s.c_same, s.c_n) : null,
     ratings: { 5: pct(s.r5, s.n), 4: pct(s.r4, s.n), 3: pct(s.r3, s.n), '1-2': pct(s.r12, s.n) },
     recent_photos: recent.results.map(x => ({ url: imgUrl(x.r2_key), kind: x.kind, review_id: x.review_id })),
+    options,
   });
 }
 
@@ -425,11 +444,13 @@ async function createReview(req, env) {
   const maxId = await env.DB.prepare('SELECT MAX(id) m FROM reviews').first('m');
   const id = Math.max((maxId || 0) + 1, NEW_ID_START);
   const now = kstNow();
-  await env.DB.prepare(`INSERT INTO reviews (id, source, member_id, name, product_no, product_name, option_text, order_id, content, rating, created_at,
+  const optText = String(v.item.option || f.get('option_text') || '').slice(0, 200);
+  const opt = parseOption(optText);
+  await env.DB.prepare(`INSERT INTO reviews (id, source, member_id, name, product_no, product_name, option_text, opt_color, opt_size, order_id, content, rating, created_at,
       age, weight, height, size_eval, color_eval, status, photo_count, video_count, reward_status, updated_at)
-      VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`).bind(
+      VALUES (?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`).bind(
     id, member_id, buyer.slice(0, 30), product_no, pname,
-    String(v.item.option || f.get('option_text') || '').slice(0, 200), String(orderKey).slice(0, 60), content, rating, now,
+    optText, opt.color, opt.size, String(orderKey).slice(0, 60), content, rating, now,
     pick('age', AGES), pick('weight', WEIGHTS), pick('height', HEIGHTS), pick('size_eval', ['small', 'fit', 'large']),
     pick('color_eval', ['dark', 'same', 'light']), verified ? 'show' : 'pending', files.length, files.filter(f => /mp4$/i.test(f.name || '') || /^video\//.test(f.type || '')).length, now).run();
   let seq = 0;

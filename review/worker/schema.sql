@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS reviews (
   product_no INTEGER,                -- 카페24 상품번호
   product_name TEXT,
   option_text TEXT,                  -- 예: 사이즈 : M / 색상 : 네이비
+  opt_color TEXT, opt_size TEXT,     -- 옵션에서 뽑은 컬러·사이즈 (리뷰 거르기용)
   order_id TEXT,
   content TEXT NOT NULL,
   rating INTEGER NOT NULL DEFAULT 5,
@@ -79,3 +80,6 @@ CREATE TABLE IF NOT EXISTS api_cache (k TEXT PRIMARY KEY, body TEXT NOT NULL, ex
 -- 직원 계정 (대표가 관리자 화면에서 등록) / 로그인 입장권
 CREATE TABLE IF NOT EXISTS staff (name TEXT PRIMARY KEY, pw TEXT NOT NULL, salt TEXT NOT NULL, created_at TEXT, last_login TEXT);
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, exp INTEGER NOT NULL);
+
+-- 상품 화면 '컬러'·'사이즈' 선택 상자 (구매 옵션 글자에서 뽑음, src/options.js)
+-- ALTER TABLE reviews ADD COLUMN opt_color TEXT; ALTER TABLE reviews ADD COLUMN opt_size TEXT;
