@@ -146,6 +146,7 @@ function sweep() {
   if (!prop_('GITHUB_TOKEN') || !DelayCore.isWork(day, HOLIDAYS) || hm < '10:40' || hm > '18:30') return;
   if (hm >= '10:45' && hm < '15:00' && prop_('COLLECT_DAY') !== day) { setProp_('COLLECT_DAY', day); dispatch_('collect'); return; }
   if (hm >= '11:15' && prop_('LATE_DAY') !== day && (get_('/delay/orders') || {}).day !== day) { setProp_('LATE_DAY', day); slack_('⚠️ *[지연 안내] 오늘 명단이 아직 없어요*\nCCTV PC가 켜져 있고 인터넷이 되는지 확인해 주세요.'); }
+  if (hm >= '15:00' && hm < '18:00' && prop_('REMIND_DAY') !== day) { setProp_('REMIND_DAY', day); remind_(day); }
   var mode = conf_().mode;
   if (mode !== 'off') {
     var d = due_();
@@ -158,6 +159,16 @@ function sweep() {
     });
   }
   if (prop_('PURGE_DAY') !== day) { setProp_('PURGE_DAY', day); purge_(day); }
+}
+/** 오후 3시: 오늘 승인(연습 포함)이 하나도 없고 보낼 고객이 있으면 알림. 명단이 없는 날은 11:15 경고가 따로 있음 */
+function remind_(day) {
+  var s = state_();
+  if (s.day !== day) return;
+  if (find_('delayJobs', 'day', 'EQUAL', day).some(function (j) { return j.status !== 'cancelled' && j.status !== 'failed'; })) return;
+  try { s.plan = DelayCore.overlay(s.plan, DelayCore.schedule(JSON.parse(UrlFetchApp.fetch(ROUNDS_URL, { muteHttpExceptions: true }).getContentText()).rounds, s.orders), day); } catch (e) {}
+  var n = DelayCore.targets(s).filter(function (c) { return !c.early && !c.noTel && !c.hold; }).length;
+  if (!n) return;
+  slack_('⏰ *[지연 안내] 아직 승인하지 않은 고객이 ' + n + '명 있어요*\n' + (s.cfg.mode === 'live' ? '오후 6시 전에 승인하면 오늘 문자가 나가요.' : '연습 중이라 문자는 나가지 않아요. 시간 될 때 [연습 승인]까지 눌러봐 주세요.') + '\n<' + PAGE + '|지연 안내 화면 열기>');
 }
 /** 개인정보 정리: 승인 명단(문자 내용·연락처) 60일, 보낸 기록 120일 뒤 삭제 */
 function purge_(day) {
