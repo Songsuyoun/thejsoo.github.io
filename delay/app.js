@@ -81,7 +81,7 @@
     if (!me || !loaded.orders || !loaded.plan || !loaded.cfg || !loaded.sent || !loaded.jobs) return;
     $('login').hidden = true; $('app').hidden = false; $('adm').hidden = !owner;
     var all = C.targets(data()), L = targets(), t = today(), sc = S.rounds ? C.schedule(S.rounds, S.orders.orders) : {}, P = stable(products(all)), K = L.filter(isOn), R = L.filter(function (c) { return c.ready; });
-    $('asof').textContent = S.orders.day ? C.mdw(S.orders.day) + ' ' + S.orders.at + ' 기준, 주문 후 3일이 지난 미출고 주문' : '아직 주문을 불러온 적이 없습니다.';
+    $('asof').textContent = S.orders.day ? C.mdw(S.orders.day) + ' ' + S.orders.at + ' 기준, 주문 후 영업일 2일이 지난 미출고 주문' : '아직 주문을 불러온 적이 없습니다.';
     $('acct').textContent = me.name + ' 로그아웃';
     $('ex').textContent = (S.cfg.lateOnlyShops || C.DEFAULT.lateOnlyShops).join(', ');
     $('nAll').textContent = L.length + '명'; $('nReady').textContent = R.length + '명';

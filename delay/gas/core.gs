@@ -3,13 +3,16 @@
  * 날짜는 모두 'YYYY-MM-DD' 글자, 입고일을 모르면 '미정'
  */
 var DelayCore = (function () {
-  var DEFAULT = { lateOnlyShops: ['W컨셉'], firstDays: 3, unDays: 7, maxBytes: 1998 };
-  var TAIL = '\n\n감사합니다.\n더제이수 드림 (1588-8413)';
-  var CANCEL = '\n\n기다리기 어려우시면 구매하신 쇼핑몰에서 취소를 접수하시거나 고객센터로 연락 주세요. 빠르게 환불해 드리겠습니다.';
+  var DEFAULT = { lateOnlyShops: ['W컨셉'], firstDays: 2, unDays: 7, maxBytes: 1998 };
+  // 문구 톤(2027-01-01): 더로우처럼 짧고 차분하게, 끝말은 살짝 친근하게
+  var HI = '\n\n{이름} 고객님, 안녕하세요. 더제이수입니다.\n\n';
+  var MOVE = '\n\n일정은 조금 앞당겨지거나 늦어질 수 있어요. 더 늦어지면 다시 알려드리겠습니다.';
+  var TAIL = '\n\n감사합니다.\n더제이수 드림\n1588-8413';
+  var CANCEL = '\n\n기다리기 어려우시면 구매하신 쇼핑몰에서 취소하시거나 고객센터로 편하게 연락 주세요. 빠르게 환불해 드리겠습니다.';
   var TEMPLATES = {
-    first: '[더제이수] 배송 지연 안내\n\n{이름} 고객님, 안녕하세요. 더제이수입니다.\n주문하신 상품의 입고가 예정보다 늦어져 안내드립니다.\n\n{상품}\n\n입고일은 앞당겨지거나 지연될 수 있으며, 더 늦어지면 다시 안내드리겠습니다. 입고되면 꼼꼼히 검수해 순서대로 바로 보내드리겠습니다.\n\n기다리게 해드려서 죄송합니다.' + TAIL,
-    change: '[더제이수] 입고일 변경 안내\n\n{이름} 고객님, 안녕하세요. 더제이수입니다.\n안내드린 날짜를 지키지 못해 진심으로 죄송합니다. 상품 준비가 늦어져 입고일이 아래와 같이 변경되었습니다.\n\n{상품}\n\n입고일은 앞당겨지거나 지연될 수 있으며, 더 늦어지면 다시 안내드리겠습니다. 오래 기다려 주신 만큼, 입고되면 꼼꼼히 검수해 최대한 빠르게 보내드리겠습니다.' + CANCEL + TAIL,
-    none: '[더제이수] 배송 지연 안내\n\n{이름} 고객님, 안녕하세요. 더제이수입니다.\n주문하신 상품의 입고가 늦어지고 있어 안내드립니다.\n\n{상품}\n\n정확한 입고일을 확인하고 있으며, 정해지는 대로 바로 알려드리겠습니다.\n\n기다리게 해드려서 죄송합니다.' + CANCEL + TAIL
+    first: '[더제이수] 배송 지연 안내' + HI + '주문하신 상품의 입고가 조금 늦어지고 있어 말씀드려요.\n\n{상품}' + MOVE + '\n\n도착하면 꼼꼼히 살펴 순서대로 바로 보내드릴게요.\n기다리게 해드려서 죄송합니다.' + TAIL,
+    change: '[더제이수] 입고일 변경 안내' + HI + '말씀드린 날짜를 지키지 못해 진심으로 죄송합니다.\n상품 준비가 늦어져 입고일이 바뀌었어요.\n\n{상품}' + MOVE + '\n\n오래 기다려 주신 만큼, 도착하면 꼼꼼히 살펴 최대한 빠르게 보내드릴게요.' + CANCEL + TAIL,
+    none: '[더제이수] 배송 지연 안내' + HI + '주문하신 상품의 입고가 늦어지고 있어 말씀드려요.\n\n{상품}\n\n정확한 입고일을 확인하고 있어요. 정해지는 대로 바로 알려드릴게요.\n기다리게 해드려서 죄송합니다.' + CANCEL + TAIL
   };
   var NAMES = { first: '첫 안내', change: '날짜 변경', none: '날짜 미정' };
 
@@ -21,6 +24,8 @@ var DelayCore = (function () {
   function diff(a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5); }
   function dow(d) { return new Date(d + 'T00:00:00Z').getUTCDay(); }
   function isWork(d, hol) { var w = dow(d); return w > 0 && w < 6 && (hol || []).indexOf(d) < 0; }
+  /* 주문 다음 날부터 오늘까지의 영업일 수 (토·일·공휴일 제외) */
+  function workDays(a, b, hol) { var n = 0; while (a < b) { a = addDays(a, 1); if (isWork(a, hol)) n++; } return n; }
   function nextWork(d, hol) { do { d = addDays(d, 1); } while (!isWork(d, hol)); return d; }
   function md(d) { return +d.slice(5, 7) + '월 ' + (+d.slice(8, 10)) + '일'; }
   function mdw(d) { return md(d) + '(' + '일월화수목금토'.charAt(dow(d)) + ')'; }
@@ -99,7 +104,7 @@ var DelayCore = (function () {
       if (t && t !== '미정' && t < today) return ['날짜 지남', 5];
       if (t && t !== '미정' && v && (v === '미정' || v > t)) return ['날짜 늦어짐', 4];
       if (late) return null;
-      if (!t) return i.days >= cfg.firstDays ? ['첫 안내', 2] : null;
+      if (!t) return i.work >= cfg.firstDays ? ['첫 안내', 2] : null;
       if (t === '미정' && v && v !== '미정') return ['날짜 정해짐', 3];
       if (t === '미정' && i.ago >= cfg.unDays) return ['미정 ' + cfg.unDays + '일 지남', 1];
       return null;
@@ -113,7 +118,7 @@ var DelayCore = (function () {
         var k = pkey(i.name, i.opt), t = told[o.id + '#' + k];
         if (h && h.at.slice(0, 10) >= o.date && (!t || h.at.slice(0, 10) > t.day)) t = { d: h.d, day: h.at.slice(0, 10) };
         if (late && b[k] && (!t || t.d === '미정')) t = { d: b[k], day: o.date, page: true };
-        var it = { k: k, name: i.name, opt: i.opt, v: valueOf(x.plan, k, today), told: t ? t.d : '', page: !!(t && t.page), ago: t ? diff(t.day, today) : 0, days: diff(o.date, today) };
+        var it = { k: k, name: i.name, opt: i.opt, v: valueOf(x.plan, k, today), told: t ? t.d : '', page: !!(t && t.page), ago: t ? diff(t.day, today) : 0, days: diff(o.date, today), work: workDays(o.date, today, x.holidays) };
         it.cause = cause(it, late);
         return it;
       }).filter(function (i) { return !late || i.cause; });
@@ -161,6 +166,6 @@ var DelayCore = (function () {
     return { phone: c.phone, name: c.name, shop: c.shop, kind: c.kind, why: c.why, text: message(c, tpl), ids: ids };
   }
 
-  return { DEFAULT: DEFAULT, TEMPLATES: TEMPLATES, NAMES: NAMES, pkey: pkey, optNorm: optNorm, showName: showName, addDays: addDays, diff: diff, isWork: isWork, nextWork: nextWork, md: md, mdw: mdw, dow: dow, bytes: bytes, parseNotice: parseNotice, schedule: schedule, baseline: baseline, overlay: overlay, valueOf: valueOf, targets: targets, message: message, jobItem: jobItem };
+  return { DEFAULT: DEFAULT, TEMPLATES: TEMPLATES, NAMES: NAMES, pkey: pkey, optNorm: optNorm, showName: showName, addDays: addDays, diff: diff, isWork: isWork, workDays: workDays, nextWork: nextWork, md: md, mdw: mdw, dow: dow, bytes: bytes, parseNotice: parseNotice, schedule: schedule, baseline: baseline, overlay: overlay, valueOf: valueOf, targets: targets, message: message, jobItem: jobItem };
 })();
 if (typeof module !== 'undefined') module.exports = DelayCore;
