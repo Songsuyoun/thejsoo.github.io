@@ -97,11 +97,13 @@ function save_(q) {
   if (q.quiet) return { ok: true };
   var s = state_(), need = {};
   s.plan = DelayCore.overlay(s.plan, got, today);
+  if (schedOk) s.sched = got;
   var L = DelayCore.targets(s);
-  L.forEach(function (c) { c.items.forEach(function (i) { if (!i.v) need[i.k] = DelayCore.showName(i.name) + (i.opt ? ' (' + i.opt + ')' : ''); }); });
-  var names = Object.keys(need).map(function (k) { return need[k]; });
+  L.forEach(function (c) { c.items.forEach(function (i) { if (!i.v || i.auto) { var z = need[i.k] = need[i.k] || { t: DelayCore.showName(i.name) + (i.opt ? ' (' + i.opt + ')' : ''), n: 0 }; z.n++; } }); });
+  // 길면 안 읽으므로 기다리는 고객이 많은 5개만. 나머지는 화면에서 확인
+  var names = Object.keys(need).map(function (k) { return need[k]; }).sort(function (a, b) { return b.n - a.n; }).map(function (z) { return z.t + ' ' + z.n + '명'; });
   slack_('📋 *[지연 안내] 오늘 명단 ' + L.length + '명*' + (s.cfg.mode === 'live' ? '' : ' (연습 중, 문자는 나가지 않아요)') +
-    (names.length ? '\n입고일 확인이 필요한 상품 ' + names.length + '개 (사입상품은 거래처에 확인해 주세요)\n• ' + names.slice(0, 25).join('\n• ') + (names.length > 25 ? '\n• 외 ' + (names.length - 25) + '개' : '') : '') +
+    (names.length ? '\n입고일을 넣을 상품 *' + names.length + '개*' + (names.length > 5 ? ' (많이 기다리는 5개)' : '') + '\n• ' + names.slice(0, 5).join('\n• ') : '') +
     (schedOk ? '' : '\n⚠ 입고 예정 현황을 읽지 못했어요. 화면에서 [일정 가져오기]를 눌러 주세요') +
     (q.bad && q.bad.length ? '\n⚠ 읽지 못한 주문 ' + q.bad.length + '건은 셀메이트에서 직접 확인해 주세요' : '') + '\n<' + PAGE + '|지연 안내 화면 열기>');
   return { ok: true, targets: L.length };
@@ -165,7 +167,7 @@ function remind_(day) {
   var s = state_();
   if (s.day !== day) return;
   if (find_('delayJobs', 'day', 'EQUAL', day).some(function (j) { return j.status !== 'cancelled' && j.status !== 'failed'; })) return;
-  try { s.plan = DelayCore.overlay(s.plan, DelayCore.schedule(JSON.parse(UrlFetchApp.fetch(ROUNDS_URL, { muteHttpExceptions: true }).getContentText()).rounds, s.orders), day); } catch (e) {}
+  try { s.sched = DelayCore.schedule(JSON.parse(UrlFetchApp.fetch(ROUNDS_URL, { muteHttpExceptions: true }).getContentText()).rounds, s.orders); s.plan = DelayCore.overlay(s.plan, s.sched, day); } catch (e) {}
   var n = DelayCore.targets(s).filter(function (c) { return !c.early && !c.noTel && !c.hold; }).length;
   if (!n) return;
   slack_('⏰ *[지연 안내] 아직 승인하지 않은 고객이 ' + n + '명 있어요*\n' + (s.cfg.mode === 'live' ? '오후 6시 전에 승인하면 오늘 문자가 나가요.' : '연습 중이라 문자는 나가지 않아요. 시간 될 때 [연습 승인]까지 눌러봐 주세요.') + '\n<' + PAGE + '|지연 안내 화면 열기>');

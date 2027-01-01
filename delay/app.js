@@ -58,22 +58,22 @@
   }
 
   /* ── 계산 ── */
-  function data() { return { orders: S.orders.orders || [], hist: S.orders.hist || {}, base: S.orders.base || {}, sent: S.sent, plan: S.plan, today: today(), holidays: S.orders.holidays || [], cfg: S.cfg }; }
+  function data() { return { orders: S.orders.orders || [], sched: S.rounds && !S.schedErr ? C.schedule(S.rounds, S.orders.orders) : null, hist: S.orders.hist || {}, base: S.orders.base || {}, sent: S.sent, plan: S.plan, today: today(), holidays: S.orders.holidays || [], cfg: S.cfg }; }
   // 오늘 승인해서 기다리는 중이거나 보내는 중인 고객은 목록에서 뺌
   function busy() { var b = {}; S.jobs.forEach(function (j) { if (/^(queued|sending|check)$/.test(j.status) || (j.status === 'practice' && j.day === today())) j.list.forEach(function (x) { b[x.phone] = 1; }); }); return b; }
   function targets() { var b = busy(); return C.targets(data()).filter(function (c) { return !b[c.phone]; }); }
   function isOn(c) { return c.ready && (S.off[c.phone] === undefined ? !c.hold : !S.off[c.phone]); }
   function stale() { return S.orders.day !== today(); }
-  function dateCell(i) { return i.v === '미정' ? '<span class="s">확인 중</span>' : i.v ? '<span class="s">' + C.mdw(i.v) + ' 입고</span>' : '<span class="r" style="color:var(--warn)">입고일 필요</span>'; }
+  function dateCell(i) { return i.v === '미정' ? '<span class="s">' + (i.auto ? '날짜 없음, "확인 중"으로 발송' : '확인 중') + '</span>' : i.v ? '<span class="s">' + C.mdw(i.v) + ' 입고</span>' : '<span class="r" style="color:var(--warn)">입고일 필요</span>'; }
   function products(L) {
     var m = {};
-    L.forEach(function (c) { c.items.forEach(function (i) { var p = m[i.k] = m[i.k] || { k: i.k, name: i.name, opt: i.opt, n: {}, v: i.v }; p.n[c.phone] = 1; }); });
+    L.forEach(function (c) { c.items.forEach(function (i) { var p = m[i.k] = m[i.k] || { k: i.k, name: i.name, opt: i.opt, n: {}, v: i.auto ? '' : i.v }; p.n[c.phone] = 1; }); });
     return Object.keys(m).map(function (k) { m[k].cnt = Object.keys(m[k].n).length; return m[k]; }).sort(function (a, b) { return !!a.v - !!b.v || b.cnt - a.cnt || (a.name < b.name ? -1 : 1); });
   }
   // 대기 주문 전체에서 입고 예정 현황의 날짜가 저장된 날짜와 다른 상품
   function changed(sc) { var t = today(), m = {}; (S.orders.orders || []).forEach(function (o) { o.items.forEach(function (i) { var k = C.pkey(i.name, i.opt), d = sc[k]; if (!i.sold && d && d >= t && d !== C.valueOf(S.plan, k, t)) m[k] = d; }); }); return m; }
   // 순서가 입력 중에 바뀌지 않도록 처음 순서를 유지
-  var order = [];
+  var order = [], filled = {}, openDone = false;   // filled: 처음 봤을 때 날짜가 있던 상품 → 아래에 접어 둠. 방금 넣은 상품은 자리를 옮기지 않음
   function stable(P) { P.forEach(function (p) { if (order.indexOf(p.k) < 0) order.push(p.k); }); return P.sort(function (a, b) { return order.indexOf(a.k) - order.indexOf(b.k); }); }
 
   /* ── 화면 ── */
@@ -99,13 +99,18 @@
     }).join('');
     // 상품
     var focus = document.activeElement && document.activeElement.id;
-    $('prods').innerHTML = P.length ? P.map(function (p, n) {
+    P.forEach(function (p) { if (!(p.k in filled)) filled[p.k] = !!p.v; });
+    var row = function (p) {
       var raw = S.plan[p.k] || {}, id = order.indexOf(p.k), past = raw.d && raw.d < t && !raw.un, s = sc[p.k], v = p.v;
-      var msg = p.cnt + '명 대기' + (v === '미정' ? ', 주문 후 영업일 4일부터 "확인 중" 문구로 발송. 날짜를 알게 되면 바로 넣어주세요' : v ? ', ' + C.mdw(v) + (C.isWork(v, S.orders.holidays) ? '' : ' 쉬는 날이에요. 날짜를 확인해 주세요') : past ? ', 넣은 날짜(' + C.md(raw.d) + ')가 지났어요. 새 날짜를 넣어주세요' : ', 입고일을 넣어주세요');
+      var msg = p.cnt + '명 대기' + (v === '미정' ? ', 영업일 4일부터 "확인 중"으로 발송' : v ? ', ' + C.mdw(v) + (C.isWork(v, S.orders.holidays) ? '' : ' 쉬는 날이에요. 날짜를 확인해 주세요') : past ? ', 넣은 날짜(' + C.md(raw.d) + ')가 지났어요. 새 날짜를 넣어주세요' : (s && s >= t ? ', [일정 가져오기]를 누르면 채워져요' : ''));
       var diff = s && s >= t && s !== v ? '<div class="s">입고 예정 현황에는 <b>' + C.mdw(s) + '</b></div>' : '';
       return '<div class="pr"><div><b>' + esc(C.showName(p.name)) + '</b> <span class="s">' + esc(p.opt) + '</span><div class="s" ' + (v ? '' : 'style="color:var(--warn);font-weight:600"') + '>' + msg + '</div>' + diff + (raw.by && (v || past) ? '<div class="by">' + (raw.src === 'got' ? '일정에서 가져옴, ' : '') + esc(raw.by) + '</div>' : '') + '</div>' +
         '<div class="in"><input type="date" id="d-' + id + '" data-k="' + esc(p.k) + '" class="' + (v ? '' : 'need') + '" min="' + t + '" max="' + C.addDays(t, 365) + '" value="' + (raw.d || '') + '"' + (raw.un ? ' disabled' : '') + ' aria-label="' + esc(C.showName(p.name) + ' ' + p.opt) + ' 입고일"><label class="un"><input type="checkbox" id="u-' + id + '" data-k="' + esc(p.k) + '"' + (raw.un ? ' checked' : '') + '> 날짜 미정</label></div></div>';
-    }).join('') : '<p class="empty">입고일이 필요한 상품이 없습니다.</p>';
+    };
+    var todo = P.filter(function (p) { return !filled[p.k]; }), done = P.filter(function (p) { return filled[p.k]; });
+    $('prods').innerHTML = (todo.length ? '<h3 class="gh">날짜를 넣을 상품 ' + todo.filter(function (p) { return !p.v; }).length + '개</h3>' + todo.map(row).join('') : '<p class="empty">' + (done.length ? '모든 상품에 날짜가 있습니다.' : '입고일이 필요한 상품이 없습니다.') + '</p>') +
+      (done.length ? '<details id="doneBox"' + (openDone ? ' open' : '') + '><summary>날짜가 있는 상품 ' + done.length + '개</summary>' + done.map(row).join('') + '</details>' : '');
+    if ($('doneBox')) $('doneBox').ontoggle = function () { openDone = this.open; };
     if (focus && $(focus) && focus !== 'toast') $(focus).focus();
     var ch = Object.keys(changed(sc)).length;
     $('pull').disabled = !S.rounds && !S.schedErr;
@@ -149,7 +154,10 @@
         var d = sc[p.k];
         if (!(d && d >= today()) && !p.v) (p.k in sc ? none : buy).push(C.showName(p.name) + ' ' + p.opt);
       });
-      S.pull = '<b>' + got + '개 상품의 입고일을 가져왔습니다.</b>' + (got ? '' : ' 이미 모두 같은 날짜입니다.') + (none.length ? '<br>입고 예정 현황에 날짜가 없거나 지난 상품: ' + esc(none.join(', ')) : '') + (buy.length ? '<br>입고 예정 현황에 없는 상품(사입 등), 거래처 확인 후 직접 입력: ' + esc(buy.join(', ')) : '');
+      var left = none.length + buy.length;
+      S.pull = '<b>' + (got ? got + '개 상품의 입고일을 가져왔습니다.' : '새로 가져올 입고일이 없습니다.') + '</b>' + (left ? ' 아래 <b>' + left + '개</b> 상품만 직접 넣어주세요.' : ' 직접 넣을 상품이 없습니다.');
+      order = []; filled = {};   // 가져온 뒤에는 넣어야 할 상품이 위로 오게 다시 정렬
+      P.forEach(function (p) { var d = sc[p.k]; filled[p.k] = !!(p.v || (d && d >= today())); });
       if (got) savePlan(m); draw();
     });
   };

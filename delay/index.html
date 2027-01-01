@@ -72,6 +72,11 @@ dialog{border:0;border-radius:6px;padding:22px;width:min(460px,calc(100vw - 32px
 .adm .row{display:flex;gap:8px;align-items:end}.adm .row label{flex:1}.adm ul{margin:0;padding:0;list-style:none}.adm li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:4px 0}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--btn);color:var(--onbtn);padding:12px 18px;border-radius:4px;max-width:calc(100vw - 32px);z-index:9}
 .tp{white-space:pre-wrap;background:var(--soft);border-radius:4px;padding:14px;margin:6px 0 0;font-weight:400;font-size:15px}
+.note.know{background:var(--soft);color:inherit;margin-top:10px}.note.know b{color:inherit}.gh{font-size:16px;margin:20px 0 4px}#doneBox{margin-top:12px}
+/* 2027-01-01 아이보리 바탕 (PC가 어두운 모드여도 항상 밝게) */
+:root,:root[data-theme=dark]{color-scheme:light;--bg:#fbf8f1;--soft:#f3eee2;--line:#e2dac9;--head:#f3ecdd;--warnbg:#fae9e3}
+header{color:var(--ink);border-bottom:1px solid var(--line)}header p,.n div,#acct{color:var(--sub)}.n b{color:var(--ink)}
+input[type=date],.adm input,.adm select,button:not(.p):not(#acct),dialog{background:#fff}
 </style></head><body>
 <div id="login"><h1>지연 안내 문자</h1><p id="lmsg" class="s">불러오는 중입니다.</p><button id="in" class="p" hidden>구글 계정으로 로그인</button><button id="out" hidden>다른 계정으로 로그인</button></div>
 <div id="app" hidden>
@@ -82,12 +87,13 @@ dialog{border:0;border-radius:6px;padding:22px;width:min(460px,calc(100vw - 32px
 <main class="w">
 <section><div class="hd"><h2>입고일 넣기</h2><button id="pull">일정 가져오기</button></div><p class="s">상품마다 한 번만 넣으면 기다리는 고객 모두에게 적용됩니다.</p>
 <div class="note"><b>날짜를 직접 고칠 때 주의하세요</b><ul><li>여기서 고친 날짜는 고객 문자에만 들어가고, 홈페이지에는 반영되지 않습니다.</li><li>제작 상품은 <a href="../%EC%9E%85%EA%B3%A0%20%EC%98%88%EC%A0%95%20%ED%98%84%ED%99%A9_%EC%A7%81%EC%9B%90%EC%9A%A9.html" target="_blank" rel="noopener">입고 예정 현황</a>에서도 같은 날짜로 고쳐주세요.</li><li>[일정 가져오기]를 다시 누르면 고친 날짜가 입고 예정 현황의 날짜로 바뀝니다.</li><li>님프, 룸잉은 거래처가 알려준 날짜에 1일 더해서 넣어주세요. (공휴일 제외)</li></ul></div>
+<div class="note know"><b>입고일을 모르면</b><ul><li>비워두거나 '날짜 미정'에 체크하면 <b>영업일 4일이 될 때까지 문자가 가지 않습니다.</b></li><li>4일부터는 "확인 중" 문구로 보낼 수 있습니다.</li></ul></div>
 <p id="pulled" role="status" hidden></p><div id="prods"></div></section>
-<section><h2>받을 고객 확인</h2><p class="s">보내지 않을 고객은 체크를 풀어주세요. 여러 상품을 기다리는 고객은 한 통으로 묶었습니다.</p>
+<section><h2>받을 고객 확인</h2><p class="s">보내지 않을 고객은 체크를 풀어주세요. 여러 상품을 기다리는 고객은 한 통으로 묶었습니다. <b>체크되지 않은 고객에게는 문자가 가지 않고, 아래 승인 버튼을 눌러야 나갑니다.</b></p>
 <div class="top"><label><input type="checkbox" id="all"> 준비된 고객 모두 선택</label><span class="s" id="held"></span></div><div id="list"></div></section>
 </main>
 <div class="w end">
-<details><summary>보내는 조건</summary><ul class="rules"><li><b>첫 안내:</b> 주문 후 영업일 2일(주말·공휴일 제외)이 지났는데 출고할 수 없을 때, 영업일 매일 오전 11시</li><li><b>입고일을 모를 때:</b> 먼저 거래처에 확인하고, 그래도 모르면 주문 후 영업일 4일부터 "확인 중" 문구로 보냅니다. 안내한 날짜를 못 지키게 된 고객에게는 바로 보냅니다.</li><li><b>다시 안내:</b> 안내한 입고일보다 늦어졌을 때, 안내한 날짜가 지났을 때, 미정이던 입고일이 정해졌을 때, 날짜 미정으로 안내하고 7일이 지났을 때</li><li><b><span id="ex"></span> 주문:</b> 첫 안내는 보내지 않고, 주문이 처음 확인됐을 때의 입고일이나 안내한 날짜보다 늦어질 때만 보냅니다.</li><li><b>보내지 않음:</b> 다음 영업일까지 입고되는 주문, 같은 날짜로 이미 안내한 고객, 입고일이 빨라진 고객, 품절된 상품</li><li>직원이 셀메이트에서 직접 보낸 지연 문자도 이미 안내한 것으로 봅니다.</li></ul></details>
+<details><summary>보내는 조건</summary><ul class="rules"><li><b>첫 안내:</b> 주문 후 영업일 2일(주말·공휴일 제외)이 지났는데 출고할 수 없을 때, 영업일 매일 오전 11시</li><li><b>입고일을 모를 때:</b> 먼저 거래처에 확인하고, 그래도 모르면 주문 후 영업일 4일부터 "확인 중" 문구로 보냅니다. '날짜 미정' 체크를 잊고 비워둬도 똑같이 처리합니다. 안내한 날짜를 못 지키게 된 고객에게는 바로 보냅니다.</li><li><b>다시 안내:</b> 안내한 입고일보다 늦어졌을 때, 안내한 날짜가 지났을 때, 미정이던 입고일이 정해졌을 때, 날짜 미정으로 안내하고 7일이 지났을 때</li><li><b><span id="ex"></span> 주문:</b> 첫 안내는 보내지 않고, 주문이 처음 확인됐을 때의 입고일이나 안내한 날짜보다 늦어질 때만 보냅니다.</li><li><b>보내지 않음:</b> 다음 영업일까지 입고되는 주문, 같은 날짜로 이미 안내한 고객, 입고일이 빨라진 고객, 품절된 상품</li><li>직원이 셀메이트에서 직접 보낸 지연 문자도 이미 안내한 것으로 봅니다.</li></ul></details>
 <details><summary>문자 문구 3가지</summary><div id="tpl"></div></details>
 <details><summary>보낸 기록 <span id="lc" class="s"></span></summary><div id="log"></div></details>
 <details id="adm" hidden><summary>관리 (대표님만 보임)</summary><div class="adm">

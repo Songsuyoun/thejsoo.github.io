@@ -93,7 +93,8 @@ var DelayCore = (function () {
 
   /* 고객별 안내 대상.
    * lateOnlyShops(W컨셉): 상품 페이지에서 입고일을 보고 주문하므로 첫 안내는 안 하고, base(처음 확인한 입고일)나 안내한 날짜보다 늦어질 때만 안내
-   * x = {orders, base:{주문줄:{m:{상품키:날짜}}}, hist:{전화:{d,at}}, sent:[{ids:{주문줄:{상품키:날짜}}, day}], plan, today, holidays, cfg} */
+   * sched = schedule() 결과. 있으면 비워 둔 입고일을 영업일 4일부터 미정으로 처리
+   * x = {orders, sched, base:{주문줄:{m:{상품키:날짜}}}, hist:{전화:{d,at}}, sent:[{ids:{주문줄:{상품키:날짜}}, day}], plan, today, holidays, cfg} */
   function targets(x) {
     var cfg = Object.assign({}, DEFAULT, x.cfg || {}), today = x.today, tmr = nextWork(today, x.holidays), by = {}, told = {};
     (x.sent || []).slice().sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; }).forEach(function (s) {
@@ -138,6 +139,8 @@ var DelayCore = (function () {
       c.items.forEach(function (i) { if (i.cause && i.cause[1] > rank) { why = i.cause[0]; rank = i.cause[1]; } });
       if (why && c.items.every(function (i) { return i.v && i.v !== '미정' && i.v <= tmr; })) why = '';
       c.why = why;
+      // 입고일을 비워 둔 상품: 영업일 4일이 지나면 '날짜 미정'과 똑같이 봄. 입고 예정 현황에 날짜가 있으면 제외([일정 가져오기]를 안 누른 것), 현황을 못 읽었으면 적용 안 함
+      if (x.sched && c.items.some(function (i) { return i.work >= cfg.unFirstDays; })) c.items.forEach(function (i) { if (!i.v && !(x.sched[i.k] && x.sched[i.k] >= today)) { i.v = '미정'; i.auto = true; } });
       c.noTel = !/^(01\d|050\d)/.test(c.phone);   // 문자를 받을 수 없는 번호 → 직원이 따로 연락
       c.allUn = c.items.every(function (i) { return i.v === '미정'; });
       // 입고일을 전혀 모르는 첫 안내는 영업일 4일부터. 그 전에는 직원이 날짜를 알아봄 (약속한 날짜를 못 지킨 경우는 바로 안내)
@@ -156,7 +159,7 @@ var DelayCore = (function () {
     if (c.ex) t = t.replace('주문하신 상품', '교환 상품').replace(CANCEL, '\n\n궁금하신 점은 고객센터로 연락 주세요.');
     c.items.forEach(function (i) {
       if (seen[i.k]) return; seen[i.k] = 1;
-      lines.push('· 상품: ' + showName(i.name) + (optNorm(i.opt) ? ' (' + optNorm(i.opt).replace(/,/g, ' ') + ')' : '') + '\n· ' + (c.kind === 'change' ? '변경된 입고 예정일: ' : '입고 예정일: ') + (i.v === '미정' ? '확인 중' : md(i.v)));
+      lines.push('· 상품: ' + showName(i.name) + (optNorm(i.opt) ? ' (' + optNorm(i.opt).replace(/,/g, ' ') + ')' : '') + '\n· ' + (c.kind === 'change' && i.told && i.told !== '미정' && i.v !== i.told ? '변경된 입고 예정일: ' : '입고 예정일: ') + (i.v === '미정' ? '확인 중' : md(i.v)));
     });
     return t.split('{이름}').join(c.name).split('{상품}').join(lines.join('\n\n'));
   }
