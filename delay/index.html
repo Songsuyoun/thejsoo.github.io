@@ -77,6 +77,19 @@ dialog{border:0;border-radius:6px;padding:22px;width:min(460px,calc(100vw - 32px
 :root,:root[data-theme=dark]{color-scheme:light;--bg:#fbf8f1;--soft:#f3eee2;--line:#e2dac9;--head:#f3ecdd;--warnbg:#fae9e3}
 header{color:var(--ink);border-bottom:1px solid var(--line)}header p,.n div,#acct{color:var(--sub)}.n b{color:var(--ink)}
 input[type=date],.adm input,.adm select,button:not(.p):not(#acct),dialog{background:#fff}
+/* 2027-01-01 글자·여백 줄임: 스크롤이 길다는 의견 반영 */
+body{font-size:14px;line-height:1.45}h2{font-size:16px}.s,.demo,.mode,#acct,label.un,.n div{font-size:12.5px}.by,.tag{font-size:11.5px}.tag{padding:1px 6px}
+header{padding-block:12px}header .w{align-items:center}h1{font-size:20px}header p{margin-top:3px}#acct{min-height:22px}.n{gap:24px}.n b{font-size:21px}.mode .w{padding-block:5px}
+button{min-height:34px;padding:0 12px}input[type=date]{height:34px;width:136px;padding:0 8px}input[type=checkbox]{width:17px;height:17px}label.un{min-height:28px;gap:6px;white-space:nowrap}
+.notes{display:grid;gap:8px;padding-top:12px}.notes .note{margin:0;padding:8px 12px;font-size:12.5px}.notes .note ul{margin-top:2px}
+main{gap:24px;padding-block:16px 20px}h2+p,.hd+p{margin:2px 0 8px}#pulled{font-size:13px;padding:7px 12px;margin-bottom:8px}.gh{font-size:13.5px;margin:10px 0 3px}
+.pr{padding:6px 0;gap:4px 12px}.pr .in{flex-direction:row;align-items:center;gap:10px}
+.top,.top label{min-height:34px;gap:10px}.cu{grid-template-columns:17px minmax(0,1fr) auto;padding:7px 0;gap:2px 10px;align-items:center}.cu>input{margin-top:0}.cu ul{margin-top:1px;font-size:13px}.cu button{min-height:30px;font-size:12.5px;padding:0 10px}
+.empty{padding:16px 0}summary{min-height:40px;font-size:14px}.rules li{margin:3px 0}.rules{padding-bottom:12px}#log p{padding:6px 0}.tp{font-size:13px;padding:12px}.end{padding-bottom:16px}
+.bar .w{padding-block:8px}.bar .p{min-height:40px;font-size:15px}.jb{padding:6px 0}.adm input,.adm select{height:36px}#toast{bottom:72px}
+@media(min-width:1000px){.notes{grid-template-columns:5fr 6fr;gap:40px}main{gap:40px}}
+/* 휴대폰: 손가락으로 누르기 쉽게, 아이폰에서 입력할 때 화면이 확대되지 않게 */
+@media(pointer:coarse){button,.cu button,input[type=date]{min-height:40px}input[type=date],.adm input,.adm select{font-size:16px}input[type=date]{width:158px}input[type=checkbox]{width:20px;height:20px}.cu{grid-template-columns:20px minmax(0,1fr) auto}}
 </style></head><body>
 <div id="login"><h1>지연 안내 문자</h1><p id="lmsg" class="s">불러오는 중입니다.</p><button id="in" class="p" hidden>구글 계정으로 로그인</button><button id="out" hidden>다른 계정으로 로그인</button></div>
 <div id="app" hidden>
@@ -84,10 +97,12 @@ input[type=date],.adm input,.adm select,button:not(.p):not(#acct),dialog{backgro
 <div class="n"><div><b id="nAll"></b>안내 대상</div><div><b id="nReady"></b>보낼 준비 됨</div><div><b id="nWait"></b>입고일 필요</div></div></div></header>
 <div class="mode" id="mode"><div class="w" id="modet"></div></div>
 <div id="jobs" hidden role="status"><div class="w" id="jobw"></div></div>
-<main class="w">
-<section><div class="hd"><h2>입고일 넣기</h2><button id="pull">일정 가져오기</button></div><p class="s">상품마다 한 번만 넣으면 기다리는 고객 모두에게 적용됩니다.</p>
+<div class="w notes">
 <div class="note"><b>날짜를 직접 고칠 때 주의하세요</b><ul><li>여기서 고친 날짜는 고객 문자에만 들어가고, 홈페이지에는 반영되지 않습니다.</li><li>제작 상품은 <a href="../%EC%9E%85%EA%B3%A0%20%EC%98%88%EC%A0%95%20%ED%98%84%ED%99%A9_%EC%A7%81%EC%9B%90%EC%9A%A9.html" target="_blank" rel="noopener">입고 예정 현황</a>에서도 같은 날짜로 고쳐주세요.</li><li>[일정 가져오기]를 다시 누르면 고친 날짜가 입고 예정 현황의 날짜로 바뀝니다.</li><li>님프, 룸잉은 거래처가 알려준 날짜에 1일 더해서 넣어주세요. (공휴일 제외)</li></ul></div>
 <div class="note know"><b>입고일을 모르면</b><ul><li>비워두거나 '날짜 미정'에 체크하면 <b>영업일 4일이 될 때까지 문자가 가지 않습니다.</b></li><li>4일부터는 "확인 중" 문구로 보낼 수 있습니다.</li></ul></div>
+</div>
+<main class="w">
+<section><div class="hd"><h2>입고일 넣기</h2><button id="pull">일정 가져오기</button></div><p class="s">상품마다 한 번만 넣으면 기다리는 고객 모두에게 적용됩니다.</p>
 <p id="pulled" role="status" hidden></p><div id="prods"></div></section>
 <section><h2>받을 고객 확인</h2><p class="s">보내지 않을 고객은 체크를 풀어주세요. 여러 상품을 기다리는 고객은 한 통으로 묶었습니다. <b>체크되지 않은 고객에게는 문자가 가지 않고, 아래 승인 버튼을 눌러야 나갑니다.</b></p>
 <div class="top"><label><input type="checkbox" id="all"> 준비된 고객 모두 선택</label><span class="s" id="held"></span></div><div id="list"></div></section>
