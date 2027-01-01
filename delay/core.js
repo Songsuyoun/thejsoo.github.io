@@ -3,7 +3,7 @@
  * 날짜는 모두 'YYYY-MM-DD' 글자, 입고일을 모르면 '미정'
  */
 var DelayCore = (function () {
-  var DEFAULT = { lateOnlyShops: ['W컨셉'], firstDays: 2, unDays: 7, maxBytes: 1998 };
+  var DEFAULT = { lateOnlyShops: ['W컨셉'], firstDays: 2, unFirstDays: 4, unDays: 7, maxBytes: 1998 };
   // 문구 톤(2027-01-01): 더로우처럼 짧고 차분하게, 끝말은 살짝 친근하게
   var HI = '\n\n{이름} 고객님, 안녕하세요. 더제이수입니다.\n\n';
   var MOVE = '\n\n일정은 조금 앞당겨지거나 늦어질 수 있어요. 더 늦어지면 다시 알려드리겠습니다.';
@@ -139,8 +139,10 @@ var DelayCore = (function () {
       if (why && c.items.every(function (i) { return i.v && i.v !== '미정' && i.v <= tmr; })) why = '';
       c.why = why;
       c.noTel = !/^(01\d|050\d)/.test(c.phone);   // 문자를 받을 수 없는 번호 → 직원이 따로 연락
-      c.ready = !c.noTel && c.items.every(function (i) { return i.v; });
       c.allUn = c.items.every(function (i) { return i.v === '미정'; });
+      // 입고일을 전혀 모르는 첫 안내는 영업일 4일부터. 그 전에는 직원이 날짜를 알아봄 (약속한 날짜를 못 지킨 경우는 바로 안내)
+      c.early = c.allUn && rank === 2 && !c.items.some(function (i) { return i.cause && i.cause[1] === 2 && i.work >= cfg.unFirstDays; });
+      c.ready = !c.noTel && !c.early && c.items.every(function (i) { return i.v; });
       c.kind = c.allUn ? 'none' : rank >= 4 ? 'change' : 'first';
       // 취소·반품·환불을 처리 중인 고객은 기본으로 빼 두고 직원이 확인
       c.hold = /취소|반품|환불/.test(c.cs) && /처리중/.test(c.cs);
