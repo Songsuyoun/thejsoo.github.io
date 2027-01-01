@@ -64,7 +64,7 @@
   function targets() { var b = busy(); return C.targets(data()).filter(function (c) { return !b[c.phone]; }); }
   function isOn(c) { return c.ready && (S.off[c.phone] === undefined ? !c.hold : !S.off[c.phone]); }
   function stale() { return S.orders.day !== today(); }
-  function dateCell(i) { return i.v === '미정' ? '<span class="s">' + (i.auto ? '날짜 없음, "확인 중"으로 발송' : '확인 중') + '</span>' : i.v ? '<span class="s">' + C.mdw(i.v) + ' 입고</span>' : '<span class="r" style="color:var(--warn)">입고일 필요</span>'; }
+  function dateCell(i) { return i.v === '미정' ? '<span class="s">' + (i.auto ? '날짜 없음, "입고 일정 확인 중"으로 발송' : '입고 일정 확인 중') + '</span>' : i.v ? '<span class="s">' + C.mdw(i.v) + ' 입고</span>' : '<span class="r" style="color:var(--warn)">입고일 필요</span>'; }
   function products(L) {
     var m = {};
     L.forEach(function (c) { c.items.forEach(function (i) { var p = m[i.k] = m[i.k] || { k: i.k, name: i.name, opt: i.opt, n: {}, v: i.auto ? '' : i.v }; p.n[c.phone] = 1; }); });
@@ -102,7 +102,7 @@
     P.forEach(function (p) { if (!(p.k in filled)) filled[p.k] = !!p.v; });
     var row = function (p) {
       var raw = S.plan[p.k] || {}, id = order.indexOf(p.k), past = raw.d && raw.d < t && !raw.un, s = sc[p.k], v = p.v;
-      var msg = p.cnt + '명 대기' + (v === '미정' ? ', 영업일 4일부터 "확인 중"으로 발송' : v ? ', ' + C.mdw(v) + (C.isWork(v, S.orders.holidays) ? '' : ' 쉬는 날이에요. 날짜를 확인해 주세요') : past ? ', 넣은 날짜(' + C.md(raw.d) + ')가 지났어요. 새 날짜를 넣어주세요' : (s && s >= t ? ', [일정 가져오기]를 누르면 채워져요' : ''));
+      var msg = p.cnt + '명 대기' + (v === '미정' ? ', "입고 일정 확인 중"으로 발송' : v ? ', ' + C.mdw(v) + (C.isWork(v, S.orders.holidays) ? '' : ' 쉬는 날이에요. 날짜를 확인해 주세요') : past ? ', 넣은 날짜(' + C.md(raw.d) + ')가 지났어요. 새 날짜를 넣어주세요' : (s && s >= t ? ', [일정 가져오기]를 누르면 채워져요' : ''));
       var diff = s && s >= t && s !== v ? '<div class="s">입고 예정 현황에는 <b>' + C.mdw(s) + '</b></div>' : '';
       return '<div class="pr"><div><b>' + esc(C.showName(p.name)) + '</b> <span class="s">' + esc(p.opt) + '</span><div class="s" ' + (v ? '' : 'style="color:var(--warn);font-weight:600"') + '>' + msg + '</div>' + diff + (raw.by && (v || past) ? '<div class="by">' + (raw.src === 'got' ? '일정에서 가져옴, ' : '') + esc(raw.by) + '</div>' : '') + '</div>' +
         '<div class="in"><input type="date" id="d-' + id + '" data-k="' + esc(p.k) + '" class="' + (v ? '' : 'need') + '" min="' + t + '" max="' + C.addDays(t, 365) + '" value="' + (raw.d || '') + '"' + (raw.un ? ' disabled' : '') + ' aria-label="' + esc(C.showName(p.name) + ' ' + p.opt) + ' 입고일"><label class="un"><input type="checkbox" id="u-' + id + '" data-k="' + esc(p.k) + '"' + (raw.un ? ' checked' : '') + '> 날짜 미정</label></div></div>';

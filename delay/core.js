@@ -139,8 +139,8 @@ var DelayCore = (function () {
       c.items.forEach(function (i) { if (i.cause && i.cause[1] > rank) { why = i.cause[0]; rank = i.cause[1]; } });
       if (why && c.items.every(function (i) { return i.v && i.v !== '미정' && i.v <= tmr; })) why = '';
       c.why = why;
-      // 입고일을 비워 둔 상품: 영업일 4일이 지나면 '날짜 미정'과 똑같이 봄. 입고 예정 현황에 날짜가 있으면 제외([일정 가져오기]를 안 누른 것), 현황을 못 읽었으면 적용 안 함
-      if (x.sched && c.items.some(function (i) { return i.work >= cfg.unFirstDays; })) c.items.forEach(function (i) { if (!i.v && !(x.sched[i.k] && x.sched[i.k] >= today)) { i.v = '미정'; i.auto = true; } });
+      // 입고일을 비워 둔 상품: 날짜를 아는 다른 상품이 있으면 바로, 모두 모르면 영업일 4일부터 '날짜 미정'과 똑같이 봄. 입고 예정 현황에 날짜가 있으면 제외([일정 가져오기]를 안 누른 것), 현황을 못 읽었으면 적용 안 함
+      if (x.sched && c.items.some(function (i) { return i.work >= cfg.unFirstDays || (i.v && i.v !== '미정'); })) c.items.forEach(function (i) { if (!i.v && !(x.sched[i.k] && x.sched[i.k] >= today)) { i.v = '미정'; i.auto = true; } });
       c.noTel = !/^(01\d|050\d)/.test(c.phone);   // 문자를 받을 수 없는 번호 → 직원이 따로 연락
       c.allUn = c.items.every(function (i) { return i.v === '미정'; });
       // 입고일을 전혀 모르는 첫 안내는 영업일 4일부터. 그 전에는 직원이 날짜를 알아봄 (약속한 날짜를 못 지킨 경우는 바로 안내)
@@ -159,7 +159,7 @@ var DelayCore = (function () {
     if (c.ex) t = t.replace('주문하신 상품', '교환 상품').replace(CANCEL, '\n\n궁금하신 점은 고객센터로 연락 주세요.');
     c.items.forEach(function (i) {
       if (seen[i.k]) return; seen[i.k] = 1;
-      lines.push('· 상품: ' + showName(i.name) + (optNorm(i.opt) ? ' (' + optNorm(i.opt).replace(/,/g, ' ') + ')' : '') + '\n· ' + (c.kind === 'change' && i.told && i.told !== '미정' && i.v !== i.told ? '변경된 입고 예정일: ' : '입고 예정일: ') + (i.v === '미정' ? '확인 중' : md(i.v)));
+      lines.push('· 상품: ' + showName(i.name) + (optNorm(i.opt) ? ' (' + optNorm(i.opt).replace(/,/g, ' ') + ')' : '') + '\n· ' + (c.kind === 'change' && i.told && i.told !== '미정' && i.v !== i.told ? '변경된 입고 예정일: ' : '입고 예정일: ') + (i.v === '미정' ? '입고 일정 확인 중' : md(i.v)));
     });
     return t.split('{이름}').join(c.name).split('{상품}').join(lines.join('\n\n'));
   }
