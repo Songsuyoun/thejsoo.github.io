@@ -4,15 +4,15 @@
  */
 var DelayCore = (function () {
   var DEFAULT = { lateOnlyShops: ['W컨셉'], firstDays: 2, unFirstDays: 4, unDays: 7, maxBytes: 1998 };
-  // 문구 톤(2027-01-01): 더로우처럼 짧고 차분하게, 끝말은 살짝 친근하게
-  var HI = '\n\n{이름} 고객님, 안녕하세요. 더제이수입니다.\n\n';
+  // 2027-01-02 확정 문구. 카카오에 승인받은 문구와 글자까지 같아야 하므로, 고치면 심사도 다시 받아야 함 (jsoo-rpa의 delay_templates.json도 같이)
+  var LINE = '━━━━━━━━━━', HI = '\n\n{이름} 고객님, 안녕하세요.\n', BOX = '\n\n' + LINE + '\n{상품}\n' + LINE + '\n\n';
   var MOVE = '\n\n일정은 조금 앞당겨지거나 늦어질 수 있어요. 더 늦어지면 다시 알려드리겠습니다.';
-  var TAIL = '\n\n감사합니다.\n더제이수 드림\n1588-8413';
-  var CANCEL = '\n\n기다리기 어려우시면 구매하신 쇼핑몰에서 취소하시거나 고객센터로 편하게 연락 주세요. 빠르게 환불해 드리겠습니다.';
+  var ASK = '\n\n궁금하신 점은 더제이수 홈페이지 1:1 문의로 편하게 남겨 주세요.';
+  var CANCEL = '\n\n기다리기 어려우시면 더제이수 홈페이지 1:1 문의로 남겨 주세요. 취소와 환불을 도와드리겠습니다.';
   var TEMPLATES = {
-    first: '[더제이수] 배송 지연 안내' + HI + '주문하신 상품의 입고가 조금 늦어지고 있어 말씀드려요.\n\n{상품}' + MOVE + '\n\n도착하면 꼼꼼히 살펴 순서대로 바로 보내드릴게요.\n기다리게 해드려서 죄송합니다.' + TAIL,
-    change: '[더제이수] 입고일 변경 안내' + HI + '말씀드린 날짜를 지키지 못해 진심으로 죄송합니다.\n상품 준비가 늦어져 입고일이 바뀌었어요.\n\n{상품}' + MOVE + '\n\n오래 기다려 주신 만큼, 도착하면 꼼꼼히 살펴 최대한 빠르게 보내드릴게요.' + CANCEL + TAIL,
-    none: '[더제이수] 배송 지연 안내' + HI + '주문하신 상품의 입고가 늦어지고 있어 말씀드려요.\n\n{상품}\n\n정확한 입고일을 확인하고 있어요. 정해지는 대로 바로 알려드릴게요.\n기다리게 해드려서 죄송합니다.' + CANCEL + TAIL
+    first: '[더제이수] 배송 지연 안내' + HI + '주문하신 상품의 입고가 조금 늦어지고 있어 말씀드려요.' + BOX + '기다리게 해드려서 죄송합니다.\n도착하면 꼼꼼히 살펴 바로 보내드릴게요.' + MOVE + ASK,
+    change: '[더제이수] 입고일 변경 안내' + HI + '말씀드린 날짜를 지키지 못해 진심으로 죄송합니다.\n상품 준비가 늦어져 입고일이 바뀌었어요.' + BOX + '오래 기다려 주신 만큼, 도착하면 꼼꼼히 살펴 최대한 빠르게 보내드릴게요.' + MOVE + CANCEL,
+    none: '[더제이수] 배송 지연 안내' + HI + '주문하신 상품의 입고가 늦어지고 있어 말씀드려요.' + BOX + '기다리게 해드려서 죄송합니다.\n정확한 입고일이 정해지는 대로 바로 알려드릴게요.' + CANCEL
   };
   var NAMES = { first: '첫 안내', change: '날짜 변경', none: '날짜 미정' };
 
@@ -156,21 +156,26 @@ var DelayCore = (function () {
 
   function message(c, tpl) {
     var t = (tpl || TEMPLATES)[c.kind], seen = {}, lines = [];
-    if (c.ex) t = t.replace('주문하신 상품', '교환 상품').replace(CANCEL, '\n\n궁금하신 점은 고객센터로 연락 주세요.');
+    if (c.ex) t = t.replace('주문하신 상품', '교환 상품').replace(CANCEL, ASK);
     c.items.forEach(function (i) {
       if (seen[i.k]) return; seen[i.k] = 1;
-      lines.push('· 상품: ' + showName(i.name) + (optNorm(i.opt) ? ' (' + optNorm(i.opt).replace(/,/g, ' ') + ')' : '') + '\n· ' + (c.kind === 'change' && i.told && i.told !== '미정' && i.v !== i.told ? '변경된 입고 예정일: ' : '입고 예정일: ') + (i.v === '미정' ? '입고 일정 확인 중' : md(i.v)));
+      lines.push(showName(i.name) + (optNorm(i.opt) ? ' (' + optNorm(i.opt).replace(/,/g, ' ') + ')' : '') + '\n▶ ' + (i.v === '미정' ? '입고 일정 확인 중' : mdw(i.v) + (c.kind === 'change' && i.told && i.told !== '미정' && i.v !== i.told ? ' 입고로 변경' : ' 입고 예정')));
     });
     return t.split('{이름}').join(c.name).split('{상품}').join(lines.join('\n\n'));
   }
 
   /* 승인한 고객 1명 → 발송 자료 */
+  /* 카톡에서 크게 보이는 제목. 문자에는 없음 (solapi_send.py의 title과 같은 규칙) */
+  function title(c) {
+    var d = c.items.map(function (i) { return i.v; }).filter(function (v, n, a) { return a.indexOf(v) === n; });
+    return d.length > 1 ? '상품별 입고 예정일' : d[0] === '미정' ? '입고 일정 확인 중' : mdw(d[0]) + ' 입고 예정';
+  }
   function jobItem(c, tpl) {
     var v = {}; c.items.forEach(function (i) { v[i.k] = i.v; });
     var ids = {}; Object.keys(c.ids).forEach(function (id) { ids[id] = {}; Object.keys(c.ids[id]).forEach(function (k) { ids[id][k] = v[k]; }); });
     return { phone: c.phone, name: c.name, shop: c.shop, kind: c.kind, why: c.why, text: message(c, tpl), ids: ids };
   }
 
-  return { DEFAULT: DEFAULT, TEMPLATES: TEMPLATES, NAMES: NAMES, pkey: pkey, optNorm: optNorm, showName: showName, addDays: addDays, diff: diff, isWork: isWork, workDays: workDays, nextWork: nextWork, md: md, mdw: mdw, dow: dow, bytes: bytes, parseNotice: parseNotice, schedule: schedule, baseline: baseline, overlay: overlay, valueOf: valueOf, targets: targets, message: message, jobItem: jobItem };
+  return { DEFAULT: DEFAULT, TEMPLATES: TEMPLATES, NAMES: NAMES, pkey: pkey, optNorm: optNorm, showName: showName, addDays: addDays, diff: diff, isWork: isWork, workDays: workDays, nextWork: nextWork, md: md, mdw: mdw, dow: dow, bytes: bytes, parseNotice: parseNotice, schedule: schedule, baseline: baseline, overlay: overlay, valueOf: valueOf, targets: targets, message: message, title: title, jobItem: jobItem };
 })();
 if (typeof module !== 'undefined') module.exports = DelayCore;

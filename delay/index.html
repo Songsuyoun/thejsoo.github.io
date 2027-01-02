@@ -89,6 +89,7 @@ main{gap:24px;padding-block:16px 20px}h2+p,.hd+p{margin:2px 0 8px}#pulled{font-s
 .bar .w{padding-block:8px}.bar .p{min-height:40px;font-size:15px}.jb{padding:6px 0}.adm input,.adm select{height:36px}#toast{bottom:72px}
 @media(min-width:1000px){.notes{grid-template-columns:5fr 6fr;gap:40px}main{gap:40px}}
 .rt{overflow-x:auto;padding-bottom:10px}.rt table{border-collapse:collapse;width:100%;font-size:13px}.rt th,.rt td{text-align:left;vertical-align:top;padding:6px 12px 6px 0;border-bottom:1px solid var(--line)}.rt th{color:var(--sub);font-weight:600}
+.kt{font-size:19px;font-weight:600;margin:2px 0 10px}
 /* 휴대폰: 손가락으로 누르기 쉽게, 아이폰에서 입력할 때 화면이 확대되지 않게 */
 @media(pointer:coarse){button,.cu button,input[type=date]{min-height:40px}input[type=date],.adm input,.adm select{font-size:16px}input[type=date]{width:158px}input[type=checkbox]{width:20px;height:20px}.cu{grid-template-columns:20px minmax(0,1fr) auto}}
 </style></head><body>
@@ -119,7 +120,7 @@ main{gap:24px;padding-block:16px 20px}h2+p,.hd+p{margin:2px 0 8px}#pulled{font-s
 <tr><td><span id="ex"></span> 주문</td><td>늦어질 때만 (첫 안내 없음)</td><td>변경된 날짜. 모르면 "입고 일정 확인 중"</td></tr>
 </tbody></table></div>
 <ul class="rules"><li><b>명단:</b> 영업일 매일 오전 11시쯤 새로 올라옵니다. 영업일은 주말과 공휴일을 뺀 날입니다.</li><li><b>발송:</b> 체크된 고객에게만, 승인 버튼을 누른 뒤에 나갑니다. 승인하지 않으면 아무에게도 가지 않습니다.</li><li><b>방식:</b> 카톡(알림톡)으로 보내고, 카톡을 못 받는 고객에게만 문자로 보냅니다. 교환 상품을 기다리는 고객은 문구가 달라 문자로 보냅니다.</li><li><b>묶음:</b> 전화번호가 같으면 여러 주문과 상품을 한 통으로 보냅니다.</li><li><b>보내지 않음:</b> 다음 영업일까지 모두 입고되는 고객, 같은 날짜로 이미 안내한 고객, 입고일이 빨라진 고객, 품절된 상품</li><li><b>직접 보낸 문자:</b> 직원이 셀메이트에서 보낸 지연 문자도 이미 안내한 것으로 봅니다.</li></ul></details>
-<details><summary>문자 문구 3가지</summary><div id="tpl"></div></details>
+<details><summary>카톡·문자 문구 3가지</summary><div id="tpl"></div></details>
 <details><summary>보낸 기록 <span id="lc" class="s"></span></summary><div id="log"></div></details>
 <details id="adm" hidden><summary>관리 (대표님만 보임)</summary><div class="adm">
 <label>발송 상태<select id="aMode"><option value="off">연습: 승인해도 문자가 나가지 않음</option><option value="test">시험: 최대 3통을 아래 시험 번호로만 보냄</option><option value="live">실제 발송</option></select></label>

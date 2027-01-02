@@ -125,7 +125,7 @@
     var w = L.length - R.length; $('held').textContent = w ? '보낼 수 없어 보류 ' + w + '명' : '';
     $('sum').innerHTML = K.length ? '<b>' + K.length + '명, ' + '약 ' + (K.length * 13).toLocaleString() + '원</b> <span class="s">카톡 1통 13원, 문자로 나가면 45원 (부가세 별도)</span>' : '보낼 고객이 없습니다.';
     $('go').textContent = K.length + '명에게 ' + (S.cfg.mode === 'off' ? '연습 승인' : '발송 승인'); $('go').disabled = !K.length || stale() || sendingNow;
-    $('tpl').innerHTML = Object.keys(C.NAMES).map(function (k) { return '<div><b>' + C.NAMES[k] + '</b><p class="tp">' + esc(C.TEMPLATES[k]) + '</p></div>'; }).join('');
+    $('tpl').innerHTML = Object.keys(C.NAMES).map(function (k) { return '<div><b>' + C.NAMES[k] + '</b><p class="tp">' + esc(C.TEMPLATES[k].replace('{상품}', k === 'none' ? '상품 이름 (옵션)\n▶ 입고 일정 확인 중' : k === 'change' ? '상품 이름 (옵션)\n▶ 1월 20일(수) 입고로 변경' : '상품 이름 (옵션)\n▶ 1월 13일(수) 입고 예정')) + '</p></div>'; }).join('');
     var ST = { done: '발송 완료', practice: '연습', cancelled: '취소함', failed: '보내지 못함', queued: '대기 중', sending: '보내는 중', check: '확인 필요' };
     $('lc').textContent = S.jobs.length ? '최근 30일 ' + S.jobs.length + '건' : '';
     $('log').innerHTML = S.jobs.length ? S.jobs.map(function (j) { var c = j.count; return '<p><b>' + C.mdw(j.day) + ' ' + hm(j.at) + ', ' + j.n + '명 ' + (j.sendMode === 'test' ? '시험 ' : '') + ST[j.status] + '</b> ' + (c ? '성공 ' + c.ok + (c.kakao !== undefined && c.ok ? ' (카톡 ' + c.kakao + ', 문자 ' + c.sms + ')' : '') + (c.fail ? ', 실패 ' + c.fail : '') + (c.skip ? ', 출고되어 뺌 ' + c.skip : '') + (c.unknown ? ', 확인 필요 ' + c.unknown : '') : '') + (j.note ? ' <span style="color:var(--warn)">' + esc(j.note) + '</span>' : '') + '<br><span class="s">' + esc(j.byName) + ' 승인: ' + esc(j.list.map(function (x) { return x.name; }).join(', ')) + '</span></p>'; }).join('') : '<p class="s">아직 승인한 문자가 없습니다.</p>';
@@ -162,7 +162,7 @@
     });
   };
   $('list').addEventListener('change', function (e) { var p = e.target.dataset.c; if (p) { S.off[p] = !e.target.checked; draw(); var n = document.querySelector('[data-c="' + p + '"]'); if (n) n.focus(); } });
-  $('list').addEventListener('click', function (e) { var p = e.target.dataset.m; if (!p) return; var c = targets().filter(function (x) { return x.phone === p; })[0]; if (c) ask(c.name + ' 고객이 받을 문자', '<p class="msg">' + esc(C.message(c)) + '</p><p class="s">' + C.NAMES[c.kind] + ' 문구, 장문 60P</p>'); });
+  $('list').addEventListener('click', function (e) { var p = e.target.dataset.m; if (!p) return; var c = targets().filter(function (x) { return x.phone === p; })[0]; if (c) ask(c.name + ' 고객이 받을 메시지', (c.ex ? '' : '<p class="s">카톡 제목</p><p class="kt">' + esc(C.title(c)) + '</p>') + '<p class="msg">' + esc(C.message(c)) + '</p><p class="s">' + C.NAMES[c.kind] + ' 문구. ' + (c.ex ? '교환 상품이라 문자로 나갑니다.' : '카톡을 못 받으면 제목 없이 문자로 나갑니다.') + '</p>'); });
   $('all').onchange = function (e) { targets().forEach(function (c) { if (c.ready) S.off[c.phone] = !e.target.checked; }); draw(); };
   $('go').onclick = function () {
     var L = targets(), K = L.filter(isOn), mode = S.cfg.mode;
