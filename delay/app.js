@@ -123,12 +123,12 @@
     }).join('') : '<p class="empty">' + (stale() ? '오늘 명단을 기다리고 있습니다.' : '지금 안내할 고객이 없습니다.') + '</p>';
     $('all').checked = R.length > 0 && K.length === R.length; $('all').indeterminate = K.length > 0 && K.length < R.length; $('all').disabled = !R.length;
     var w = L.length - R.length; $('held').textContent = w ? '보낼 수 없어 보류 ' + w + '명' : '';
-    $('sum').innerHTML = K.length ? '<b>' + K.length + '명, ' + (K.length * 60).toLocaleString() + 'P</b> <span class="s">장문 문자 1통 60P</span>' : '보낼 고객이 없습니다.';
+    $('sum').innerHTML = K.length ? '<b>' + K.length + '명, ' + '약 ' + (K.length * 13).toLocaleString() + '원</b> <span class="s">카톡 1통 13원, 문자로 나가면 45원 (부가세 별도)</span>' : '보낼 고객이 없습니다.';
     $('go').textContent = K.length + '명에게 ' + (S.cfg.mode === 'off' ? '연습 승인' : '발송 승인'); $('go').disabled = !K.length || stale() || sendingNow;
     $('tpl').innerHTML = Object.keys(C.NAMES).map(function (k) { return '<div><b>' + C.NAMES[k] + '</b><p class="tp">' + esc(C.TEMPLATES[k]) + '</p></div>'; }).join('');
     var ST = { done: '발송 완료', practice: '연습', cancelled: '취소함', failed: '보내지 못함', queued: '대기 중', sending: '보내는 중', check: '확인 필요' };
     $('lc').textContent = S.jobs.length ? '최근 30일 ' + S.jobs.length + '건' : '';
-    $('log').innerHTML = S.jobs.length ? S.jobs.map(function (j) { var c = j.count; return '<p><b>' + C.mdw(j.day) + ' ' + hm(j.at) + ', ' + j.n + '명 ' + (j.sendMode === 'test' ? '시험 ' : '') + ST[j.status] + '</b> ' + (c ? '성공 ' + c.ok + (c.fail ? ', 실패 ' + c.fail : '') + (c.skip ? ', 출고되어 뺌 ' + c.skip : '') + (c.unknown ? ', 확인 필요 ' + c.unknown : '') : '') + (j.note ? ' <span style="color:var(--warn)">' + esc(j.note) + '</span>' : '') + '<br><span class="s">' + esc(j.byName) + ' 승인: ' + esc(j.list.map(function (x) { return x.name; }).join(', ')) + '</span></p>'; }).join('') : '<p class="s">아직 승인한 문자가 없습니다.</p>';
+    $('log').innerHTML = S.jobs.length ? S.jobs.map(function (j) { var c = j.count; return '<p><b>' + C.mdw(j.day) + ' ' + hm(j.at) + ', ' + j.n + '명 ' + (j.sendMode === 'test' ? '시험 ' : '') + ST[j.status] + '</b> ' + (c ? '성공 ' + c.ok + (c.kakao !== undefined && c.ok ? ' (카톡 ' + c.kakao + ', 문자 ' + c.sms + ')' : '') + (c.fail ? ', 실패 ' + c.fail : '') + (c.skip ? ', 출고되어 뺌 ' + c.skip : '') + (c.unknown ? ', 확인 필요 ' + c.unknown : '') : '') + (j.note ? ' <span style="color:var(--warn)">' + esc(j.note) + '</span>' : '') + '<br><span class="s">' + esc(j.byName) + ' 승인: ' + esc(j.list.map(function (x) { return x.name; }).join(', ')) + '</span></p>'; }).join('') : '<p class="s">아직 승인한 문자가 없습니다.</p>';
     if (owner) $('aList').innerHTML = S.staff.map(function (s) { return '<li><span>' + esc(s.name) + ' <span class="s">' + esc(s._id) + '</span></span><button data-del="' + esc(s._id) + '">빼기</button></li>'; }).join('') || '<li class="s">아직 없습니다.</li>';
   }
   setInterval(function () { if (S.jobs.some(function (j) { return j.status === 'queued'; })) draw(); }, 20000);

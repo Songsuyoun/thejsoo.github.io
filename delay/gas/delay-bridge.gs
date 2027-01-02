@@ -125,20 +125,20 @@ function claim_() {
   return { ok: true, mode: c.mode, job: { id: j._id, list: list } };
 }
 function due_() { return find_('delayJobs', 'status', 'EQUAL', 'queued').filter(function (j) { return j.sendAfter <= Date.now(); }).sort(function (a, b) { return a.sendAfter - b.sendAfter; }); }
-/** results: [{n, r:'ok'|'fail'|'skip'|'unknown'}] */
+/** results: [{n, r:'ok'|'fail'|'skip'|'unknown', via:'kakao'|'sms'}] */
 function report_(q) {
   var j = get_('/delayJobs/' + String(q.id).replace(/[^\w-]/g, ''));
   if (!j || j.status !== 'sending') return { ok: false, error: 'status' };
-  var today = kst_('yyyy-MM-dd'), cnt = { ok: 0, fail: 0, skip: 0, unknown: 0 }, bad = [];
+  var today = kst_('yyyy-MM-dd'), cnt = { ok: 0, fail: 0, skip: 0, unknown: 0, kakao: 0, sms: 0 }, bad = [];
   (q.results || []).forEach(function (r) {
-    var x = j.list[r.n]; if (!x || !(r.r in cnt)) return;
-    cnt[r.r]++; if (r.r === 'fail' || r.r === 'unknown') bad.push(x.name + ' (' + x.phone.slice(-4) + ')');
+    var x = j.list[r.n], via = r.via === 'kakao' ? 'kakao' : 'sms'; if (!x || ['ok', 'fail', 'skip', 'unknown'].indexOf(r.r) < 0) return;
+    cnt[r.r]++; if (r.r === 'ok') cnt[via]++; if (r.r === 'fail' || r.r === 'unknown') bad.push(x.name + ' (' + x.phone.slice(-4) + ')');
     // 결과를 모르는 고객도 '보냄'으로 적어 두 번 가는 일을 막고, 직원이 확인
-    if (j.sendMode === 'live' && (r.r === 'ok' || r.r === 'unknown')) put_('/delaySent/' + j._id + '_' + r.n, { day: today, phone: x.phone, name: x.name, kind: x.kind, why: x.why, ids: x.ids, by: j.byName || j.by, r: r.r });
+    if (j.sendMode === 'live' && (r.r === 'ok' || r.r === 'unknown')) put_('/delaySent/' + j._id + '_' + r.n, { day: today, phone: x.phone, name: x.name, kind: x.kind, why: x.why, ids: x.ids, by: j.byName || j.by, r: r.r, via: via });
   });
   put_('/delayJobs/' + j._id, { status: 'done', doneAt: Date.now(), count: cnt, note: String(q.note || '') }, true);
-  slack_((bad.length ? '⚠️' : '✅') + ' *[지연 안내' + (j.sendMode === 'test' ? ' 시험' : '') + '] ' + cnt.ok + '명 발송 완료*' + (cnt.skip ? '\n그사이 출고·취소되어 뺀 고객 ' + cnt.skip + '명' : '') +
-    (bad.length ? '\n셀메이트 메시지 전송 리스트에서 확인이 필요한 고객 ' + bad.length + '명\n• ' + bad.join('\n• ') : '') + '\n승인: ' + (j.byName || j.by));
+  slack_((bad.length ? '⚠️' : '✅') + ' *[지연 안내' + (j.sendMode === 'test' ? ' 시험' : '') + '] ' + cnt.ok + '명 발송 완료*' + (cnt.ok ? ' (카톡 ' + cnt.kakao + ', 문자 ' + cnt.sms + ')' : '') + (cnt.skip ? '\n그사이 출고·취소되어 뺀 고객 ' + cnt.skip + '명' : '') +
+    (bad.length ? '\n받았는지 확인이 필요한 고객 ' + bad.length + '명\n• ' + bad.join('\n• ') : '') + '\n승인: ' + (j.byName || j.by));
   return { ok: true };
 }
 
@@ -157,7 +157,7 @@ function sweep() {
     find_('delayJobs', 'status', 'EQUAL', 'sending').forEach(function (j) {
       if (Date.now() - j.claimedAt < 25 * 60000) return;
       put_('/delayJobs/' + j._id, { status: 'check' }, true);
-      slack_('🚨 *[지연 안내] 발송 결과를 확인하지 못했어요*\n셀메이트 메시지 전송 리스트에서 실제로 나갔는지 확인해 주세요. 자동으로 다시 보내지 않아요.');
+      slack_('🚨 *[지연 안내] 발송 결과를 확인하지 못했어요*\n솔라피 발송 내역과 셀메이트 메시지 전송 리스트에서 실제로 나갔는지 확인해 주세요. 자동으로 다시 보내지 않아요.');
     });
   }
   if (prop_('PURGE_DAY') !== day) { setProp_('PURGE_DAY', day); purge_(day); }
