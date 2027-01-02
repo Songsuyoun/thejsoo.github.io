@@ -35,15 +35,17 @@ export default {
     if (!env.CAFE24_CLIENT_ID) return;
     // 매일 오전 9시대: 리뷰 적립금 (시험 기간엔 목록만) / 월요일은 주간 리포트도
     const kst = new Date(Date.now() + 9 * 3600e3);
-    if (kst.getUTCHours() === 9) {
-      const fail = e => isLimitError(e) ? limitAlert(env, e) : null;
-      ctx.waitUntil(runRewards(env).then(() => clearCache(env)).catch(fail));
-      if (kst.getUTCDay() === 1) ctx.waitUntil(weeklyReport(env).catch(fail));
-    }
-    ctx.waitUntil(syncNaver(env).then(r => r && r.added > 0 ? clearCache(env) : null).catch(async e => {
+    // 카페24 토큰을 동시에 새로 받다가 꼬이지 않게, 네이버 동기화 → 적립금 순서로 차례대로 실행
+    const naver = syncNaver(env).then(r => r && r.added > 0 ? clearCache(env) : null).catch(async e => {
       if (isLimitError(e)) return limitAlert(env, e);
       await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('naver_sync_error', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(kstNow() + ' ' + e.message).run();
-    }));
+    });
+    ctx.waitUntil(naver);
+    if (kst.getUTCHours() === 9) {
+      const fail = e => isLimitError(e) ? limitAlert(env, e) : null;
+      ctx.waitUntil(naver.then(() => runRewards(env)).then(() => clearCache(env)).catch(fail));
+      if (kst.getUTCDay() === 1) ctx.waitUntil(weeklyReport(env).catch(fail));
+    }
   },
 };
 

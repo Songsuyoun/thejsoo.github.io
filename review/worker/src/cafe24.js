@@ -65,7 +65,14 @@ async function accessToken(env, force) {
   const t = JSON.parse(raw);
   // 만료 10분 전이면 새로 받기 (리프레시 토큰은 2주짜리라, 1시간마다 돌면 계속 이어짐)
   if (!force && kstTime(t.expires_at) - Date.now() > 10 * 60e3) return t.access_token;
-  return tokenRequest(env, { grant_type: 'refresh_token', refresh_token: t.refresh_token });
+  try {
+    return await tokenRequest(env, { grant_type: 'refresh_token', refresh_token: t.refresh_token });
+  } catch (e) {
+    // 리프레시 토큰은 한 번만 쓸 수 있음: 같은 시각에 다른 작업(네이버 동기화 등)이 먼저 새로 받았으면 그 토큰을 씀
+    const again = JSON.parse((await getSetting(env, 'cafe24_token')) || '{}');
+    if (again.refresh_token && again.refresh_token !== t.refresh_token && kstTime(again.expires_at) > Date.now()) return again.access_token;
+    throw e;
+  }
 }
 
 export async function c24get(env, path, retried) {
